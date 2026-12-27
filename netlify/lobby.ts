@@ -453,18 +453,13 @@ export async function handleLobby(
   const others = present(taken, now).filter((player) => player !== me)
   const isLeader = () => roomFor(code, me, lobby, taken, now).leader === idOf(me)
   const reply = (current: Lobby, mine = me): LobbyReply => ({ token, room: roomFor(code, mine, current, taken, now) })
-  /** If the lobby changed in the meantime, the earlier change stays and is what the player gets back. */
-  async function change(next: Lobby): Promise<LobbyReply> {
-    if (loaded.etag && (await store.set(lobbyKey(code), next, { onlyIfMatch: loaded.etag }))) return reply(next)
-    const current = (await store.get(lobbyKey(code)))?.data as Lobby | undefined
-    return current ? reply(current) : fail('closed')
-  }
-  /** For small changes that can also be made on top of somebody else's. */
-  async function adjust(update: (current: Lobby) => Lobby): Promise<LobbyReply> {
-    for (let tries = 0; tries < 4; tries++) {
+  /** Made on top of what somebody else, or the same player a moment ago, has changed. Null when it no longer makes sense. */
+  async function adjust(update: (current: Lobby) => Lobby | null): Promise<LobbyReply> {
+    for (let tries = 0; tries < 6; tries++) {
       const found = await store.get(lobbyKey(code))
       if (!found?.etag) return fail('closed')
       const next = update(found.data as Lobby)
+      if (!next) return reply(found.data as Lobby)
       if (await store.set(lobbyKey(code), next, { onlyIfMatch: found.etag })) return reply(next)
     }
     return reply(lobby!)
@@ -509,10 +504,10 @@ export async function handleLobby(
     case 'choose': {
       const setup = cleanSetup(request.setup)
       if (!setup) return fail('invalid')
-      return isLeader() ? change({ ...lobby, next: setup }) : reply(lobby)
+      return isLeader() ? adjust((current) => ({ ...current, next: setup })) : reply(lobby)
     }
     case 'options':
-      return isLeader() ? change({ ...lobby, ...optionsOf(request) }) : reply(lobby)
+      return isLeader() ? adjust((current) => ({ ...current, ...optionsOf(request) })) : reply(lobby)
     case 'team': {
       const { player, team } = request
       if (!TEAMS.includes(team) || !find(player)) return fail('invalid')
@@ -558,8 +553,7 @@ export async function handleLobby(
       const goesOn =
         lobby.cup?.target === limits.cup && lobby.cup.teams === limits.teams && !cupOf(lobby, totals)?.champion
       const every = isKnockout(setup) ? knockoutEvery(teams.length) : 0
-      return change({
-        ...lobby,
+      const next: Partial<Lobby> = {
         next: setup,
         setup,
         round: lobby.round + 1,
@@ -569,7 +563,8 @@ export async function handleLobby(
         deck: request.deck,
         startsAt,
         live: every || isTogether(setup) ? { index: 0, opensAt: startsAt, winners: [], cuts: 0, every, out: {} } : null,
-      })
+      }
+      return adjust((current) => (current.round === lobby.round ? { ...current, ...next } : null))
     }
     case 'leave':
       if (others.length) await store.delete(seatKey(code, me.slot))

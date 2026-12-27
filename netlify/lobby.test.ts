@@ -67,6 +67,16 @@ describe('lobby', () => {
     expect(names((await ok(sync(host.token))).room)).toEqual(['Ana', 'Bor'])
   })
 
+  it('starts also when something was changed at the same moment', async () => {
+    const { token } = await ok(create)
+    await ok(join)
+    const private_ = { action: 'options', token, listed: false, spectators: true }
+    await Promise.all([send({ action: 'choose', token, setup }), send(private_), send({ ...start, token }), send({ ...start, token })])
+    const { room } = await ok(sync(token))
+    // Pressed twice, it still starts only once.
+    expect(room).toMatchObject({ round: 1, deck, listed: false })
+  })
+
   it('has room for ten, also when they all join at once', async () => {
     await ok(create)
     const replies = await Promise.all(Array.from({ length: 11 }, () => send(join)))
