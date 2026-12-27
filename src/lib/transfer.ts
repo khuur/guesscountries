@@ -1,5 +1,6 @@
 import { BADGES } from './badges'
 import { checkDaily, type Daily } from './daily'
+import { QUIZZES } from './setup'
 import type { Stats, Tally } from './stats'
 import { loadBadges, loadBests, loadDaily, loadStats, saveBadges, saveBests, saveDaily, saveStats, type Bests } from './storage'
 
@@ -73,6 +74,9 @@ export function merge(mine: Belongings, theirs: unknown): Belongings {
         draw: Math.max(mine.stats.versus.draw, count(versus.draw)),
       },
       tallies,
+      quizzes: QUIZZES.filter((quiz) => mine.stats.quizzes.includes(quiz) || (Array.isArray(stats.quizzes) && stats.quizzes.includes(quiz))),
+      dailies: Math.max(mine.stats.dailies, count(stats.dailies)),
+      late: Math.max(mine.stats.late, count(stats.late)),
     },
     bests,
     badges: BADGES.filter((badge) => mine.badges.includes(badge) || badges.includes(badge)),

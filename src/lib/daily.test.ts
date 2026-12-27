@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 import { countryByCode } from '../data/countries'
-import { earned } from './badges'
-import { checkDaily, DAILY_SETUP, dailyDeck, dayBefore, saveDay, squares } from './daily'
+import { BADGES, earned, nearest, progressOf } from './badges'
+import { ARCHIVE_DAYS, archiveDays, checkArchive, checkDaily, DAILY_SETUP, dailyDeck, dailyId, dayAfter, dayBefore, isLate, saveDay, squares } from './daily'
 import { reducer, type Action, type Game } from './game'
 import { DEFAULT_SETUP } from './setup'
-import { NO_STATS } from './stats'
+import { addGame, NO_STATS } from './stats'
 
 const day = '2027-01-01'
 const start: Action = { type: 'start', id: 'd', setup: DAILY_SETUP, deck: dailyDeck(day), bestKey: null, bestBefore: 0, daily: day }
@@ -46,7 +46,7 @@ it('goes on with a saved game, but not with a broken one', () => {
 it('gives badges', () => {
   expect(earned({ stats: NO_STATS, game: null, run: 0 })).toEqual([])
   expect(earned({ stats: { ...NO_STATS, bestStreak: 12, versus: { win: 1, loss: 0, draw: 0 } }, game: null, run: 7 })).toEqual([
-    'streak10', 'win', 'daily', 'daily7',
+    'streak10', 'daily', 'daily7', 'friends', 'win',
   ])
   const setup = { ...DEFAULT_SETUP, regions: ['southAmerica' as const], length: 'all' as const }
   const deck = ['ar', 'bo', 'br', 'cl', 'co', 'ec', 'gy', 'py', 'pe', 'sr', 'uy', 've']
@@ -57,4 +57,37 @@ it('gives badges', () => {
   }
   expect(play('name')).toEqual(['southAmerica'])
   expect(play('skip')).toEqual([])
+})
+
+it('keeps the challenges of the last weeks', () => {
+  const days = archiveDays(day)
+  expect(days).toHaveLength(ARCHIVE_DAYS + 1)
+  expect(days.slice(0, 2)).toEqual([day, '2026-12-31'])
+  const game = solve(reducer(null, start))
+  const saved = JSON.parse(JSON.stringify({ [day]: game, [days.at(-1)!]: game, [dayAfter(day, -ARCHIVE_DAYS - 1)]: game, [dayAfter(day, 1)]: game, '2026-12-30': { deck: 1 }, x: null }))
+  expect(Object.keys(checkArchive(saved, day))).toEqual([day, days.at(-1)])
+  expect(checkArchive(saved, day)[day]).toEqual({ ...game, resumed: 1 })
+  for (const broken of [null, 5, 'x', []]) expect(checkArchive(broken, day)).toEqual({})
+})
+
+it('counts a day played later, but tells it apart', () => {
+  const today = dailyId(day, day)
+  const missed = dailyId('2026-12-31', day)
+  expect([isLate(today), isLate(missed)]).toEqual([false, true])
+  const setup = DAILY_SETUP
+  const both = addGame(addGame(NO_STATS, { id: today, daily: day, setup }), { id: missed, daily: '2026-12-31', setup })
+  expect(both).toMatchObject({ games: 2, dailies: 2, late: 1, quizzes: ['flags'] })
+  expect(addGame(NO_STATS, { id: '1', daily: null, setup })).toMatchObject({ games: 1, dailies: 0, late: 0 })
+  expect(earned({ stats: both, game: null, run: 0 })).toEqual(['daily', 'late'])
+})
+
+it('shows which badges are near', () => {
+  expect(new Set(BADGES).size).toBe(BADGES.length)
+  const facts = { stats: { ...NO_STATS, games: 9, bestStreak: 12 }, game: null, run: 6, had: ['streak10' as const] }
+  const progress = progressOf(facts)
+  expect(progress.map(({ badge }) => badge)).not.toContain('streak10')
+  expect(progress.find(({ badge }) => badge === 'games50')).toEqual({ badge: 'games50', value: 9, goal: 50 })
+  // Not both 10 and 50 games.
+  expect(nearest(progress, 3).map(({ badge }) => badge)).toEqual(['games10', 'daily7', 'streak25'])
+  expect(nearest(progressOf({ stats: NO_STATS, game: null, run: 0 }), 3)).toEqual([])
 })

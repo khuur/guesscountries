@@ -1,4 +1,4 @@
-import { ChartColumn, Flag, Landmark, LayoutGrid, Users, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, Flag, Landmark, LayoutGrid, Users, type LucideIcon } from 'lucide-react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import type { Theme } from '../lib/theme'
@@ -10,7 +10,7 @@ const TABS: [Tab, LucideIcon][] = [
   ['capitals', Landmark],
   ['more', LayoutGrid],
   ['rooms', Users],
-  ['stats', ChartColumn],
+  ['stats', ChartNoAxesColumn],
 ]
 
 interface Props {
@@ -42,7 +42,7 @@ export function Header({ t, lang, tab, hideTabs, theme, onTheme, onLang, onHome,
           {TABS.map(([id, Icon]) => (
             <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => onTab(id)}>
               <Icon />
-              {t.tabs[id]}
+              <span>{t.tabs[id]}</span>
             </button>
           ))}
         </nav>

@@ -1,4 +1,4 @@
-import { CircleHelp, Play, Trophy, UserPlus, Users } from 'lucide-react'
+import { ArrowRight, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
@@ -7,7 +7,7 @@ import { canPin, MORE_QUIZZES, regionKey, RULES, withQuiz, type Setup } from '..
 import { loadKnown, saveKnown } from '../lib/storage'
 import { HowToDialog } from './Dialogs'
 import { FlagStage } from './FlagStage'
-import { QUIZ_ICONS, RULE_ICONS } from './Icon'
+import { QUIZ_ICONS } from './Icon'
 import { SetupFields } from './SetupFields'
 import { Version } from './Version'
 
@@ -45,14 +45,13 @@ export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSet
       <div className="hero">
         <div>
           <h1>{t.homeTitle[setup.quiz]}</h1>
-          <button type="button" className="ghost" onClick={() => setHelping(true)}>
-            <CircleHelp />
+          <button type="button" className="text-link" onClick={() => setHelping(true)}>
             {t.howTo.title}
           </button>
         </div>
         <FlagStage code={example} alt="" />
       </div>
-      <section className="panel">
+      <section className="setup">
         {notice && (
           <p className="notice" role="status">
             {notice}
@@ -73,44 +72,39 @@ export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSet
                   >
                     <Icon />
                     <b>{t.quiz[quiz].name}</b>
-                    <span>{t.quiz[quiz].text}</span>
                   </button>
                 )
               })}
             </div>
+            {/* Only about the chosen one, so there is less to read. */}
+            <p className="about">{t.quiz[setup.quiz].text}</p>
           </div>
         )}
-        <div className="columns">
-          <div className="field">
-            <h2>{t.game}</h2>
-            <div className="rules" role="group" aria-label={t.game}>
-              {RULES.map((rules) => {
-                const Icon = RULE_ICONS[rules]
-                return (
-                  <button
-                    key={rules}
-                    type="button"
-                    data-rules={rules}
-                    aria-pressed={setup.rules === rules}
-                    onClick={() => onSetup({ ...setup, rules })}
-                  >
-                    <Icon />
-                    <b>{t.rules[rules].name}</b>
-                    <span>{t.rules[rules].text}</span>
-                  </button>
-                )
-              })}
-            </div>
+        <div className="field">
+          <h2>{t.game}</h2>
+          <div className="rules" role="group" aria-label={t.game}>
+            {RULES.map((rules) => (
+              <button
+                key={rules}
+                type="button"
+                aria-pressed={setup.rules === rules}
+                onClick={() => onSetup({ ...setup, rules })}
+              >
+                <b>{t.rules[rules].name}</b>
+              </button>
+            ))}
           </div>
-          <div className="fields">
-            <SetupFields t={t} setup={setup} onSetup={onSetup} />
-          </div>
+          <p className="about">{t.rules[setup.rules].text}</p>
+        </div>
+        <div className="fields">
+          <SetupFields t={t} setup={setup} onSetup={onSetup} />
         </div>
 
         <div className="go">
           <button type="button" className="primary large" onClick={start}>
-            {friends ? <UserPlus /> : <Play />}
+            {friends && <UserPlus />}
             {friends ? t.startVersus : t.start}
+            {!friends && <ArrowRight />}
           </button>
           {friends ? (
             <button type="button" className="secondary large" onClick={onRooms}>
@@ -120,7 +114,6 @@ export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSet
           ) : (
             best !== undefined && (
               <p className="best">
-                <Trophy />
                 {t.best} <b>{formatNumber(best, lang)}</b>
               </p>
             )

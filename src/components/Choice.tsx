@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Fold } from './Fold'
 
 interface Props<T> {
   label: string
@@ -6,13 +7,15 @@ interface Props<T> {
   wrap?: boolean
   value: T
   options: readonly { value: T; label: string; icon?: ReactNode }[]
+  /** On phones only the chosen one is seen until the player wants to change it. */
+  folded?: boolean
   /** Without it the buttons are disabled and only show what is chosen. */
   onChange?: (value: T) => void
 }
 
 /** Buttons where exactly one is chosen. */
-export function Choice<T extends string | number>({ label, wrap, value, options, onChange }: Props<T>) {
-  return (
+export function Choice<T extends string | number>({ label, wrap, value, options, folded, onChange }: Props<T>) {
+  const buttons = (
     <div className="field">
       <h2>{label}</h2>
       <div className={wrap ? 'chips' : 'segments'} role="group" aria-label={label}>
@@ -30,5 +33,11 @@ export function Choice<T extends string | number>({ label, wrap, value, options,
         ))}
       </div>
     </div>
+  )
+  if (!folded) return buttons
+  return (
+    <Fold phoneOnly label={label} value={options.find((option) => option.value === value)?.label}>
+      {buttons}
+    </Fold>
   )
 }

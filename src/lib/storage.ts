@@ -1,7 +1,7 @@
 import type { Lang } from '../data/countries'
-import { DEFAULT_SETUP, isSetup, tidy, type Setup } from './setup'
+import { DEFAULT_SETUP, isSetup, QUIZZES, setupOf, tidy, type Setup } from './setup'
 import { BADGES, type Badge } from './badges'
-import { checkDaily, type Daily } from './daily'
+import { checkArchive, checkDaily, type Archive, type Daily } from './daily'
 import type { Options } from './options'
 import { NO_STATS, type Stats } from './stats'
 import type { Theme } from './theme'
@@ -59,7 +59,10 @@ export const saveBests = (bests: Bests) => write(local, 'bests', bests)
 export function loadStats(): Stats {
   const saved = read(local, 'stats')
   if (!isObject(saved) || !isObject(saved.tallies) || !isObject(saved.versus)) return NO_STATS
-  return { ...NO_STATS, ...saved }
+  // Before they were counted, the best scores at least say which games were played.
+  const played = Array.isArray(saved.quizzes) ? saved.quizzes : Object.keys(loadBests()).map((key) => setupOf(key)?.quiz)
+  const quizzes = QUIZZES.filter((quiz) => played.includes(quiz))
+  return { ...NO_STATS, ...saved, quizzes }
 }
 export const saveStats = (stats: Stats) => write(local, 'stats', stats)
 
@@ -92,6 +95,13 @@ export const saveVersus = (value: unknown) => write(session, 'versus', value)
 
 export const loadDaily = (): Daily | null => checkDaily(read(local, 'daily'))
 export const saveDaily = (daily: Daily | null) => write(local, 'daily', daily)
+
+/** With the last game from before there was an archive. */
+export function loadArchive(): Archive {
+  const last = loadDaily()
+  return { ...(last && checkArchive({ [last.date]: last.game })), ...checkArchive(read(local, 'archive')) }
+}
+export const saveArchive = (archive: Archive) => write(local, 'archive', archive)
 
 export function loadBadges(): Badge[] | null {
   const saved = read(local, 'badges')

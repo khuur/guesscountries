@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { Lang } from '../data/countries'
 import { describeRegions, formatNumber, type Strings } from '../i18n'
 import { poolOf } from '../lib/deck'
-import { BADGES as ALL_BADGES, type Badge } from '../lib/badges'
+import { BADGES as ALL_BADGES, type Badge, type Progress } from '../lib/badges'
 import { questionOf } from '../lib/question'
 import { topicOf } from '../lib/learn'
 import { canPin, CONTINENTS, hasRounds, REGIONS, setupOf, type Region, type Setup } from '../lib/setup'
@@ -20,6 +20,7 @@ interface Props {
   stats: Stats
   bests: Bests
   badges: Badge[]
+  progress: Progress[]
   /** What the player chose last, shown first. */
   setup: Setup
   onPractise: (codes: string[], quiz: AlbumTopic) => void
@@ -29,23 +30,19 @@ interface Props {
 const HARDEST = 6
 /** What has its own album. */
 type AlbumTopic = 'flags' | 'capitals' | 'shapes' | 'neighbours'
+type Part = 'overview' | 'album' | 'badges'
+const PARTS: Part[] = ['overview', 'album', 'badges']
 const ALBUMS: AlbumTopic[] = ['flags', 'capitals', 'shapes', 'neighbours']
 
-export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPractise, onReset }: Props) {
+export function Statistics({ t, lang, stats, bests, badges, progress, setup: chosen, onPractise, onReset }: Props) {
+  const [part, setPart] = useState<Part>('overview')
   const [quiz, setQuiz] = useState<AlbumTopic>(ALBUMS.find((album) => album === topicOf(chosen)) ?? 'flags')
   const [where, setWhere] = useState<'world' | Region>(chosen.regions.length === 1 ? chosen.regions[0]! : 'world')
   const places: ('world' | Region)[] = ['world', ...(quiz === 'flags' || quiz === 'capitals' ? REGIONS : CONTINENTS)]
   const regions: Region[] = where === 'world' || !places.includes(where) ? CONTINENTS : [where]
   const { right, asked } = totals(stats)
 
-  if (asked === 0 && Object.keys(bests).length === 0) {
-    return (
-      <section className="panel narrow stats">
-        <h1>{t.stats.title}</h1>
-        <p className="intro">{t.stats.empty}</p>
-      </section>
-    )
-  }
+  const empty = asked === 0 && Object.keys(bests).length === 0
 
   const countries = poolOf({ quiz, regions }).toSorted((a, b) => a.name[lang].localeCompare(b.name[lang], lang))
   const difficult = hardest(stats, quiz, countries, HARDEST)
@@ -62,11 +59,29 @@ export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPra
     )
     .sort((a, b) => a.setup.regions.length - b.setup.regions.length || a.key.localeCompare(b.key))
 
-  return (
-    <section className="panel narrow stats">
-      <h1>{t.stats.title}</h1>
-      <p className="intro">{t.stats.onlyHere}</p>
+  const filter = (
+    <div className="stats-filter">
+      <Choice
+        label={t.game}
+        value={quiz}
+        wrap
+        folded
+        options={ALBUMS.map((value) => ({ value, label: t.quiz[value].name }))}
+        onChange={setQuiz}
+      />
+      <Choice
+        label={t.where}
+        wrap
+        folded
+        value={places.includes(where) ? where : 'world'}
+        options={places.map((value) => ({ value, label: value === 'world' ? t.world : t.region[value] }))}
+        onChange={setWhere}
+      />
+    </div>
+  )
 
+  const overview = () => (
+    <>
       <dl className="tiles">
         <div>
           <dt>{t.stats.games}</dt>
@@ -94,29 +109,7 @@ export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPra
         )}
       </dl>
 
-      <div className="stats-filter">
-        <Choice
-          label={t.game}
-          value={quiz}
-          wrap
-          options={ALBUMS.map((value) => ({ value, label: t.quiz[value].name }))}
-          onChange={setQuiz}
-        />
-        <Choice
-          label={t.where}
-          wrap
-          value={places.includes(where) ? where : 'world'}
-          options={places.map((value) => ({ value, label: value === 'world' ? t.world : t.region[value] }))}
-          onChange={setWhere}
-        />
-      </div>
-
-      <Album
-        key={`${quiz} ${where}`}
-        {...{ t, lang, stats, countries }}
-        topic={quiz}
-        title={t.stats.album[quiz]}
-      />
+      {filter}
 
       {difficult.length > 0 && (
         <>
@@ -160,15 +153,42 @@ export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPra
         </table>
       )}
 
-      <h2>
-        {t.badges.title} <span>{t.badges.earned(badges.length, ALL_BADGES.length)}</span>
-      </h2>
-      <BadgeList t={t} badges={badges} />
-
+      <p className="only-here">{t.stats.onlyHere}</p>
       <button type="button" className="ghost reset" onClick={onReset}>
         <Trash2 />
         {t.stats.reset}
       </button>
+    </>
+  )
+
+  return (
+    <section className="panel narrow stats">
+      <h1>{t.stats.title}</h1>
+      <div className="parts" role="tablist">
+        {PARTS.map((value) => (
+          <button key={value} type="button" role="tab" aria-selected={part === value} onClick={() => setPart(value)}>
+            {t.stats.parts[value]}
+            {value === 'badges' && (
+              <small>
+                {badges.length}/{ALL_BADGES.length}
+              </small>
+            )}
+          </button>
+        ))}
+      </div>
+      {part === 'overview' && (empty ? <p className="intro">{t.stats.empty}</p> : overview())}
+      {part === 'album' && (
+        <>
+          {filter}
+          <Album
+            key={`${quiz} ${where}`}
+            {...{ t, lang, stats, countries }}
+            topic={quiz}
+            title={t.stats.album[quiz]}
+          />
+        </>
+      )}
+      {part === 'badges' && <BadgeList t={t} badges={badges} progress={progress} />}
     </section>
   )
 }

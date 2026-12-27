@@ -2,10 +2,10 @@ import NumberFlow from '@number-flow/react'
 import { CalendarDays, Check, Dumbbell, LayoutGrid, RotateCcw, Share2, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Lang } from '../data/countries'
-import { formatNumber, type Strings } from '../i18n'
+import { dateText, formatNumber, type Strings } from '../i18n'
 import { celebrate } from '../lib/celebrate'
 import { feel, play } from '../lib/sound'
-import { squares, type Daily } from '../lib/daily'
+import { isLate, squares, type Daily } from '../lib/daily'
 import type { Game } from '../lib/game'
 import { questionOf } from '../lib/question'
 import { Duel, SendChallenge } from './Challenge'
@@ -21,9 +21,10 @@ interface Props {
   /** Left out where the questions can't be repeated one by one. */
   onPractise?: (codes: string[]) => void
   onHome: () => void
+  onArchive: () => void
 }
 
-export function Results({ t, lang, game, daily, onAgain, onPractise, onHome }: Props) {
+export function Results({ t, lang, game, daily, onAgain, onPractise, onHome, onArchive }: Props) {
   const correct = game.results.filter((r) => r.correct).length
   const questions = useMemo(() => game.results.map((_, i) => questionOf(game.setup, game.deck, i)), [game])
   const missed = questions.filter((_, i) => !game.results[i]!.correct)
@@ -90,13 +91,19 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome }: P
           </div>
         )}
       </dl>
-      {game.daily && <DailyResult t={t} lang={lang} game={game} date={game.daily} run={daily?.run ?? 1} />}
+      {game.daily && <DailyResult t={t} lang={lang} game={game} date={game.daily} run={isLate(game.id) ? null : (daily?.run ?? 1)} />}
 
       <div className="actions">
         {!game.daily && (
           <button type="button" className="primary large" autoFocus onClick={onAgain}>
             <RotateCcw />
             {game.learning ? t.learn.again : t.again}
+          </button>
+        )}
+        {game.daily && (
+          <button type="button" className="secondary large" onClick={onArchive}>
+            <CalendarDays />
+            {t.daily.archive}
           </button>
         )}
         {missed.length > 0 && !game.learning && onPractise && (
@@ -131,7 +138,8 @@ interface DailyProps {
   lang: Lang
   game: Game
   date: string
-  run: number
+  /** Null for one that was played later. */
+  run: number | null
 }
 
 /** The squares to send to friends. They say how it went, but not what the flags were. */
@@ -139,7 +147,7 @@ function DailyResult({ t, lang, game, date, run }: DailyProps) {
   const [copied, setCopied] = useState(false)
   const row = squares(game.results)
   const right = game.results.filter(({ correct }) => correct).length
-  const day = new Date(`${date}T12:00`).toLocaleDateString(lang === 'sl' ? 'sl' : 'en-GB', { dateStyle: 'long' })
+  const day = dateText(date, lang, { dateStyle: 'long' })
   const text = `${t.daily.message(day, right, game.deck.length, formatNumber(game.score, lang))}\n${row}\n${location.origin}`
 
   async function share() {
@@ -160,7 +168,13 @@ function DailyResult({ t, lang, game, date, run }: DailyProps) {
       <p className="share-text">{text}</p>
       <p className="help">{t.daily.legend}</p>
       <p>
-        <b>{t.daily.run(run)}.</b> {t.daily.tomorrow}
+        {run === null ? (
+          t.daily.late
+        ) : (
+          <>
+            <b>{t.daily.run(run)}.</b> {t.daily.tomorrow}
+          </>
+        )}
       </p>
       <button type="button" className="primary" onClick={share}>
         {copied ? <Check /> : <Share2 />}

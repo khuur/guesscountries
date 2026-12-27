@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useReducer, useState, type CSSProperties } from 'react'
+import { Archive } from './components/Archive'
 import { NewBadges } from './components/Badges'
 import { BigScreen } from './components/BigScreen'
 import { Invitation } from './components/Challenge'
@@ -19,7 +20,7 @@ import { Countdown, VersusResults, WaitingRoom } from './components/VersusScreen
 import { countryByCode, type Lang } from './data/countries'
 import { STRINGS, type Strings } from './i18n'
 import { readChallenge, type Challenge } from './lib/challenge'
-import { DAILY_SETUP, dailyDeck, dayOf, saveDay } from './lib/daily'
+import { DAILY_SETUP, dailyDeck, dailyId, dayOf, isLate, saveDay } from './lib/daily'
 import { newDeck, shuffle } from './lib/deck'
 import { hasClock, reducer, START_MS } from './lib/game'
 import { canLearn, dueCount, learnDeck } from './lib/learn'
@@ -27,11 +28,13 @@ import { normalizeCode } from './lib/lobby'
 import { newSeed } from './lib/random'
 import { bestKey, inOrder, isTogether, limitsOf, MORE_QUIZZES, tidy, type Quiz, type Setup } from './lib/setup'
 import {
+  loadArchive,
   loadBests,
   loadDaily,
   loadLang,
   loadName,
   loadSetup,
+  saveArchive,
   saveBests,
   saveDaily,
   saveLang,
@@ -90,6 +93,9 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   /** What was chosen last under "More games". */
   const [other, setOther] = useState<Quiz>(MORE_QUIZZES.includes(setup.quiz) ? setup.quiz : MORE_QUIZZES[0]!)
   const [daily, setDaily] = useState(loadDaily)
+  /** The daily games of the last weeks, and whether their list is open. */
+  const [archive, setArchive] = useState(loadArchive)
+  const [browsing, setBrowsing] = useState(false)
   const [notice, setNotice] = useState<string | null>(received === 'broken' ? STRINGS[lang].challenge.broken : null)
   const [challenge, setChallenge] = useState<Challenge | null>(
     received === 'broken' || savedVersus ? null : received,
@@ -101,8 +107,8 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   const t = STRINGS[lang]
 
   const quiz = tab === 'stats' || tab === 'rooms' ? setup.quiz : tab === 'more' ? other : tab
-  const visibleGame = versus.active || (!form && !studying && !challenge && game && tabOf(game.setup.quiz) === tab) ? game : null
-  const { badges, fresh, seen, reset: resetBadges } = useBadges(stats, game, daily?.run ?? 0)
+  const visibleGame = versus.active || (!form && !studying && !browsing && !challenge && game && tabOf(game.setup.quiz) === tab) ? game : null
+  const { badges, fresh, progress, seen, reset: resetBadges } = useBadges(stats, game, daily?.run ?? 0)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -114,12 +120,16 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   useEffect(() => saveDaily(daily), [daily])
   // After every step, so the one attempt goes on where it stopped.
   useEffect(() => {
-    if (game?.daily) setDaily((old) => saveDay(old, game))
+    if (!game?.daily) return
+    const { daily: day, id } = game
+    setArchive((old) => ({ ...old, [day]: game }))
+    if (!isLate(id)) setDaily((old) => saveDay(old, game))
   }, [game])
+  useEffect(() => saveArchive(archive), [archive])
 
   // Each screen starts at the top, wherever the button that opened it was.
   const screenId = [
-    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : `${tab} ${watching} ${studying} ${!!challenge}`,
+    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : `${tab} ${watching} ${studying} ${browsing} ${!!challenge}`,
     versus.startsAt !== null,
     visibleGame && (visibleGame.phase === 'over' ? 'over' : 'play'),
   ].join()
@@ -189,22 +199,22 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     setNotice(t.learn.none)
   }
 
-  /** The one game of the day: from the start, from where it stopped, or its result. */
-  function playDaily() {
-    const today = dayOf(new Date())
-    if (daily?.date === today) dispatch({ type: 'resume', game: daily.game })
+  /** The one game of a day: from the start, from where it stopped, or its result. */
+  function playDaily(day = dayOf(new Date())) {
+    const id = dailyId(day, dayOf(new Date()))
+    const saved = archive[day]
+    // One that goes on after its day is late as well.
+    if (saved) dispatch({ type: 'resume', game: saved.phase === 'over' ? saved : { ...saved, id } })
     else {
-      dispatch({
-        type: 'start',
-        id: `daily-${today}`,
-        setup: DAILY_SETUP,
-        deck: dailyDeck(today),
-        bestKey: null,
-        bestBefore: 0,
-        daily: today,
-      })
+      dispatch({ type: 'start', id, setup: DAILY_SETUP, deck: dailyDeck(day), bestKey: null, bestBefore: 0, daily: day })
     }
     show('flags')
+  }
+
+  function openArchive() {
+    dispatch({ type: 'quit' })
+    show(tab === 'capitals' ? tab : 'flags')
+    setBrowsing(true)
   }
 
   /** Goes to a tab and closes whatever was open over it. */
@@ -214,6 +224,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     setForm(null)
     setWatching(null)
     setStudying(false)
+    setBrowsing(false)
     setChallenge(null)
     setTab(next)
   }
@@ -337,6 +348,18 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
         />
       )
     }
+    if (browsing) {
+      return (
+        <Archive
+          t={t}
+          lang={lang}
+          today={dayOf(new Date())}
+          games={archive}
+          onPlay={playDaily}
+          onBack={() => setBrowsing(false)}
+        />
+      )
+    }
     if (tab === 'rooms') {
       if (watching) {
         return (
@@ -370,6 +393,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           stats={stats}
           bests={bests}
           badges={badges}
+          progress={progress}
           setup={setup}
           onPractise={(codes, chosenQuiz) => practise(codes, { ...setup, quiz: chosenQuiz })}
           onReset={async () => {
@@ -409,9 +433,12 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
         >
           <Extras
             t={t}
+            lang={lang}
+            today={dayOf(new Date())}
             daily={today}
             due={canLearn(chosen) ? dueCount(stats, chosen) : 0}
-            onDaily={playDaily}
+            onDaily={() => playDaily()}
+            onArchive={openArchive}
             onLearn={canLearn(chosen) ? () => learn(chosen) : undefined}
             onStudy={() => {
               setNotice(null)
@@ -439,6 +466,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
             canLearn(visibleGame.setup) ? (codes) => practise(codes, visibleGame.setup) : undefined
           }
           onHome={() => dispatch({ type: 'quit' })}
+          onArchive={openArchive}
         />
       )
     }
@@ -447,20 +475,13 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
 
   // On phones the game takes the whole space above the keyboard, see "The game on phones" in styles.css.
   const playing = visibleGame !== null && visibleGame.phase !== 'over' && versus.startsAt === null
-  const rules =
-    versus.active || form || tab === 'rooms'
-      ? 'versus'
-      : visibleGame
-        ? visibleGame.setup.rules
-        : tab !== 'stats' && setup.rules
-  // In time attack the sky turns to sunset as the clock runs down.
+  // In time attack the page warms up as the clock runs down.
   const dusk = visibleGame?.setup.rules === 'time' ? 1 - Math.min(1, visibleGame.timeLeft / START_MS) : 0
 
   return (
     <CountryProvider t={t} lang={lang} stats={stats}>
       <div
         className="app"
-        data-rules={rules || undefined}
         data-playing={playing || undefined}
         style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}
       >

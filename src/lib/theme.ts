@@ -19,7 +19,7 @@ export function useTheme(): [Theme, () => void] {
   const theme: Theme = chosen ?? (dark ? 'dark' : 'light')
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0a1c3a' : '#0b5aa8')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#151816' : '#f1f2ee')
   }, [theme])
 
   return [

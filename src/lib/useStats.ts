@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Game } from './game'
 import { questionOf } from './question'
-import { addResults, NO_STATS, type Outcome } from './stats'
+import { addGame, addResults, NO_STATS, type Outcome } from './stats'
 import { loadStats, saveStats } from './storage'
 
 /** Counts every answer once, as soon as it is given, so unfinished games count too. */
@@ -25,7 +25,7 @@ export function useStats(game: Game | null) {
     if (!fresh.length && !finished) return
     setStats((old) => {
       const next = addResults(old, fresh, game.bestStreak)
-      return finished ? { ...next, games: next.games + 1 } : next
+      return finished ? addGame(next, game) : next
     })
   }, [game])
 

@@ -1,4 +1,4 @@
-const COLOURS = ['#1463bd', '#c94f00', '#0f7a47', '#bd1f55', '#6b3fb5', '#007a87', '#8a5a00', '#44546f', '#a02b93', '#4d6b00']
+const COLOURS = ['#2f5f9e', '#b5520f', '#1c7a4a', '#a8324f', '#69508f', '#1b7078', '#7d5a12', '#555c56', '#8c3f7e', '#586b1a']
 
 /** The first letter of a player's name. The seat number at the start of the id gives each player another colour. */
 export function Avatar({ id, name }: { id: string; name: string }) {

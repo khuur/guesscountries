@@ -49,6 +49,7 @@ import { isTogether, limitsOf } from '../lib/setup'
 import { feel, play } from '../lib/sound'
 import type { Standing } from '../lib/standings'
 import { PIECES } from '../lib/veil'
+import { useShortView } from '../lib/viewport'
 import { Bunting } from './Bunting'
 import { FlagStage } from './FlagStage'
 import { International } from './Names'
@@ -86,6 +87,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
   /** For putting countries in order. */
   const [chosen, setChosen] = useState<string[]>([])
   const [pin, setPin] = useState<Pin | null>(null)
+  const short = useShortView()
   const input = useRef<HTMLInputElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const { rules, regions } = game.setup
@@ -272,6 +274,13 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
   // Three circles as long as three tries are possible, so the row doesn't jump when the options open.
   const allTries = rules === 'versus' ? limitsOf(game.setup).tries : TRIES
   const kinds = hintKinds(question, game.setup)
+
+  // Above the keyboard there is little room. The flag takes all of it, until there is a hint or an answer to read.
+  // The player can change that, and it holds until there is something new to see.
+  const something = revealed || game.feedback !== null || shownHints.length > 0
+  const moment = [index, revealed, attempts, game.feedback?.kind, shownHints.length].join()
+  const [zoom, setZoom] = useState({ at: '', on: false })
+  const zoomed = zoom.at === moment ? zoom.on : typing && !something && short
   const missing = topic === 'neighbours' ? toFind(game, question).length : 0
 
   const named = topic === 'capitals' ? topic : 'flags'
@@ -352,6 +361,11 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
         alt={revealed || topic !== 'flags' ? country.name[lang] : t.flagAlt}
         pieces={question.veiled ? (revealed ? PIECES : piecesShown(game, question)) : undefined}
         revealed={revealed}
+        zoom={{
+          label: zoomed ? t.flagSmaller : t.flagBigger,
+          on: zoomed,
+          toggle: () => setZoom({ at: moment, on: !zoomed }),
+        }}
       />
     )
   }
@@ -415,6 +429,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
     (topic === 'distance' || topic === 'route') && 'tracking',
     revealed && 'revealed',
     betting && 'betting',
+    zoomed && 'zoomed',
   ]
   return (
     <div className={layout.filter(Boolean).join(' ')}>

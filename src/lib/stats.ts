@@ -1,7 +1,8 @@
 import type { Country } from '../data/countries'
-import { dayAfter, dayOf } from './daily'
-import type { Result } from './game'
+import { dayAfter, dayOf, isLate } from './daily'
+import type { Game, Result } from './game'
 import type { Topic } from './question'
+import type { Quiz } from './setup'
 
 export interface Tally {
   right: number
@@ -36,9 +37,23 @@ export interface Stats {
   versus: Record<Outcome, number>
   /** By topic and country, e.g. "flags:si". */
   tallies: Record<string, Tally>
+  /** The kinds of games finished so far. */
+  quizzes: Quiz[]
+  /** Daily challenges finished, and how many of them on a later day. */
+  dailies: number
+  late: number
 }
 
-export const NO_STATS: Stats = { games: 0, bestStreak: 0, versus: { win: 0, loss: 0, draw: 0 }, tallies: {} }
+export const NO_STATS: Stats = { games: 0, bestStreak: 0, versus: { win: 0, loss: 0, draw: 0 }, tallies: {}, quizzes: [], dailies: 0, late: 0 }
+
+/** After the last question of a game. */
+export const addGame = (stats: Stats, { id, daily, setup: { quiz } }: Pick<Game, 'id' | 'daily' | 'setup'>): Stats => ({
+  ...stats,
+  games: stats.games + 1,
+  quizzes: stats.quizzes.includes(quiz) ? stats.quizzes : [...stats.quizzes, quiz],
+  dailies: stats.dailies + (daily ? 1 : 0),
+  late: stats.late + (daily && isLate(id) ? 1 : 0),
+})
 
 export const tallyOf = (stats: Stats, topic: Topic, code: string): Tally | undefined => stats.tallies[`${topic}:${code}`]
 

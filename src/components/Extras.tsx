@@ -1,9 +1,13 @@
-import { CalendarDays, Dumbbell, GalleryHorizontalEnd } from 'lucide-react'
-import type { Strings } from '../i18n'
-import { squares, type Daily } from '../lib/daily'
+import { ArrowRight, CalendarDays } from 'lucide-react'
+import type { Lang } from '../data/countries'
+import { dateText, type Strings } from '../i18n'
+import type { Daily } from '../lib/daily'
+import { DaySquares } from './Archive'
 
 interface Props {
   t: Strings
+  lang: Lang
+  today: string
   /** Today's challenge, if it was started. */
   daily: Daily | null
   /** How many countries are waiting to be repeated today. */
@@ -11,34 +15,44 @@ interface Props {
   /** Left out where nothing can be learned one by one, as in mixed games. */
   onLearn?: () => void
   onDaily: () => void
+  onArchive: () => void
   onStudy: () => void
 }
 
 /** Ways to play that need no settings of their own. */
-export function Extras({ t, daily, due, onLearn, onDaily, onStudy }: Props) {
+export function Extras({ t, lang, today, daily, due, onLearn, onDaily, onArchive, onStudy }: Props) {
   const results = daily?.game.results ?? []
   const over = daily?.game.phase === 'over'
   const right = results.filter(({ correct }) => correct).length
   return (
-    <div className="extras">
-      <button type="button" className={over ? 'done' : 'special'} onClick={onDaily}>
-        <CalendarDays />
-        <b>{t.daily.title}</b>
-        <span>{over ? t.daily.done(right, results.length) : daily ? t.daily.resume : t.daily.text}</span>
-        {results.length > 0 && <small aria-hidden="true">{squares(results)}</small>}
-      </button>
-      {onLearn && (
-        <button type="button" onClick={onLearn}>
-          <Dumbbell />
-          <b>{t.learn.title}</b>
-          <span>{due ? t.learn.due(due) : t.learn.text}</span>
+    <>
+      <section className="today">
+        <button type="button" className="today-play" onClick={onDaily}>
+          <span className="today-date">{dateText(today, lang, { day: 'numeric', month: 'long' })}</span>
+          <b>{t.daily.title}</b>
+          <span className={daily ? 'today-text started' : 'today-text'}>{over ? t.daily.done(right, results.length) : daily ? t.daily.resume : t.daily.text}</span>
+          <DaySquares results={results} length={10} started={!!daily} />
+          <ArrowRight />
         </button>
-      )}
-      <button type="button" onClick={onStudy}>
-        <GalleryHorizontalEnd />
-        <b>{t.study.title}</b>
-        <span>{t.study.text}</span>
-      </button>
-    </div>
+        <button type="button" className="today-archive" onClick={onArchive}>
+          <CalendarDays />
+          {t.daily.archive}
+        </button>
+      </section>
+      <div className="extras">
+        {onLearn && (
+          <button type="button" onClick={onLearn}>
+            <b>{t.learn.title}</b>
+            <span>{due ? t.learn.due(due) : t.learn.text}</span>
+            <ArrowRight />
+          </button>
+        )}
+        <button type="button" onClick={onStudy}>
+          <b>{t.study.title}</b>
+          <span>{t.study.text}</span>
+          <ArrowRight />
+        </button>
+      </div>
+    </>
   )
 }

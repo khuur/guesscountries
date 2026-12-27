@@ -3,7 +3,7 @@
 A quiz about the flags and capital cities of 197 countries and 28 territories, in English and Slovene. Answers are typed or pinned on a map, alone or with up to nine friends. Anybody can also watch the rooms that are open.
 
 - More games: flags that look alike, picking the right flag out of six, shapes of countries, neighbours, "Which is bigger?", a flag that shows up bit by bit, putting countries in order, a hidden country with "hot or cold", travelling by land, and a mix of them.
-- Alone: a daily challenge that is the same for everybody, learning (a country comes back after 1, 3, 7, 21 and 60 days while you know it), flash cards, challenging a friend with a link, badges, statistics and a page about each country.
+- Alone: a daily challenge that is the same for everybody, an archive of the last 30, learning (a country comes back after 1, 3, 7, 21 and 60 days while you know it), flash cards, challenging a friend with a link, achievements (called badges in the code), statistics and a page about each country.
 - In a room: rules chosen by the host, teams, a head start for some players, reactions and a score over all games. A game is won by points, as a knockout, by being first (buzzer) or with bets, and several games can make a tournament. The question can be shown on a TV or a computer (`/?tv=code`).
 - Settings: dark colours, sounds, vibration, installing the page as an app, and moving the statistics to another device with a code.
 
@@ -28,11 +28,11 @@ npm run map     # redraw src/data/maps/ and outlines.json, only needed after cha
 - The interface uses Lucide icons, Radix dialogs, NumberFlow for the score and canvas-confetti.
 - On phones the game fills the space above the keyboard: `src/lib/viewport.ts` measures it, and the last part of `src/styles.css` lays it out.
 - In "Bit by bit" `src/lib/veil.ts` decides in which order the 300 squares open, the same for everybody, and `src/components/Veil.tsx` draws them on a canvas.
-- `src/lib/daily.ts` picks the ten flags of the day from the date, without a server.
+- `src/lib/daily.ts` picks the ten flags of the day from the date, without a server. A day played later counts for everything but the days in a row.
 - `src/lib/version.ts` looks every five minutes whether a newer version is online, and the page then offers to refresh, but never during a game.
 - Only two functions can have a `rateLimit`: Netlify's free plan allows no more.
 - `vite.config.ts` writes the time of the build and the commit into the page. They are shown in the corner of the first page and in the settings.
-- Statistics, badges, best scores and settings stay in the player's browser.
+- Statistics, achievements, the archive, best scores and settings stay in the player's browser.
 
 ## Changing countries
 

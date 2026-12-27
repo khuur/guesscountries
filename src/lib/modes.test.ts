@@ -252,19 +252,20 @@ describe('statistics from another device', () => {
   const tally = (right: number, wrong: number) => ({ right, wrong, known: true })
   const mine = { stats: { ...NO_STATS, games: 3, tallies: { 'flags:si': tally(5, 0), 'flags:hr': tally(1, 0) } }, bests: { a: 5 }, badges: ['daily'], daily: null }
   const theirs = {
-    stats: { games: 7, bestStreak: 4, versus: { win: 2 }, tallies: { 'flags:si': tally(1, 1), 'flags:hr': { ...tally(3, 1), level: 2, due: '2027-01-05' }, 'flags:it': tally(1, 0) } },
+    stats: { games: 7, bestStreak: 4, dailies: 3, late: -2, quizzes: ['route', 'flags', 'nonsense'], versus: { win: 2 }, tallies: { 'flags:si': tally(1, 1), 'flags:hr': { ...tally(3, 1), level: 2, due: '2027-01-05' }, 'flags:it': tally(1, 0) } },
     bests: { a: 3, b: 9 },
     badges: ['win', 'nonsense'],
   }
 
   it('are added to those that are here, and twice is the same as once', () => {
     const both = merge(mine, theirs)
-    expect(both.stats).toMatchObject({ games: 7, bestStreak: 4, versus: { win: 2, loss: 0 } })
+    expect(both.stats).toMatchObject({ games: 7, bestStreak: 4, dailies: 3, late: 0, versus: { win: 2, loss: 0 } })
     expect(both.stats.tallies['flags:si']).toEqual(tally(5, 0))
     expect(both.stats.tallies['flags:hr']).toEqual({ ...tally(3, 1), level: 2, due: '2027-01-05' })
     expect(both.stats.tallies['flags:it']).toEqual(tally(1, 0))
+    expect(both.stats.quizzes.toSorted()).toEqual(['flags', 'route'])
     expect(both.bests).toEqual({ a: 5, b: 9 })
-    expect(both.badges).toEqual(['win', 'daily'])
+    expect(both.badges).toEqual(['daily', 'win'])
     expect(merge(both, theirs)).toEqual(both)
   })
 

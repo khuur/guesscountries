@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { BADGES, earned, type Badge } from './badges'
+import { useEffect, useMemo, useState } from 'react'
+import { BADGES, earned, progressOf, type Badge } from './badges'
 import type { Game } from './game'
 import type { Stats } from './stats'
 import { loadBadges, saveBadges } from './storage'
@@ -11,7 +11,7 @@ export function useBadges(stats: Stats, game: Game | null, run: number) {
   const [fresh, setFresh] = useState<Badge[]>([])
 
   useEffect(() => {
-    const now = earned({ stats, game, run })
+    const now = earned({ stats, game, run, had: badges ?? [] })
     const added = now.filter((badge) => !badges?.includes(badge))
     if (badges && !added.length) return
     setBadges(BADGES.filter((badge) => badges?.includes(badge) || now.includes(badge)))
@@ -22,8 +22,11 @@ export function useBadges(stats: Stats, game: Game | null, run: number) {
     if (badges) saveBadges(badges)
   }, [badges])
 
+  const progress = useMemo(() => progressOf({ stats, game: null, run, had: badges ?? [] }), [stats, run, badges])
+
   return {
     badges: badges ?? [],
+    progress,
     /** Earned just now, until the player has seen them. */
     fresh,
     seen: () => setFresh([]),

@@ -68,7 +68,6 @@ export function HowToDialog({ t, setup, open, onClose, onStart }: HowToDialogPro
         <Dialog.Overlay className="overlay" />
         <Dialog.Content
           className="dialog"
-          data-rules={setup.rules}
           aria-describedby={undefined}
           // The game puts the cursor into the answer box, where it should stay.
           onCloseAutoFocus={(event) => event.preventDefault()}

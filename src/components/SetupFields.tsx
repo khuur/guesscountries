@@ -1,5 +1,5 @@
 import { Lightbulb, LightbulbOff, Smartphone, Tv, UserRound, Users } from 'lucide-react'
-import type { Strings } from '../i18n'
+import { describeRegions, type Strings } from '../i18n'
 import {
   ANSWERS,
   canPin,
@@ -29,6 +29,7 @@ import {
   type Tries,
 } from '../lib/setup'
 import { Choice } from './Choice'
+import { Fold } from './Fold'
 
 interface Props {
   t: Strings
@@ -48,6 +49,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
     <>
       {inRoom && (
         <Choice<Quiz>
+          folded
           label={t.game}
           wrap
           value={quiz}
@@ -55,34 +57,37 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
           onChange={onSetup && ((next) => onSetup(withQuiz(setup, next)))}
         />
       )}
-      <div className="field">
-        <h2>
-          {t.where} {onSetup && <small>{t.whereHelp}</small>}
-        </h2>
-        <div className="chips" role="group" aria-label={t.where}>
-          <button
-            type="button"
-            aria-pressed={world}
-            disabled={!change}
-            onClick={() => change?.({ regions: wholeWorld(regions) })}
-          >
-            {t.world}
-          </button>
-          {regionsFor(quiz).map((region) => (
+      <Fold phoneOnly label={t.where} value={describeRegions(t, regions)}>
+        <div className="field">
+          <h2>
+            {t.where} {onSetup && <small>{t.whereHelp}</small>}
+          </h2>
+          <div className="chips" role="group" aria-label={t.where}>
             <button
-              key={region}
               type="button"
-              aria-pressed={(!world || region === 'territories') && regions.includes(region)}
+              aria-pressed={world}
               disabled={!change}
-              onClick={() => change?.({ regions: toggleRegion(regions, region) })}
+              onClick={() => change?.({ regions: wholeWorld(regions) })}
             >
-              {t.region[region]}
+              {t.world}
             </button>
-          ))}
+            {regionsFor(quiz).map((region) => (
+              <button
+                key={region}
+                type="button"
+                aria-pressed={(!world || region === 'territories') && regions.includes(region)}
+                disabled={!change}
+                onClick={() => change?.({ regions: toggleRegion(regions, region) })}
+              >
+                {t.region[region]}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </Fold>
       {canPin(quiz) && (
         <Choice<Answer>
+          folded
           label={t.how}
           value={setup.answer}
           options={ANSWERS.map((value) => ({ value, label: t.answer[value] }))}
@@ -91,6 +96,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
       )}
       {hasRounds(setup.rules) && !isKnockout(setup) && (
         <Choice<Length>
+          folded
           label={t.length}
           value={setup.length}
           options={LENGTHS.map((value) => ({ value, label: value === 'all' ? t.all : String(value) }))}
@@ -101,6 +107,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
         <>
           <div>
             <Choice<Style>
+              folded
               label={t.limits.style}
               wrap
               value={style}
@@ -110,6 +117,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
             <p className="help">{t.limits.styleHelp[style]}</p>
           </div>
           <Choice<Seconds>
+            folded
             label={t.limits.seconds}
             value={seconds}
             options={SECONDS.map((value) => ({ value, label: String(value) }))}
@@ -117,6 +125,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
           />
           {!isTapping(quiz) && quiz !== 'distance' && (
             <Choice<Tries>
+              folded
               label={t.limits.tries}
               value={tries}
               options={TRY_COUNTS.map((value) => ({ value, label: value === 1 ? t.limits.oneTry : t.limits.threeTries }))}
@@ -125,6 +134,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
           )}
           {!['bigger', 'order'].includes(quiz) && (
             <Choice
+              folded
               label={t.limits.hints}
               value={hints ? 'on' : 'off'}
               options={[
@@ -136,6 +146,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
           )}
           {style !== 'knockout' && (
             <Choice
+              folded
               label={t.limits.teams}
               value={teams ? 'two' : 'solo'}
               options={[
@@ -146,6 +157,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
             />
           )}
           <Choice<Cup>
+            folded
             label={t.limits.cup}
             wrap
             value={cup}
@@ -153,6 +165,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
             onChange={change && ((value) => change({ cup: value }))}
           />
           <Choice
+            folded
             label={t.limits.screen}
             value={screen ? 'on' : 'off'}
             options={[

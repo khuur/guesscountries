@@ -29,6 +29,30 @@ export function dayAfter(day: string, days: number): string {
 }
 export const dayBefore = (day: string): string => dayAfter(day, -1)
 
+/** How many earlier days can still be played. */
+export const ARCHIVE_DAYS = 30
+
+const LATE = 'late-'
+/** A challenge started on a later day than its own. It counts for everything but the days in a row. */
+export const isLate = (id: string): boolean => id.startsWith(LATE)
+export const dailyId = (day: string, today: string): string => (day === today ? `daily-${day}` : LATE + day)
+
+/** Every daily game of the last weeks, by its day. */
+export type Archive = Record<string, Game>
+
+/** Today first. */
+export const archiveDays = (today: string): string[] => Array.from({ length: ARCHIVE_DAYS + 1 }, (_, i) => dayAfter(today, -i))
+
+export function checkArchive(saved: unknown, today = dayOf(new Date())): Archive {
+  if (typeof saved !== 'object' || saved === null) return {}
+  const days = archiveDays(today)
+  const games = Object.entries(saved as Archive).flatMap(([date, game]) => {
+    const good = days.includes(date) && checkDaily({ date, game, run: 0, finished: null })
+    return good ? [[date, good.game] as const] : []
+  })
+  return Object.fromEntries(games)
+}
+
 /** The same flags for everybody on the same day. */
 export function dailyDeck(day: string): string[] {
   const codes = COUNTRIES.filter((c) => c.continent !== 'territories').map((c) => c.code)
