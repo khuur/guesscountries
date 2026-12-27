@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { flagUrl } from '../data/flags'
 import { Veil } from './Veil'
 
@@ -9,11 +8,10 @@ interface Props {
   pieces?: number
   /** Whether the answer is there. Only then the whole flag shines. */
   revealed?: boolean
-  children?: ReactNode
 }
 
 /** The flag on its pole, as big as its place allows. A new code hoists a new flag. */
-export function FlagStage({ code, alt, pieces, revealed = false, children }: Props) {
+export function FlagStage({ code, alt, pieces, revealed = false }: Props) {
   // Nepal's flag is not a rectangle, so it can't have a frame.
   const shape = code === 'np' ? 'flag cut-out' : 'flag'
   const url = flagUrl(code)
@@ -28,7 +26,6 @@ export function FlagStage({ code, alt, pieces, revealed = false, children }: Pro
           <Veil code={code} pieces={pieces} revealed={revealed} />
         </div>
       )}
-      {children}
     </div>
   )
 }

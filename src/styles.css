@@ -258,18 +258,6 @@ button.large { min-height: 54px; padding-inline: var(--s5); font-size: 1.125rem;
 @keyframes unveil { 40% { transform: scale(1.035); } }
 @keyframes hoist { from { transform: translateY(40%); opacity: 0; } }
 @keyframes appear { from { opacity: 0; } }
-.gain {
-  position: absolute;
-  top: var(--s5);
-  right: 0;
-  padding: 0.125rem var(--s3);
-  border-radius: var(--round);
-  background: var(--green);
-  color: #fff;
-  font: 800 2.25rem/1.2 var(--display);
-  animation: rise 0.35s ease-out;
-}
-.gain.loss { background: var(--red); }
 
 /* Which version is open. Only for those who look for it: faint, in the corner of the first page, and in the settings. */
 .version { color: var(--ink-soft); font-size: 0.8125rem; }
@@ -418,6 +406,9 @@ number-flow-react { --number-flow-mask-height: 0.08em; line-height: 1; }
 .answer-card.hit { background: var(--green); }
 .answer-card.miss { background: var(--red); }
 .answer-card p:first-child { display: flex; align-items: center; gap: var(--s2); font-weight: 600; }
+/* The points of this answer. As high as the line it is in, so that the card doesn't grow. */
+.gain { flex: none; margin: -0.25em 0 -0.25em auto; padding: 0 0.5em; border-radius: 99px; background: var(--yellow); color: var(--on-yellow); font: 800 1.5em/1.35 var(--display); animation: ready 0.4s ease-out; }
+.gain.loss { background: #fff; color: var(--red); }
 .answer-name { font: 800 2.25rem/1.15 var(--display); }
 .hint-list div { padding-block: var(--s3); border-top: 1px solid var(--line); }
 .hint-list dt { font-size: 0.9375rem; color: var(--ink-soft); }
@@ -462,7 +453,6 @@ number-flow-react { --number-flow-mask-height: 0.08em; line-height: 1; }
 .outline { position: absolute; inset: var(--s3) 0; width: 100%; height: calc(100% - 1.5rem); animation: appear 0.4s; }
 .outline path { fill: #fff; filter: drop-shadow(0 6px 10px rgb(6 24 56 / 0.35)); }
 .ask { position: relative; }
-.ask .gain { top: 0; z-index: 1; }
 .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
 .picks button { flex-direction: column; gap: var(--s1); min-height: 0; padding: var(--s2); border-radius: 16px; background: var(--tint); color: var(--ink); line-height: 1.2; }
 .picks img { width: 100%; height: clamp(4.5rem, 16vh, 8rem); object-fit: contain; filter: drop-shadow(0 0 1px rgb(18 40 76 / 0.8)); }
@@ -652,16 +642,23 @@ body:has(.lobby .go) .toast-place { bottom: 8rem; }
 .album-head [aria-expanded='true'] { background: var(--tint); }
 .stats .album-head + .meter { margin-top: var(--s1); }
 /* Dense: the flags after an open one move up next to it, and what it opened gets a row of its own below. */
-.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); grid-auto-flow: row dense; gap: var(--s4) var(--s3); margin-top: var(--s4); }
-.album button.plain { display: grid; align-content: start; justify-items: stretch; gap: 0.375rem; width: 100%; height: 100%; background: none; color: var(--ink); }
+.album-tap { display: flex; align-items: center; gap: var(--s3); width: fit-content; margin-top: var(--s4); padding: var(--s2) var(--s4); border-radius: 16px; background: var(--yellow); color: var(--on-yellow); font-weight: 700; line-height: 1.3; }
+.album-tap .lucide { flex: none; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); grid-auto-flow: row dense; gap: var(--s3) var(--s2); margin-top: var(--s4); }
+/* Each flag looks like a button, with an arrow that says there is more below. */
+.album button.plain { display: grid; grid-template-rows: auto auto 1fr; justify-items: stretch; gap: 0.375rem; width: 100%; height: 100%; padding: var(--s2) var(--s2) var(--s1); border-radius: 12px; background: var(--tint); color: var(--ink); }
+.album button.plain .lucide { place-self: end center; width: 1.25rem; height: 1.25rem; color: var(--accent-bright); transition: transform 0.2s; }
+@media (hover: hover) { .album button.plain:hover { box-shadow: inset 0 0 0 2px var(--accent-bright); } }
 .album img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 4px; }
 .album button.plain b { font: 700 1.0625rem/1.1 var(--display); text-align: center; overflow-wrap: anywhere; }
 .album .known img { box-shadow: 0 0 0 1px rgb(18 40 76 / 0.25); }
 .album .unknown img { box-shadow: 0 0 0 3px var(--red); }
 .album .unseen img { box-shadow: 0 0 0 1px rgb(18 40 76 / 0.15); filter: grayscale(1); opacity: 0.35; }
 .album .unseen button.plain b { color: var(--ink-soft); }
-.album button.plain b { justify-self: center; padding: 0.125rem 0.375rem; border-radius: 6px; }
-.album button.plain[aria-expanded='true'] b { background: var(--accent); color: #fff; }
+.album button.plain b { justify-self: center; margin-inline: calc(-1 * var(--s1)); }
+.album button.plain[aria-expanded='true'] { background: var(--accent); }
+.album button.plain[aria-expanded='true'] :is(b, .lucide) { color: #fff; }
+.album button.plain[aria-expanded='true'] .lucide { transform: rotate(180deg); }
 .album-more { grid-column: 1 / -1; display: grid; justify-items: start; gap: var(--s1); padding: var(--s4); border-radius: 16px; background: var(--tint); animation: appear 0.2s; }
 .album-more h3 { margin: 0; }
 .album-more p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); margin: 0; }
@@ -947,7 +944,8 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .play.on-map .answer-card { padding: var(--s1) var(--s2); font-size: 0.875rem; line-height: 1.25; }
   .play.on-map .answer-name { font-size: 1.25rem; }
   /* Room for the longest words, such as Turkmenistan. */
-  .album button.plain b { padding-inline: 0.125rem; font-size: 0.9375rem; }
+  .album button.plain { padding-inline: 0.375rem; }
+  .album button.plain b { font-size: 0.9375rem; }
 }
 
 /* The game on phones. It fills the space above the keyboard (see src/lib/viewport.ts) and the page never scrolls. */
@@ -978,7 +976,6 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
 
   .board { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .play .stage { flex: 1; min-height: 0; height: auto; }
-  .gain { top: var(--s5); font-size: 1.75rem; }
   .play .panel { flex: none; padding: var(--s3); border-radius: 16px; }
   .play .ask { margin-bottom: var(--s2); }
   .play .ask h1 { font-size: 2rem; }
@@ -1049,13 +1046,17 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
       animation-name: appear;
     }
     .flag.cut-out { box-shadow: none; filter: none; }
-    .gain { top: 0; font-size: 1.375rem; }
     .ask { grid-area: ask; margin: 0; }
     .ask p { display: none; }
     .ask h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
     .answer { grid-area: form; margin: 0; }
     .info { grid-area: info; margin: 0; font-size: 1rem; line-height: 1.35; }
     .answer-card { min-height: 100%; padding: var(--s2) var(--s3); }
+    @media (max-width: 30rem) {
+      .gain { padding-inline: 0.375em; font-size: 1.25em; }
+      .answer-card p:first-child { gap: var(--s1); }
+      .answer-card p:first-child .lucide { display: none; }
+    }
     .answer-name { font-size: 1.5rem; }
     .hints { grid-area: hints; display: flex; gap: 0.375rem; margin: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
     .hints button { flex: none; padding-inline: 0.625rem; white-space: nowrap; }

@@ -1,4 +1,4 @@
-import { BookOpen, Check, CircleDashed, Info, X, type LucideIcon } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, CircleDashed, Info, Pointer, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useId, useState } from 'react'
 import type { Country, Lang } from '../data/countries'
 import type { Strings } from '../i18n'
@@ -54,7 +54,9 @@ export function Album({ t, lang, stats, topic, title, countries }: Props) {
       <p className="intro" id={`${id}legend`} hidden={!explained}>
         {t.stats.albumHelp}
       </p>
-      <p className="intro">{t.stats.tap}</p>
+      <p className="album-tap">
+        <Pointer /> {t.stats.tap}
+      </p>
       <ul className="album">
         {countries.map(({ code, name, capital }) => {
           const tally = tallyOf(stats, topic, code)
@@ -72,6 +74,7 @@ export function Album({ t, lang, stats, topic, title, countries }: Props) {
                 >
                   <Flag code={code} lazy />
                   <b>{name[lang]}</b>
+                  <ChevronDown />
                 </button>
               </li>
               {/* The next flags fill up the row, so this comes right below it. */}

@@ -283,11 +283,6 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
     ...{ neighbours: t.neighbourPlaceholder, distance: t.distance.placeholder, route: t.route.placeholder },
     ...{ capitals: t.placeholder.capitals },
   }[topic as string]
-  const gain = result && result.points !== 0 && (
-    <span className={result.points > 0 ? 'gain' : 'gain loss'} aria-hidden="true">
-      {t.points(result.points)}
-    </span>
-  )
 
   /** Six flags, or two countries. */
   function pickButtons(): ReactNode {
@@ -338,7 +333,6 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
           <Suspense fallback={null}>
             <Outline key={country.code} code={country.code} alt={revealed ? country.name[lang] : t.outlineAlt} />
           </Suspense>
-          {gain}
         </div>
       )
     }
@@ -358,9 +352,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
         alt={revealed || topic !== 'flags' ? country.name[lang] : t.flagAlt}
         pieces={question.veiled ? (revealed ? PIECES : piecesShown(game, question)) : undefined}
         revealed={revealed}
-      >
-        {gain}
-      </FlagStage>
+      />
     )
   }
 
@@ -394,6 +386,11 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
         <p>
           {correct ? <Check /> : <X />}
           {title}
+          {result.points !== 0 && (
+            <span className={result.points > 0 ? 'gain' : 'gain loss'} aria-hidden="true">
+              {t.points(result.points)}
+            </span>
+          )}
         </p>
         {ordering ? (
           game.found.length > 0 && (
@@ -494,7 +491,6 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
             <div className="ask">
               <h1>{ordering ? t.ask2.order[measure!] : t.ask2.bigger[measure!]}</h1>
               {ordering && !revealed && <p>{t.order.help}</p>}
-              {gain}
             </div>
           )}
           {lookUp && picking && (
@@ -508,7 +504,6 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
               <h1>
                 {country.name[lang]} <International name={country.name} lang={lang} />
               </h1>
-              {picking && gain}
             </div>
           )}
           {topic === 'neighbours' && !revealed && (
