@@ -1,7 +1,7 @@
-import { countryByCode, type Lang } from '../data/countries'
-import { flagUrl } from '../data/flags'
+import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
 import type { Game } from '../lib/game'
+import { MissedList } from './MissedList'
 
 interface Props {
   t: Strings
@@ -14,7 +14,7 @@ interface Props {
 
 export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
   const correct = game.results.filter((r) => r.correct).length
-  const missed = game.results.filter((r) => !r.correct).map((r) => countryByCode(r.code))
+  const missed = game.results.filter((r) => !r.correct).map((r) => r.code)
   const share = correct / game.results.length
   const title = share >= 0.8 ? t.over.good : share >= 0.5 ? t.over.ok : t.over.low
   const isRecord = game.bestKey !== null && game.score > game.bestBefore
@@ -57,7 +57,7 @@ export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
           {t.again}
         </button>
         {missed.length > 0 && (
-          <button type="button" className="secondary" onClick={() => onPractise(missed.map((c) => c.code))}>
+          <button type="button" className="secondary" onClick={() => onPractise(missed)}>
             {t.practise}
           </button>
         )}
@@ -69,17 +69,7 @@ export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
       {missed.length > 0 && (
         <>
           <h2>{t.missedTitle}</h2>
-          <ul className="missed">
-            {missed.map((country) => (
-              <li key={country.code}>
-                <img src={flagUrl(country.code)} alt="" />
-                <div>
-                  <h3>{country.name[lang]}</h3>
-                  <p>{country.fact[lang]}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <MissedList lang={lang} quiz={game.setup.quiz} codes={missed} />
         </>
       )}
     </section>

@@ -1,75 +1,75 @@
 import { useState } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
-import { hasRounds, type Mode } from '../lib/game'
+import { newDeck } from '../lib/deck'
+import { RULES, type Setup } from '../lib/setup'
 import { FlagStage } from './FlagStage'
-
-export type RoundLength = 10 | 20 | 'all'
-const LENGTHS: RoundLength[] = [10, 20, 'all']
-const MODES: Mode[] = ['classic', 'map', 'time', 'survival']
+import { SetupFields } from './SetupFields'
 
 interface Props {
   t: Strings
   lang: Lang
-  codes: string[]
-  best: (mode: Mode, length: RoundLength) => number | undefined
-  onStart: (mode: Mode, length: RoundLength) => void
+  setup: Setup
+  best: number | undefined
+  notice: string | null
+  onSetup: (setup: Setup) => void
+  onStart: () => void
+  onJoin: () => void
 }
 
-export function Home({ t, lang, codes, best, onStart }: Props) {
-  const [teaser] = useState(() => codes[Math.floor(Math.random() * codes.length)]!)
-  const [lengths, setLengths] = useState<Partial<Record<Mode, RoundLength>>>({})
+export function Home({ t, lang, setup, best, notice, onSetup, onStart, onJoin }: Props) {
+  // One example for each region, so the flag changes only when the region does.
+  const [examples] = useState(() => ({
+    europe: newDeck({ ...setup, region: 'europe' })[0]!,
+    asia: newDeck({ ...setup, region: 'asia' })[0]!,
+    all: newDeck({ ...setup, region: 'all' })[0]!,
+  }))
 
   return (
     <>
-      <FlagStage code={teaser} alt="" />
-      <section className="panel">
-        <h1>{t.homeTitle}</h1>
+      <FlagStage size="medium" code={examples[setup.region]} alt="" />
+      <section className="panel home">
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
+        <h1>{t.homeTitle[setup.quiz]}</h1>
         <p className="intro">{t.homeIntro}</p>
-        <p className="region">{t.region(codes.length)}</p>
-        <ul className="modes">
-          {MODES.map((mode) => {
-            const length = lengths[mode] ?? 10
-            const record = best(mode, length)
-            return (
-              <li key={mode} data-mode={mode}>
-                <div>
-                  <h2>{t.modes[mode].name}</h2>
-                  <p>{t.modes[mode].text}</p>
-                  {hasRounds(mode) && (
-                    <div className="lengths" role="group" aria-label={`${t.modes[mode].name}: ${t.length}`}>
-                      {LENGTHS.map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={length === value}
-                          onClick={() => setLengths({ ...lengths, [mode]: value })}
-                        >
-                          {value === 'all' ? t.all : value}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="mode-start">
-                  {record !== undefined && (
-                    <p className="record">
-                      {t.best} <b>{formatNumber(record, lang)}</b>
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="primary"
-                    aria-label={`${t.start}: ${t.modes[mode].name}`}
-                    onClick={() => onStart(mode, length)}
-                  >
-                    {t.start}
-                  </button>
-                </div>
-              </li>
+
+        <div className="rules" role="group" aria-label={t.game}>
+          {RULES.map((rules) => (
+            <button
+              key={rules}
+              type="button"
+              data-rules={rules}
+              aria-pressed={setup.rules === rules}
+              onClick={() => onSetup({ ...setup, rules })}
+            >
+              <b>{t.rules[rules].name}</b>
+              <span>{t.rules[rules].text}</span>
+            </button>
+          ))}
+        </div>
+
+        <SetupFields t={t} setup={setup} onSetup={onSetup} />
+
+        <div className="go">
+          <button type="button" className="primary large" onClick={onStart}>
+            {setup.rules === 'versus' ? t.startVersus : t.start}
+          </button>
+          {setup.rules === 'versus' ? (
+            <button type="button" className="secondary large" onClick={onJoin}>
+              {t.haveCode}
+            </button>
+          ) : (
+            best !== undefined && (
+              <p>
+                {t.best}: <b>{formatNumber(best, lang)}</b>
+              </p>
             )
-          })}
-        </ul>
+          )}
+        </div>
       </section>
     </>
   )

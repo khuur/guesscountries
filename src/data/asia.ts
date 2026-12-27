@@ -1,0 +1,730 @@
+import type { Country } from './countries'
+
+export const ASIA: Country[] = [
+  {
+    code: 'af',
+    continent: 'asia',
+    name: { en: 'Afghanistan', sl: 'Afganistan' },
+    capital: { en: 'Kabul', sl: 'Kabul' },
+    neighbours: ['ir', 'tm', 'uz', 'tj', 'cn', 'pk'],
+    fact: {
+      en: 'Its black, red and green flag is still used at the UN. The Hindu Kush mountains cross the country.',
+      sl: 'Njeno črno-rdeče-zeleno zastavo še vedno uporabljajo v OZN. Čez državo poteka gorovje Hindukuš.',
+    },
+    capitalFact: {
+      en: 'It lies about 1,800 m up, in a valley of the Hindu Kush.',
+      sl: 'Leži približno 1800 m visoko, v dolini gorovja Hindukuš.',
+    },
+  },
+  {
+    code: 'am',
+    continent: 'asia',
+    name: { en: 'Armenia', sl: 'Armenija' },
+    capital: { en: 'Yerevan', sl: 'Erevan' },
+    capitalAliases: ['Jerevan'],
+    neighbours: ['ge', 'az', 'ir', 'tr'],
+    fact: {
+      en: 'Red, blue and orange like apricots. The first country to make Christianity its state religion.',
+      sl: 'Rdeča, modra in oranžna kot marelice. Prva država, ki je krščanstvo sprejela za državno vero.',
+    },
+    capitalFact: {
+      en: 'Older than Rome, with a view of Mount Ararat.',
+      sl: 'Starejše od Rima, s pogledom na goro Ararat.',
+    },
+  },
+  {
+    code: 'az',
+    continent: 'asia',
+    name: { en: 'Azerbaijan', sl: 'Azerbajdžan' },
+    capital: { en: 'Baku', sl: 'Baku' },
+    neighbours: ['ge', 'am', 'ir', 'ru', 'tr'],
+    fact: {
+      en: 'The star has eight points. Known as the Land of Fire, on the Caspian Sea.',
+      sl: 'Zvezda ima osem krakov. Pravijo ji dežela ognja, leži pa ob Kaspijskem jezeru.',
+    },
+    capitalFact: {
+      en: 'The lowest-lying capital in the world, below sea level on the Caspian.',
+      sl: 'Najnižje ležeče glavno mesto na svetu, pod morsko gladino ob Kaspijskem jezeru.',
+    },
+  },
+  {
+    code: 'bh',
+    continent: 'asia',
+    name: { en: 'Bahrain', sl: 'Bahrajn' },
+    capital: { en: 'Manama', sl: 'Manama' },
+    neighbours: [],
+    fact: {
+      en: 'The zigzag has five white points, for the five pillars of Islam. An island state in the Persian Gulf.',
+      sl: 'Nazobčani rob ima pet belih konic za pet stebrov islama. Otoška država v Perzijskem zalivu.',
+    },
+    capitalFact: {
+      en: 'Its twin office towers have wind turbines between them.',
+      sl: 'Med poslovnima stolpnicama dvojčicama ima vetrne turbine.',
+    },
+  },
+  {
+    code: 'bd',
+    continent: 'asia',
+    name: { en: 'Bangladesh', sl: 'Bangladeš' },
+    capital: { en: 'Dhaka', sl: 'Daka' },
+    capitalAliases: ['Dacca'],
+    neighbours: ['in', 'mm'],
+    fact: {
+      en: 'The red disc sits slightly off-centre, towards the pole. Home of the Ganges delta and the Bengal tiger.',
+      sl: 'Rdeči krog je malo zamaknjen proti drogu. Tu sta delta Gangesa in bengalski tiger.',
+    },
+    capitalFact: {
+      en: 'One of the most crowded cities in the world, full of cycle rickshaws.',
+      sl: 'Eno najgosteje naseljenih mest na svetu, polno kolesarskih rikš.',
+    },
+  },
+  {
+    code: 'bt',
+    continent: 'asia',
+    name: { en: 'Bhutan', sl: 'Butan' },
+    capital: { en: 'Thimphu', sl: 'Timbu' },
+    capitalAliases: ['Thimbu'],
+    neighbours: ['cn', 'in'],
+    fact: {
+      en: 'The Thunder Dragon on the flag holds jewels in its claws. The kingdom measures Gross National Happiness.',
+      sl: 'Grmeči zmaj na zastavi v krempljih drži dragulje. Kraljevina meri bruto narodno srečo.',
+    },
+    capitalFact: {
+      en: 'One of the few capitals without traffic lights.',
+      sl: 'Eno redkih glavnih mest brez semaforjev.',
+    },
+  },
+  {
+    code: 'bn',
+    continent: 'asia',
+    name: { en: 'Brunei', sl: 'Brunej' },
+    capital: { en: 'Bandar Seri Begawan', sl: 'Bandar Seri Begawan' },
+    aliases: ['Brunei Darussalam'],
+    neighbours: ['my'],
+    fact: {
+      en: 'Yellow stands for the sultan. A tiny, oil-rich state on the island of Borneo.',
+      sl: 'Rumena predstavlja sultana. Majhna, z nafto bogata država na otoku Borneo.',
+    },
+    capitalFact: {
+      en: "Its name has three words. The sultan's palace here is the largest residential palace in the world.",
+      sl: 'Ime ima tri besede. Sultanova palača je največja bivalna palača na svetu.',
+    },
+  },
+  {
+    code: 'kh',
+    continent: 'asia',
+    name: { en: 'Cambodia', sl: 'Kambodža' },
+    capital: { en: 'Phnom Penh', sl: 'Phnom Penh' },
+    capitalAliases: ['Pnom Pen'],
+    neighbours: ['th', 'la', 'vn'],
+    fact: {
+      en: 'The temple of Angkor Wat is in the middle of the flag.',
+      sl: 'Na sredini zastave je tempelj Angkor Vat.',
+    },
+    capitalFact: {
+      en: 'The Mekong and the Tonlé Sap rivers meet here.',
+      sl: 'Tu se srečata reki Mekong in Tonle Sap.',
+    },
+  },
+  {
+    code: 'cn',
+    continent: 'asia',
+    name: { en: 'China', sl: 'Kitajska' },
+    capital: { en: 'Beijing', sl: 'Peking' },
+    aliases: ["People's Republic of China", 'Ljudska republika Kitajska'],
+    neighbours: ['af', 'bt', 'in', 'kz', 'kp', 'kg', 'la', 'mn', 'mm', 'np', 'pk', 'ru', 'tj', 'vn'],
+    fact: {
+      en: 'One large star and four small ones. Home of the Great Wall and the giant panda.',
+      sl: 'Ena velika in štiri majhne zvezde. Dežela velikega zidu in orjaških pand.',
+    },
+    capitalFact: {
+      en: 'Home of the Forbidden City. It has hosted both the Summer and Winter Olympics.',
+      sl: 'Tu je Prepovedano mesto. Gostilo je poletne in zimske olimpijske igre.',
+    },
+  },
+  {
+    code: 'ge',
+    continent: 'asia',
+    name: { en: 'Georgia', sl: 'Gruzija' },
+    capital: { en: 'Tbilisi', sl: 'Tbilisi' },
+    neighbours: ['ru', 'tr', 'am', 'az'],
+    fact: {
+      en: 'The five-cross flag. Wine has been made here for about 8,000 years.',
+      sl: 'Zastava s petimi križi. Vino tu pridelujejo že približno 8000 let.',
+    },
+    capitalFact: {
+      en: 'Its name comes from warm springs, which still feed its bathhouses.',
+      sl: 'Ime ima po toplih vrelcih, ki še danes polnijo kopališča.',
+    },
+  },
+  {
+    code: 'in',
+    continent: 'asia',
+    name: { en: 'India', sl: 'Indija' },
+    capital: { en: 'New Delhi', sl: 'New Delhi' },
+    capitalAliases: ['Delhi', 'Nju Delhi'],
+    neighbours: ['pk', 'cn', 'np', 'bt', 'bd', 'mm'],
+    fact: {
+      en: 'The wheel in the middle has 24 spokes. The country with the most people in the world.',
+      sl: 'Kolo na sredini ima 24 naper. Država z največ prebivalci na svetu.',
+    },
+    capitalFact: {
+      en: 'Planned by British architects, right next to a much older city.',
+      sl: 'Načrtovala sta ga britanska arhitekta, tik ob precej starejšem mestu.',
+    },
+  },
+  {
+    code: 'id',
+    continent: 'asia',
+    name: { en: 'Indonesia', sl: 'Indonezija' },
+    capital: { en: 'Jakarta', sl: 'Džakarta' },
+    neighbours: ['my', 'tl', 'pg'],
+    fact: {
+      en: 'The same red and white as Monaco. More than 17,000 islands.',
+      sl: 'Enaki barvi kot Monako. Ima več kot 17.000 otokov.',
+    },
+    capitalFact: {
+      en: 'On the north coast of Java. The city is sinking, so a new capital is being built on Borneo.',
+      sl: 'Na severni obali Jave. Mesto se pogreza, zato na Borneu gradijo novo prestolnico.',
+    },
+  },
+  {
+    code: 'ir',
+    continent: 'asia',
+    name: { en: 'Iran', sl: 'Iran' },
+    capital: { en: 'Tehran', sl: 'Teheran' },
+    neighbours: ['iq', 'tr', 'am', 'az', 'tm', 'af', 'pk'],
+    fact: {
+      en: 'The words “God is great” are repeated 22 times along the stripes. Once called Persia.',
+      sl: 'Ob robovih prog se 22-krat ponovi »Bog je velik«. Nekoč se je imenovala Perzija.',
+    },
+    capitalFact: {
+      en: 'At the foot of the Alborz mountains, with the white Azadi Tower.',
+      sl: 'Ob vznožju gorovja Alborz, z belim stolpom Azadi.',
+    },
+  },
+  {
+    code: 'iq',
+    continent: 'asia',
+    name: { en: 'Iraq', sl: 'Irak' },
+    capital: { en: 'Baghdad', sl: 'Bagdad' },
+    neighbours: ['ir', 'tr', 'sy', 'jo', 'sa', 'kw'],
+    fact: {
+      en: 'The green script reads “God is great”. Land of the Tigris and Euphrates, ancient Mesopotamia.',
+      sl: 'Zeleni napis pomeni »Bog je velik«. Dežela Evfrata in Tigrisa, nekdanja Mezopotamija.',
+    },
+    capitalFact: {
+      en: 'On the Tigris. Many tales of the Arabian Nights are set here.',
+      sl: 'Ob reki Tigris. Tu se odvijajo številne zgodbe iz Tisoč in ene noči.',
+    },
+  },
+  {
+    code: 'il',
+    continent: 'asia',
+    name: { en: 'Israel', sl: 'Izrael' },
+    capital: { en: 'Jerusalem', sl: 'Jeruzalem' },
+    neighbours: ['lb', 'sy', 'jo', 'ps', 'eg'],
+    fact: {
+      en: 'The blue stripes recall a Jewish prayer shawl, with the Star of David between them.',
+      sl: 'Modri progi spominjata na judovski molilni šal, med njima je Davidova zvezda.',
+    },
+    capitalFact: {
+      en: 'Holy to three religions, with the Western Wall. Most countries keep their embassies in Tel Aviv.',
+      sl: 'Sveto mesto treh ver z Zahodnim zidom. Večina držav ima veleposlaništva v Tel Avivu.',
+    },
+  },
+  {
+    code: 'jp',
+    continent: 'asia',
+    name: { en: 'Japan', sl: 'Japonska' },
+    capital: { en: 'Tokyo', sl: 'Tokio' },
+    neighbours: [],
+    fact: {
+      en: 'The red disc is the sun. Land of sushi, manga and Mount Fuji.',
+      sl: 'Rdeči krog je sonce. Dežela sušija, mang in gore Fudži.',
+    },
+    capitalFact: {
+      en: 'Once called Edo. It hosted the Olympics in 1964 and 2021.',
+      sl: 'Nekoč se je imenovalo Edo. Olimpijske igre je gostilo v letih 1964 in 2021.',
+    },
+  },
+  {
+    code: 'jo',
+    continent: 'asia',
+    name: { en: 'Jordan', sl: 'Jordanija' },
+    capital: { en: 'Amman', sl: 'Aman' },
+    neighbours: ['sy', 'iq', 'sa', 'il', 'ps'],
+    fact: {
+      en: 'The white star has seven points. The rock city of Petra is here.',
+      sl: 'Bela zvezda ima sedem krakov. Tu je v skalo vklesano mesto Petra.',
+    },
+    capitalFact: {
+      en: 'First built on seven hills, and once called Philadelphia.',
+      sl: 'Sprva zgrajeno na sedmih gričih, nekoč imenovano Filadelfija.',
+    },
+  },
+  {
+    code: 'kz',
+    continent: 'asia',
+    name: { en: 'Kazakhstan', sl: 'Kazahstan' },
+    capital: { en: 'Astana', sl: 'Astana' },
+    capitalAliases: ['Nur-Sultan'],
+    neighbours: ['ru', 'cn', 'kg', 'uz', 'tm'],
+    fact: {
+      en: 'A golden sun and a steppe eagle on sky blue. The largest landlocked country in the world.',
+      sl: 'Zlato sonce in stepski orel na nebesno modri. Največja država brez dostopa do morja.',
+    },
+    capitalFact: {
+      en: 'It has changed its name several times, most recently in 2022.',
+      sl: 'Večkrat je spremenilo ime, nazadnje leta 2022.',
+    },
+  },
+  {
+    code: 'kw',
+    continent: 'asia',
+    name: { en: 'Kuwait', sl: 'Kuvajt' },
+    capital: { en: 'Kuwait City', sl: 'Kuvajt' },
+    capitalAliases: ['Kuwait'],
+    neighbours: ['iq', 'sa'],
+    fact: {
+      en: 'The black shape by the pole is a trapezoid. A small, oil-rich state at the top of the Persian Gulf.',
+      sl: 'Črni lik ob drogu je trapez. Majhna, z nafto bogata država na vrhu Perzijskega zaliva.',
+    },
+    capitalFact: {
+      en: 'Its landmark is three towers with blue globes by the sea.',
+      sl: 'Prepoznavno je po treh stolpih z modrimi kroglami ob morju.',
+    },
+  },
+  {
+    code: 'kg',
+    continent: 'asia',
+    name: { en: 'Kyrgyzstan', sl: 'Kirgizistan' },
+    capital: { en: 'Bishkek', sl: 'Biškek' },
+    aliases: ['Kirgizija', 'Kyrgyz Republic'],
+    neighbours: ['kz', 'uz', 'tj', 'cn'],
+    fact: {
+      en: 'The sun shows the roof ring of a yurt, and its 40 rays stand for 40 tribes.',
+      sl: 'V soncu je strešni obroč jurte, 40 žarkov pa pomeni 40 plemen.',
+    },
+    capitalFact: {
+      en: 'It was called Frunze until 1991.',
+      sl: 'Do leta 1991 se je imenovalo Frunze.',
+    },
+  },
+  {
+    code: 'la',
+    continent: 'asia',
+    name: { en: 'Laos', sl: 'Laos' },
+    capital: { en: 'Vientiane', sl: 'Vientiane' },
+    capitalAliases: ['Vientian'],
+    neighbours: ['cn', 'vn', 'kh', 'th', 'mm'],
+    fact: {
+      en: 'The white disc is the moon over the Mekong. The only landlocked country in Southeast Asia.',
+      sl: 'Beli krog je luna nad Mekongom. Edina država jugovzhodne Azije brez morja.',
+    },
+    capitalFact: {
+      en: 'On the Mekong, right on the border with Thailand.',
+      sl: 'Ob Mekongu, čisto na meji s Tajsko.',
+    },
+  },
+  {
+    code: 'lb',
+    continent: 'asia',
+    name: { en: 'Lebanon', sl: 'Libanon' },
+    capital: { en: 'Beirut', sl: 'Bejrut' },
+    neighbours: ['sy', 'il'],
+    fact: {
+      en: 'The green tree is a cedar, mentioned many times in the Bible.',
+      sl: 'Zeleno drevo je cedra, ki jo večkrat omenja Sveto pismo.',
+    },
+    capitalFact: {
+      en: 'Once called the Paris of the Middle East.',
+      sl: 'Nekoč so mu rekli Pariz Bližnjega vzhoda.',
+    },
+  },
+  {
+    code: 'my',
+    continent: 'asia',
+    name: { en: 'Malaysia', sl: 'Malezija' },
+    capital: { en: 'Kuala Lumpur', sl: 'Kuala Lumpur' },
+    neighbours: ['th', 'id', 'bn'],
+    fact: {
+      en: 'Looks a little like the US flag, but with a crescent and a 14-pointed star.',
+      sl: 'Malo spominja na ameriško zastavo, a ima polmesec in zvezdo s 14 kraki.',
+    },
+    capitalFact: {
+      en: 'Home of the Petronas Towers.',
+      sl: 'Tu stojita stolpnici Petronas.',
+    },
+  },
+  {
+    code: 'mv',
+    continent: 'asia',
+    name: { en: 'Maldives', sl: 'Maldivi' },
+    capital: { en: 'Malé', sl: 'Male' },
+    neighbours: [],
+    fact: {
+      en: 'A crescent on green with a red border. The lowest-lying country in the world, famous for its atolls.',
+      sl: 'Polmesec na zelenem z rdečo obrobo. Najnižje ležeča država na svetu, znana po atolih.',
+    },
+    capitalFact: {
+      en: 'One of the most densely populated islands in the world.',
+      sl: 'Eden najgosteje naseljenih otokov na svetu.',
+    },
+  },
+  {
+    code: 'mn',
+    continent: 'asia',
+    name: { en: 'Mongolia', sl: 'Mongolija' },
+    capital: { en: 'Ulaanbaatar', sl: 'Ulan Bator' },
+    neighbours: ['ru', 'cn'],
+    fact: {
+      en: 'The golden symbol by the pole is called the Soyombo. Land of Genghis Khan and the Gobi Desert.',
+      sl: 'Zlati znak ob drogu se imenuje sojombo. Dežela Džingiskana in puščave Gobi.',
+    },
+    capitalFact: {
+      en: 'The coldest capital in the world. Its name means red hero.',
+      sl: 'Najhladnejše glavno mesto na svetu. Ime pomeni rdeči junak.',
+    },
+  },
+  {
+    code: 'mm',
+    continent: 'asia',
+    name: { en: 'Myanmar', sl: 'Mjanmar' },
+    capital: { en: 'Naypyidaw', sl: 'Nepjido' },
+    capitalAliases: ['Nay Pyi Taw'],
+    aliases: ['Burma', 'Mianmar'],
+    neighbours: ['bd', 'in', 'cn', 'la', 'th'],
+    fact: {
+      en: 'The flag with one big white star dates from 2010. Known for the thousands of temples of Bagan.',
+      sl: 'Zastava z veliko belo zvezdo je iz leta 2010. Država je znana po več tisoč templjih v Baganu.',
+    },
+    capitalFact: {
+      en: 'Built from scratch in the 2000s to replace Yangon.',
+      sl: 'V začetku 21. stoletja so ga zgradili povsem na novo, da bi zamenjalo Jangon.',
+    },
+  },
+  {
+    code: 'np',
+    continent: 'asia',
+    name: { en: 'Nepal', sl: 'Nepal' },
+    capital: { en: 'Kathmandu', sl: 'Katmandu' },
+    neighbours: ['cn', 'in'],
+    fact: {
+      en: 'The only national flag that is not a rectangle. Mount Everest is on its border.',
+      sl: 'Edina državna zastava, ki ni pravokotnik. Na njeni meji stoji Mount Everest.',
+    },
+    capitalFact: {
+      en: 'Most Everest expeditions start from here.',
+      sl: 'Od tod se začne večina odprav na Everest.',
+    },
+  },
+  {
+    code: 'kp',
+    continent: 'asia',
+    name: { en: 'North Korea', sl: 'Severna Koreja' },
+    capital: { en: 'Pyongyang', sl: 'Pjongjang' },
+    aliases: ['DPRK'],
+    neighbours: ['cn', 'kr', 'ru'],
+    fact: {
+      en: 'A red star in a white disc. One of the most closed countries in the world.',
+      sl: 'Rdeča zvezda v belem krogu. Ena najbolj zaprtih držav na svetu.',
+    },
+    capitalFact: {
+      en: 'Its pyramid-shaped hotel with 105 floors has never opened.',
+      sl: 'Hotel v obliki piramide s 105 nadstropji ni nikoli odprl vrat.',
+    },
+  },
+  {
+    code: 'om',
+    continent: 'asia',
+    name: { en: 'Oman', sl: 'Oman' },
+    capital: { en: 'Muscat', sl: 'Maskat' },
+    neighbours: ['ae', 'sa', 'ye'],
+    fact: {
+      en: 'The emblem in the corner is a curved dagger over two crossed swords.',
+      sl: 'Znak v kotu je ukrivljeno bodalo nad prekrižanima mečema.',
+    },
+    capitalFact: {
+      en: 'An old port between rocky mountains and the sea, known for incense.',
+      sl: 'Staro pristanišče med skalnatimi gorami in morjem, znano po kadilu.',
+    },
+  },
+  {
+    code: 'pk',
+    continent: 'asia',
+    name: { en: 'Pakistan', sl: 'Pakistan' },
+    capital: { en: 'Islamabad', sl: 'Islamabad' },
+    neighbours: ['in', 'af', 'ir', 'cn'],
+    fact: {
+      en: 'A white stripe by the pole, a crescent and a star on dark green. K2, the second-highest mountain in the world, is on its border.',
+      sl: 'Bela proga ob drogu, polmesec in zvezda na temno zeleni. Na njeni meji je K2, druga najvišja gora na svetu.',
+    },
+    capitalFact: {
+      en: 'A planned city from the 1960s that replaced Karachi. Home of the Faisal Mosque.',
+      sl: 'Načrtovano mesto iz šestdesetih let 20. stoletja, ki je zamenjalo Karači. Tu je Fejsalova mošeja.',
+    },
+  },
+  {
+    code: 'ps',
+    continent: 'asia',
+    name: { en: 'Palestine', sl: 'Palestina' },
+    capital: { en: 'Ramallah', sl: 'Ramala' },
+    capitalAliases: ['East Jerusalem', 'Vzhodni Jeruzalem'],
+    aliases: ['State of Palestine'],
+    neighbours: ['il', 'eg', 'jo'],
+    fact: {
+      en: 'Black, white and green with a red triangle. It consists of the West Bank and the Gaza Strip.',
+      sl: 'Črna, bela in zelena z rdečim trikotnikom. Sestavljata jo Zahodni breg in Gaza.',
+    },
+    capitalFact: {
+      en: 'The seat of the government in the West Bank, just north of Jerusalem.',
+      sl: 'Sedež vlade na Zahodnem bregu, tik severno od Jeruzalema.',
+    },
+  },
+  {
+    code: 'ph',
+    continent: 'asia',
+    name: { en: 'Philippines', sl: 'Filipini' },
+    capital: { en: 'Manila', sl: 'Manila' },
+    neighbours: [],
+    fact: {
+      en: 'In wartime the flag is flown upside down, with red on top. More than 7,000 islands.',
+      sl: 'Med vojno zastavo obrnejo, da je rdeča zgoraj. Ima več kot 7000 otokov.',
+    },
+    capitalFact: {
+      en: 'A city on a bay, with the old Spanish walled quarter of Intramuros.',
+      sl: 'Mesto ob zalivu s staro špansko obzidano četrtjo Intramuros.',
+    },
+  },
+  {
+    code: 'qa',
+    continent: 'asia',
+    name: { en: 'Qatar', sl: 'Katar' },
+    capital: { en: 'Doha', sl: 'Doha' },
+    neighbours: ['sa'],
+    fact: {
+      en: 'Maroon, with nine white points. It hosted the 2022 football World Cup.',
+      sl: 'Kostanjevo rdeča z devetimi belimi konicami. Leta 2022 je gostila svetovno prvenstvo v nogometu.',
+    },
+    capitalFact: {
+      en: 'Its Museum of Islamic Art stands on its own small island by the seafront.',
+      sl: 'Muzej islamske umetnosti stoji na svojem otočku ob obali.',
+    },
+  },
+  {
+    code: 'sa',
+    continent: 'asia',
+    name: { en: 'Saudi Arabia', sl: 'Saudova Arabija' },
+    capital: { en: 'Riyadh', sl: 'Rijad' },
+    aliases: ['Savdska Arabija', 'Savdova Arabija'],
+    neighbours: ['jo', 'iq', 'kw', 'qa', 'ae', 'om', 'ye'],
+    fact: {
+      en: 'The flag is never flown at half-mast, because it carries the Islamic creed. Home of Mecca.',
+      sl: 'Zastave nikoli ne spustijo na pol droga, ker je na njej islamska veroizpoved. Tu je Meka.',
+    },
+    capitalFact: {
+      en: 'A desert city whose name means gardens.',
+      sl: 'Mesto v puščavi, katerega ime pomeni vrtovi.',
+    },
+  },
+  {
+    code: 'sg',
+    continent: 'asia',
+    name: { en: 'Singapore', sl: 'Singapur' },
+    capital: { en: 'Singapore', sl: 'Singapur' },
+    neighbours: [],
+    fact: {
+      en: 'A crescent and five stars on red and white. An island city-state with a statue of a lion with a fish tail.',
+      sl: 'Polmesec in pet zvezd na rdeče-beli. Otoška mestna država s kipom leva z ribjim repom.',
+    },
+    capitalFact: {
+      en: 'City and country in one. Its symbol is the Merlion.',
+      sl: 'Mesto in država v enem. Simbol je Merlion, lev z ribjim repom.',
+    },
+  },
+  {
+    code: 'kr',
+    continent: 'asia',
+    name: { en: 'South Korea', sl: 'Južna Koreja' },
+    capital: { en: 'Seoul', sl: 'Seul' },
+    aliases: ['Republic of Korea', 'Republika Koreja'],
+    neighbours: ['kp'],
+    fact: {
+      en: 'The circle shows yin and yang, with four black trigrams around it. Home of K-pop and Samsung.',
+      sl: 'Krog predstavlja jin in jang, okoli njega so štirje črni trigrami. Domovina K-popa in Samsunga.',
+    },
+    capitalFact: {
+      en: 'On the Han river. It hosted the 1988 Olympics.',
+      sl: 'Ob reki Han. Leta 1988 je gostilo olimpijske igre.',
+    },
+  },
+  {
+    code: 'lk',
+    continent: 'asia',
+    name: { en: 'Sri Lanka', sl: 'Šrilanka' },
+    capital: { en: 'Sri Jayawardenepura Kotte', sl: 'Šri Džajavardenapura Kote' },
+    capitalAliases: ['Kotte', 'Kote', 'Colombo', 'Kolombo'],
+    neighbours: [],
+    fact: {
+      en: 'A golden lion holds a sword. The island was once called Ceylon and is famous for its tea.',
+      sl: 'Zlati lev drži meč. Otok se je nekoč imenoval Cejlon, znan pa je po čaju.',
+    },
+    capitalFact: {
+      en: "One of the longest names of any capital. It lies next to the country's largest city.",
+      sl: 'Eno najdaljših imen med glavnimi mesti. Leži tik ob največjem mestu v državi.',
+    },
+  },
+  {
+    code: 'sy',
+    continent: 'asia',
+    name: { en: 'Syria', sl: 'Sirija' },
+    capital: { en: 'Damascus', sl: 'Damask' },
+    neighbours: ['tr', 'iq', 'jo', 'il', 'lb'],
+    fact: {
+      en: 'Green, white and black with three red stars, the flag the country returned to after the change of power in 2024.',
+      sl: 'Zelena, bela in črna s tremi rdečimi zvezdami. K tej zastavi se je država vrnila po menjavi oblasti leta 2024.',
+    },
+    capitalFact: {
+      en: 'One of the oldest continuously inhabited cities in the world. A patterned steel is named after it.',
+      sl: 'Eno najstarejših stalno naseljenih mest na svetu. Po njem se imenuje vzorčasto jeklo.',
+    },
+  },
+  {
+    code: 'tw',
+    continent: 'asia',
+    name: { en: 'Taiwan', sl: 'Tajvan' },
+    capital: { en: 'Taipei', sl: 'Tajpej' },
+    neighbours: [],
+    fact: {
+      en: "A white sun with twelve rays in the corner. The island makes most of the world's advanced chips.",
+      sl: 'V kotu je belo sonce z dvanajstimi žarki. Otok izdela večino najnaprednejših čipov na svetu.',
+    },
+    capitalFact: {
+      en: 'Its 508-metre skyscraper was the tallest in the world before the Burj Khalifa.',
+      sl: 'Tamkajšnji 508 metrov visoki nebotičnik je bil najvišji na svetu pred Burdž Kalifo.',
+    },
+  },
+  {
+    code: 'tj',
+    continent: 'asia',
+    name: { en: 'Tajikistan', sl: 'Tadžikistan' },
+    capital: { en: 'Dushanbe', sl: 'Dušanbe' },
+    neighbours: ['kg', 'uz', 'af', 'cn'],
+    fact: {
+      en: 'The crown has seven stars above it. More than 90 percent of the country is mountains.',
+      sl: 'Nad krono je sedem zvezd. Več kot 90 odstotkov države je goratih.',
+    },
+    capitalFact: {
+      en: 'Its name means Monday, after the market held on that day.',
+      sl: 'Ime pomeni ponedeljek, po tržnem dnevu.',
+    },
+  },
+  {
+    code: 'th',
+    continent: 'asia',
+    name: { en: 'Thailand', sl: 'Tajska' },
+    capital: { en: 'Bangkok', sl: 'Bangkok' },
+    neighbours: ['mm', 'la', 'kh', 'my'],
+    fact: {
+      en: 'Five stripes in red, white and blue, the same upside down. It was never a European colony.',
+      sl: 'Pet rdečih, belih in modrih prog, enakih tudi na glavo. Nikoli ni bila evropska kolonija.',
+    },
+    capitalFact: {
+      en: 'City of temples, floating markets and tuk-tuks.',
+      sl: 'Mesto templjev, plavajočih tržnic in tuktukov.',
+    },
+  },
+  {
+    code: 'tl',
+    continent: 'asia',
+    name: { en: 'Timor-Leste', sl: 'Vzhodni Timor' },
+    capital: { en: 'Dili', sl: 'Dili' },
+    aliases: ['East Timor', 'Timor'],
+    neighbours: ['id'],
+    fact: {
+      en: 'One of the youngest countries in the world, independent since 2002. It covers half an island.',
+      sl: 'Ena najmlajših držav na svetu, neodvisna od leta 2002. Obsega polovico otoka.',
+    },
+    capitalFact: {
+      en: 'A large statue of Christ on a globe looks over its bay.',
+      sl: 'Nad zalivom stoji velik Kristusov kip na globusu.',
+    },
+  },
+  {
+    code: 'tm',
+    continent: 'asia',
+    name: { en: 'Turkmenistan', sl: 'Turkmenistan' },
+    capital: { en: 'Ashgabat', sl: 'Ašhabad' },
+    neighbours: ['kz', 'uz', 'af', 'ir'],
+    fact: {
+      en: 'The most detailed national flag, with five carpet patterns. The Karakum Desert covers most of the country.',
+      sl: 'Najbolj podrobna državna zastava s petimi vzorci preprog. Večino države pokriva puščava Karakum.',
+    },
+    capitalFact: {
+      en: 'It holds the record for the most white marble buildings.',
+      sl: 'Ima rekord po številu stavb iz belega marmorja.',
+    },
+  },
+  {
+    code: 'ae',
+    continent: 'asia',
+    name: { en: 'United Arab Emirates', sl: 'Združeni arabski emirati' },
+    capital: { en: 'Abu Dhabi', sl: 'Abu Dabi' },
+    aliases: ['UAE', 'Emirates', 'Emirati', 'ZAE'],
+    neighbours: ['sa', 'om'],
+    fact: {
+      en: 'Red by the pole, then green, white and black. It has the tallest building in the world.',
+      sl: 'Rdeča ob drogu, nato zelena, bela in črna. Tu stoji najvišja stavba na svetu.',
+    },
+    capitalFact: {
+      en: 'It has a huge white mosque and its own Louvre. It is not Dubai.',
+      sl: 'Ima ogromno belo mošejo in svoj Louvre. To ni Dubaj.',
+    },
+  },
+  {
+    code: 'uz',
+    continent: 'asia',
+    name: { en: 'Uzbekistan', sl: 'Uzbekistan' },
+    capital: { en: 'Tashkent', sl: 'Taškent' },
+    neighbours: ['kz', 'kg', 'tj', 'af', 'tm'],
+    fact: {
+      en: 'A crescent and twelve stars. Samarkand on the Silk Road is here.',
+      sl: 'Polmesec in dvanajst zvezd. Tu leži Samarkand ob svilni poti.',
+    },
+    capitalFact: {
+      en: 'The largest city in Central Asia, with richly decorated metro stations.',
+      sl: 'Največje mesto v Srednji Aziji z bogato okrašenimi postajami metroja.',
+    },
+  },
+  {
+    code: 'vn',
+    continent: 'asia',
+    name: { en: 'Vietnam', sl: 'Vietnam' },
+    capital: { en: 'Hanoi', sl: 'Hanoj' },
+    neighbours: ['cn', 'la', 'kh'],
+    fact: {
+      en: 'A yellow star on red. Known for Ha Long Bay and pho noodle soup.',
+      sl: 'Rumena zvezda na rdeči. Znana po zalivu Ha Long in juhi pho.',
+    },
+    capitalFact: {
+      en: 'On the Red River, with a narrow street where trains pass right between the houses.',
+      sl: 'Ob Rdeči reki, z ozko ulico, kjer vlak pelje tik med hišami.',
+    },
+  },
+  {
+    code: 'ye',
+    continent: 'asia',
+    name: { en: 'Yemen', sl: 'Jemen' },
+    capital: { en: "Sana'a", sl: 'Sana' },
+    neighbours: ['sa', 'om'],
+    fact: {
+      en: 'Plain red, white and black stripes. It lies at the southern end of the Arabian Peninsula.',
+      sl: 'Samo rdeča, bela in črna proga. Leži na južnem koncu Arabskega polotoka.',
+    },
+    capitalFact: {
+      en: 'Its old town is full of decorated tower houses.',
+      sl: 'Staro mestno jedro je polno okrašenih stolpastih hiš.',
+    },
+  },
+]

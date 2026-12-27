@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { COUNTRIES } from '../data/countries'
-import { distance, identify } from './match'
+import { acceptedNames, distance, identify } from './match'
+import { QUIZZES } from './setup'
 
-const code = (text: string) => identify(text)?.country.code ?? null
+const code = (text: string) => identify(text, 'flags')?.country.code ?? null
+const capital = (text: string) => identify(text, 'capitals')?.country.code ?? null
 
 describe('identify', () => {
-  it('recognises every name and alias as its own country', () => {
-    for (const c of COUNTRIES) {
-      for (const name of [c.name.en, c.name.sl, ...(c.aliases ?? [])]) {
-        expect(identify(name), name).toMatchObject({ country: { code: c.code }, exact: true })
+  it('recognises every accepted name as its own country', () => {
+    for (const quiz of QUIZZES) {
+      for (const country of COUNTRIES) {
+        for (const name of acceptedNames(country, quiz)) {
+          expect(identify(name, quiz), name).toMatchObject({ country: { code: country.code }, exact: true })
+        }
       }
     }
   })
@@ -21,23 +25,36 @@ describe('identify', () => {
     expect(code('bosnia & herzegovina')).toBe('ba')
     expect(code('Zdruzeno kraljestvo')).toBe('gb')
     expect(code('Turkiye')).toBe('tr')
+    expect(code('juzna koreja')).toBe('kr')
+    expect(capital('Sanaa')).toBe('ye')
+    expect(capital('kisinjev')).toBe('md')
   })
 
   it('forgives small typos', () => {
-    expect(identify('Germnay')).toMatchObject({ country: { code: 'de' }, exact: false })
+    expect(identify('Germnay', 'flags')).toMatchObject({ country: { code: 'de' }, exact: false })
     expect(code('Lichtenstien')).toBe('li')
     expect(code('Madzraska')).toBe('hu')
+    expect(capital('Ljubjana')).toBe('si')
+    expect(capital('Copenhagn')).toBe('dk')
   })
 
   it('does not guess between two similar countries', () => {
     expect(code('Slovania')).toBeNull()
     expect(code('Latva')).toBeNull()
+    expect(code('Korea')).toBeNull()
     expect(code('Iceland')).toBe('is')
     expect(code('Ireland')).toBe('ie')
+    expect(code('Iran')).toBe('ir')
+    expect(code('Irak')).toBe('iq')
+    expect(code('Sirija')).toBe('sy')
+    expect(code('Srbija')).toBe('rs')
   })
 
   it('does not match other words', () => {
-    for (const text of ['', '   ', '?', 'Australia', 'Avstralija', 'Japan', 'asdf']) expect(code(text), text).toBeNull()
+    for (const text of ['', '   ', '?', 'Australia', 'Avstralija', 'Brazil', 'asdf', 'Paris']) {
+      expect(code(text), text).toBeNull()
+    }
+    for (const text of ['France', 'Canberra', 'Dubai']) expect(capital(text), text).toBeNull()
   })
 
   it('counts a swap as one edit', () => {

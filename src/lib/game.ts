@@ -1,22 +1,21 @@
-import { countryByCode, type Country } from '../data/countries'
+import { COUNTRIES, countryByCode, type Country } from '../data/countries'
 import { identify, normalize } from './match'
+import { hasRounds, type Setup } from './setup'
 
-export type Mode = 'classic' | 'map' | 'time' | 'survival'
-export type HintKind = 'fact' | 'neighbours' | 'capital' | 'letters' | 'name'
+export type HintKind = 'fact' | 'city' | 'neighbours' | 'capital' | 'flag' | 'letters' | 'options' | 'name'
 
 export const BASE_POINTS = 100
 export const MIN_POINTS = 10
 export const WRONG_COST = 10
-export const HINT_COST: Record<HintKind, number> = { fact: 20, neighbours: 20, capital: 30, letters: 25, name: 40 }
-
-/** On the map the name is only half of the answer, so it can be bought as a hint. */
-export function hintKinds(mode: Mode): HintKind[] {
-  return ['fact', 'neighbours', 'capital', mode === 'map' ? 'name' : 'letters']
-}
-
-/** Modes with a chosen number of flags and a limited number of tries for each. */
-export function hasRounds(mode: Mode): boolean {
-  return mode === 'classic' || mode === 'map'
+export const HINT_COST: Record<HintKind, number> = {
+  fact: 20,
+  city: 20,
+  neighbours: 20,
+  flag: 20,
+  letters: 25,
+  capital: 30,
+  options: 40,
+  name: 40,
 }
 
 export const TRIES = 3
@@ -24,8 +23,11 @@ export const LIVES = 3
 export const START_MS = 60_000
 export const CORRECT_MS = 4_000
 export const SKIP_MS = 5_000
-/** Points for each second left if every flag is answered before the time is up. */
+/** Points for each second left if every question is answered before the time is up. */
 export const SECOND_BONUS = 10
+/** In 1 v 1 each question has its own clock, so nobody waits forever for the other. */
+export const QUESTION_MS = 30_000
+export const SPEED_BONUS = 60
 
 export type Feedback =
   | { kind: 'wrong'; country: Country }
@@ -41,7 +43,8 @@ export interface Result {
 }
 
 export interface Game {
-  mode: Mode
+  id: string
+  setup: Setup
   deck: string[]
   index: number
   phase: 'asking' | 'revealed' | 'over'
@@ -51,17 +54,19 @@ export interface Game {
   lives: number
   timeLeft: number
   timeBonus: number
+  /** Time spent on the current question. Only counted in 1 v 1. */
+  questionMs: number
   hints: HintKind[]
   wrongGuesses: string[]
   feedback: Feedback | null
   results: Result[]
-  /** Where the best score is stored. Null for practice rounds, which are not ranked. */
+  /** Where the best score is stored. Null for practice and 1 v 1, which are not ranked. */
   bestKey: string | null
   bestBefore: number
 }
 
 export type Action =
-  | { type: 'start'; mode: Mode; deck: string[]; bestKey: string | null; bestBefore: number }
+  | { type: 'start'; id: string; setup: Setup; deck: string[]; bestKey: string | null; bestBefore: number }
   | { type: 'guess'; text: string }
   | { type: 'pin'; code: string }
   | { type: 'hint'; kind: HintKind }
@@ -70,20 +75,25 @@ export type Action =
   | { type: 'tick'; ms: number }
   | { type: 'quit' }
 
-export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {
-  const out = [...items]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[out[i], out[j]] = [out[j]!, out[i]!]
+export function hintKinds({ quiz, answer }: Setup): HintKind[] {
+  if (quiz === 'flags') {
+    // On the map the name is only half of the answer, so it can be bought as a hint.
+    return answer === 'type'
+      ? ['fact', 'neighbours', 'capital', 'letters', 'options']
+      : ['fact', 'neighbours', 'capital', 'name']
   }
-  return out
+  return answer === 'type' ? ['city', 'letters', 'options'] : ['city', 'flag', 'neighbours', 'name']
+}
+
+export function hasClock({ rules }: Setup): boolean {
+  return rules === 'time' || rules === 'versus'
 }
 
 export function currentCountry(game: Game): Country {
   return countryByCode(game.deck[game.index]!)
 }
 
-/** Points for the current flag before the streak multiplier. */
+/** Points for the current question before the streak multiplier. */
 export function worth(game: Pick<Game, 'hints' | 'wrongGuesses'>): number {
   const hintCost = game.hints.reduce((sum, kind) => sum + HINT_COST[kind], 0)
   return Math.max(MIN_POINTS, BASE_POINTS - hintCost - game.wrongGuesses.length * WRONG_COST)
@@ -92,6 +102,12 @@ export function worth(game: Pick<Game, 'hints' | 'wrongGuesses'>): number {
 /** 1.1 after one correct answer in a row, up to 2 after ten. */
 export function multiplier(streak: number): number {
   return 1 + Math.min(streak, 10) / 10
+}
+
+/** In 1 v 1 the bonus shrinks to nothing while the question's clock runs. */
+export function speedBonus(game: Pick<Game, 'setup' | 'questionMs'>): number {
+  if (game.setup.rules !== 'versus') return 0
+  return Math.max(0, Math.round(SPEED_BONUS * (1 - game.questionMs / QUESTION_MS)))
 }
 
 /** In places like San Marino or Luxembourg the capital is the answer, so it can't be a hint. */
@@ -104,6 +120,16 @@ export function capitalGivesItAway(country: Country): boolean {
 /** "San Marino" becomes "S__ M_____", one string per word. */
 export function letterPattern(name: string): string[] {
   return name.split(' ').map((word) => word[0]! + '_'.repeat(word.length - 1))
+}
+
+/** The right country and two others, neighbours first. Always the same three for a country. */
+export function choices(country: Country): Country[] {
+  const mix = (other: Country) => [...(country.code + other.code)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 9973, 7)
+  const others = COUNTRIES.filter((c) => c !== country && c.continent === country.continent).sort((a, b) => {
+    const near = Number(country.neighbours.includes(b.code)) - Number(country.neighbours.includes(a.code))
+    return near || mix(a) - mix(b)
+  })
+  return [country, ...others.slice(0, 2)]
 }
 
 function reveal(game: Game, correct: boolean, points: number, exact: boolean): Game {
@@ -119,24 +145,17 @@ function miss(game: Game): Game {
   return { ...reveal(game, false, 0, true), streak: 0 }
 }
 
-function guess(game: Game, text: string): Game {
-  const match = identify(text)
-  // Unrecognised text is most likely a spelling problem, so it costs nothing.
-  if (!match) return { ...game, feedback: { kind: 'unknown' } }
-
-  return answer(game, match.country, match.exact)
-}
-
 function answer(game: Game, country: Country, exact: boolean): Game {
+  const { rules } = game.setup
   if (country.code === game.deck[game.index]) {
-    const points = Math.round(worth(game) * multiplier(game.streak))
+    const points = Math.round(worth(game) * multiplier(game.streak)) + speedBonus(game)
     const streak = game.streak + 1
     return {
       ...reveal(game, true, points, exact),
       score: game.score + points,
       streak,
       bestStreak: Math.max(game.bestStreak, streak),
-      timeLeft: game.mode === 'time' ? game.timeLeft + CORRECT_MS : game.timeLeft,
+      timeLeft: rules === 'time' ? game.timeLeft + CORRECT_MS : game.timeLeft,
     }
   }
 
@@ -146,28 +165,43 @@ function answer(game: Game, country: Country, exact: boolean): Game {
     ...game,
     wrongGuesses: [...game.wrongGuesses, country.code],
     feedback: { kind: 'wrong', country },
-    lives: game.mode === 'survival' ? game.lives - 1 : game.lives,
+    lives: rules === 'survival' ? game.lives - 1 : game.lives,
   }
-  const outOfTries = hasRounds(game.mode) && next.wrongGuesses.length >= TRIES
-  const outOfLives = game.mode === 'survival' && next.lives <= 0
+  const outOfTries = hasRounds(rules) && next.wrongGuesses.length >= TRIES
+  const outOfLives = rules === 'survival' && next.lives <= 0
   return outOfTries || outOfLives ? miss(next) : next
 }
 
-/** True when moving on from the current flag ends the game. */
-export function isLastFlag(game: Game): boolean {
+/** True when moving on from the current question ends the game. */
+export function isLastQuestion(game: Game): boolean {
+  const { rules } = game.setup
   return (
     game.index >= game.deck.length - 1 ||
-    (game.mode === 'survival' && game.lives <= 0) ||
-    (game.mode === 'time' && game.timeLeft <= 0)
+    (rules === 'survival' && game.lives <= 0) ||
+    (rules === 'time' && game.timeLeft <= 0)
   )
+}
+
+function tick(game: Game, ms: number): Game {
+  if (game.setup.rules === 'versus') {
+    const next = { ...game, questionMs: game.questionMs + ms }
+    return next.questionMs < QUESTION_MS ? next : miss(next)
+  }
+  if (game.setup.rules !== 'time') return game
+  const timeLeft = game.timeLeft - ms
+  if (timeLeft > 0) return { ...game, timeLeft }
+  // The open question is listed with the missed ones, so the player sees the answer.
+  return { ...miss({ ...game, timeLeft: 0 }), phase: 'over' }
 }
 
 export function reducer(game: Game | null, action: Action): Game | null {
   if (action.type === 'quit') return null
   if (action.type === 'start') {
+    const { id, setup, deck, bestKey, bestBefore } = action
     return {
-      mode: action.mode,
-      deck: action.deck,
+      id,
+      setup,
+      deck,
       index: 0,
       phase: 'asking',
       score: 0,
@@ -176,46 +210,55 @@ export function reducer(game: Game | null, action: Action): Game | null {
       lives: LIVES,
       timeLeft: START_MS,
       timeBonus: 0,
+      questionMs: 0,
       hints: [],
       wrongGuesses: [],
       feedback: null,
       results: [],
-      bestKey: action.bestKey,
-      bestBefore: action.bestBefore,
+      bestKey,
+      bestBefore,
     }
   }
   if (!game) return game
+  const { rules } = game.setup
 
   if (action.type === 'next') {
     if (game.phase !== 'revealed') return game
-    if (isLastFlag(game)) {
-      const timeBonus = game.mode === 'time' ? Math.floor(game.timeLeft / 1000) * SECOND_BONUS : 0
+    if (isLastQuestion(game)) {
+      const timeBonus = rules === 'time' ? Math.floor(game.timeLeft / 1000) * SECOND_BONUS : 0
       return { ...game, phase: 'over', timeBonus, score: game.score + timeBonus }
     }
-    return { ...game, index: game.index + 1, phase: 'asking', hints: [], wrongGuesses: [], feedback: null }
+    return {
+      ...game,
+      index: game.index + 1,
+      phase: 'asking',
+      questionMs: 0,
+      hints: [],
+      wrongGuesses: [],
+      feedback: null,
+    }
   }
 
   if (game.phase !== 'asking') return game
   switch (action.type) {
-    case 'guess':
-      return guess(game, action.text)
+    case 'guess': {
+      const match = identify(action.text, game.setup.quiz)
+      // Unrecognised text is most likely a spelling problem, so it costs nothing.
+      return match ? answer(game, match.country, match.exact) : { ...game, feedback: { kind: 'unknown' } }
+    }
     case 'pin':
       return answer(game, countryByCode(action.code), true)
     case 'hint':
-      if (game.hints.includes(action.kind)) return game
+      if (game.hints.includes(action.kind) || !hintKinds(game.setup).includes(action.kind)) return game
       if (action.kind === 'capital' && capitalGivesItAway(currentCountry(game))) return game
       return { ...game, hints: [...game.hints, action.kind] }
     case 'skip':
       return miss({
         ...game,
-        lives: game.mode === 'survival' ? game.lives - 1 : game.lives,
-        timeLeft: game.mode === 'time' ? Math.max(0, game.timeLeft - SKIP_MS) : game.timeLeft,
+        lives: rules === 'survival' ? game.lives - 1 : game.lives,
+        timeLeft: rules === 'time' ? Math.max(0, game.timeLeft - SKIP_MS) : game.timeLeft,
       })
-    case 'tick': {
-      const timeLeft = game.timeLeft - action.ms
-      if (timeLeft > 0) return { ...game, timeLeft }
-      // Time ran out on this flag: list it with the missed ones so the player sees the answer.
-      return { ...miss({ ...game, timeLeft: 0 }), phase: 'over' }
-    }
+    case 'tick':
+      return tick(game, action.ms)
   }
 }

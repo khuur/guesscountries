@@ -1,0 +1,37 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Game } from './game'
+import { addResults, NO_STATS, type Outcome } from './stats'
+import { loadStats, saveStats } from './storage'
+
+/** Counts every answer once, as soon as it is given, so unfinished games count too. */
+export function useStats(game: Game | null) {
+  const [stats, setStats] = useState(loadStats)
+  // What is already counted. A game restored after a reload was counted before it.
+  const counted = useRef({ id: game?.id, results: game?.results.length ?? 0, over: game?.phase === 'over' })
+  const outcomes = useRef(new Set<string>())
+
+  useEffect(() => {
+    if (!game) return
+    if (counted.current.id !== game.id) counted.current = { id: game.id, results: 0, over: false }
+    const fresh = game.results.slice(counted.current.results)
+    const finished = game.phase === 'over' && !counted.current.over
+    if (!fresh.length && !finished) return
+    counted.current = { id: game.id, results: game.results.length, over: game.phase === 'over' }
+    setStats((old) => {
+      const next = addResults(old, game.setup.quiz, fresh, game.bestStreak)
+      return finished ? { ...next, games: next.games + 1 } : next
+    })
+  }, [game])
+
+  useEffect(() => saveStats(stats), [stats])
+
+  return {
+    stats,
+    addOutcome: (id: string, outcome: Outcome) => {
+      if (outcomes.current.has(id)) return
+      outcomes.current.add(id)
+      setStats((old) => ({ ...old, versus: { ...old.versus, [outcome]: old.versus[outcome] + 1 } }))
+    },
+    reset: () => setStats(NO_STATS),
+  }
+}

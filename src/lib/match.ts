@@ -1,4 +1,5 @@
 import { COUNTRIES, type Country } from '../data/countries'
+import type { Quiz } from './setup'
 
 /** Lower case, without accents, spaces, punctuation or a leading "the". */
 export function normalize(text: string): string {
@@ -40,10 +41,15 @@ function allowedTypos(name: string): number {
   return name.length < 9 ? 1 : 2
 }
 
-const ANSWERS = COUNTRIES.map((country) => ({
-  country,
-  names: [country.name.en, country.name.sl, ...(country.aliases ?? [])].map(normalize),
-}))
+export function acceptedNames(country: Country, quiz: Quiz): string[] {
+  return quiz === 'flags'
+    ? [country.name.en, country.name.sl, ...(country.aliases ?? [])]
+    : [country.capital.en, country.capital.sl, ...(country.capitalAliases ?? [])]
+}
+
+const answersFor = (quiz: Quiz) =>
+  COUNTRIES.map((country) => ({ country, names: acceptedNames(country, quiz).map(normalize) }))
+const ANSWERS = { flags: answersFor('flags'), capitals: answersFor('capitals') }
 
 export interface Match {
   country: Country
@@ -52,20 +58,21 @@ export interface Match {
 }
 
 /**
- * Finds the country the player meant, in either language. Returns null when nothing is close
+ * Finds the country the player meant by its name, or by its capital in the capitals quiz.
+ * Both languages work. Returns null when nothing is close
  * enough, or when a typo is equally close to two countries (e.g. "Slovania").
  */
-export function identify(text: string): Match | null {
+export function identify(text: string, quiz: Quiz): Match | null {
   const input = normalize(text)
   if (!input) return null
 
-  const exact = ANSWERS.find((a) => a.names.includes(input))
+  const exact = ANSWERS[quiz].find((a) => a.names.includes(input))
   if (exact) return { country: exact.country, exact: true }
 
   let best: Country | null = null
   let bestDistance = Infinity
   let tie = false
-  for (const { country, names } of ANSWERS) {
+  for (const { country, names } of ANSWERS[quiz]) {
     for (const name of names) {
       const dist = distance(input, name)
       if (dist > allowedTypos(name)) continue

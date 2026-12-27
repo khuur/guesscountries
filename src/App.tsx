@@ -1,44 +1,64 @@
 import { useEffect, useReducer, useState, type CSSProperties } from 'react'
-import { Capitals } from './components/Capitals'
 import { Header, type Tab } from './components/Header'
-import { Home, type RoundLength } from './components/Home'
+import { Home } from './components/Home'
+import { LobbyForm } from './components/LobbyForm'
 import { Play } from './components/Play'
 import { Results } from './components/Results'
-import { COUNTRIES, type Continent, type Lang } from './data/countries'
+import { Statistics } from './components/Statistics'
+import { Countdown, VersusResults, WaitingRoom } from './components/VersusScreens'
+import type { Lang } from './data/countries'
 import { STRINGS } from './i18n'
-import { hasRounds, reducer, shuffle, START_MS, type Mode } from './lib/game'
-import { loadBests, loadLang, saveBests, saveLang } from './lib/storage'
+import { newDeck, shuffle } from './lib/deck'
+import { hasClock, reducer, START_MS } from './lib/game'
+import { bestKey, type Setup } from './lib/setup'
+import { loadBests, loadLang, loadSetup, saveBests, saveLang, saveSetup } from './lib/storage'
+import { useStats } from './lib/useStats'
+import { restoreVersus, useVersus } from './lib/useVersus'
 
-// The only continent for now. Once there are more, this becomes a choice on the home screen.
-const CONTINENT: Continent = 'europe'
-const CODES = COUNTRIES.filter((c) => c.continent === CONTINENT).map((c) => c.code)
+const savedVersus = restoreVersus()
 
-function bestKey(mode: Mode, length: RoundLength): string {
-  const key = `flags-${CONTINENT}-${mode}`
-  return hasRounds(mode) ? `${key}-${length}` : key
-}
+// An invitation link looks like /?join=fox-moon-27.
+const invitation = new URLSearchParams(location.search).get('join')
+if (invitation !== null) history.replaceState(null, '', location.pathname)
+
+type LobbyFormState = { mode: 'host' | 'join'; code: string } | null
 
 export function App() {
   const [lang, setLang] = useState<Lang>(loadLang)
   const [tab, setTab] = useState<Tab>('flags')
+  const [setup, setSetup] = useState(loadSetup)
   const [bests, setBests] = useState(loadBests)
-  const [game, dispatch] = useReducer(reducer, null)
+  const [game, dispatch] = useReducer(reducer, savedVersus?.game ?? null)
+  const [form, setForm] = useState<LobbyFormState>(
+    invitation && !savedVersus ? { mode: 'join', code: invitation } : null,
+  )
+  const versus = useVersus(savedVersus, game, dispatch)
+  const { stats, addOutcome, reset } = useStats(game)
   const t = STRINGS[lang]
+
+  const quiz = tab === 'stats' ? setup.quiz : tab
+  const visibleGame = versus.active || (!form && game?.setup.quiz === tab) ? game : null
 
   useEffect(() => {
     document.documentElement.lang = lang
     document.title = t.title
     saveLang(lang)
   }, [lang, t])
+  useEffect(() => saveSetup(setup), [setup])
+  useEffect(() => saveBests(bests), [bests])
 
   // Each screen starts at the top, wherever the button that opened it was.
-  const screenId = tab === 'capitals' ? 'capitals' : !game ? 'home' : game.phase === 'over' ? 'over' : 'play'
+  const screenId = [
+    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : tab,
+    versus.startsAt !== null,
+    visibleGame && (visibleGame.phase === 'over' ? 'over' : 'play'),
+  ].join()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [screenId])
 
-  // The clock runs only while a flag is waiting for an answer.
-  const ticking = tab === 'flags' && game?.mode === 'time' && game.phase === 'asking'
+  // The clock runs only while a question on the screen is waiting for an answer.
+  const ticking = visibleGame?.phase === 'asking' && hasClock(visibleGame.setup)
   useEffect(() => {
     if (!ticking) return
     let last = performance.now()
@@ -56,58 +76,180 @@ export function App() {
     const { bestKey: key, score } = finished
     setBests((old) => (score > (old[key] ?? 0) ? { ...old, [key]: score } : old))
   }, [finished])
-  useEffect(() => saveBests(bests), [bests])
 
-  function start(mode: Mode, length: RoundLength) {
-    const key = bestKey(mode, length)
-    const deck = shuffle(CODES)
+  function start(chosen: Setup) {
+    const key = bestKey(chosen)
     dispatch({
       type: 'start',
-      mode,
-      deck: hasRounds(mode) && length !== 'all' ? deck.slice(0, length) : deck,
+      id: String(Date.now()),
+      setup: chosen,
+      deck: newDeck(chosen),
       bestKey: key,
       bestBefore: bests[key] ?? 0,
     })
   }
 
-  function practise(codes: string[]) {
-    const mode = game?.mode === 'map' ? 'map' : 'classic'
-    dispatch({ type: 'start', mode, deck: shuffle(codes), bestKey: null, bestBefore: 0 })
+  function practise(codes: string[], chosen: Setup) {
+    dispatch({
+      type: 'start',
+      id: String(Date.now()),
+      setup: { ...chosen, rules: 'classic' },
+      deck: shuffle(codes),
+      bestKey: null,
+      bestBefore: 0,
+    })
+    setForm(null)
+    setTab(chosen.quiz)
+  }
+
+  /** Returns false when the player decides to stay in a 1 v 1 game. */
+  function leaveVersus(): boolean {
+    if (versus.active) {
+      const playing = game !== null && game.phase !== 'over'
+      if (playing && !window.confirm(t.versus.confirmLeave)) return false
+      versus.leave()
+    }
+    return true
+  }
+
+  function goHome() {
+    if (!leaveVersus()) return
+    dispatch({ type: 'quit' })
+    setForm(null)
+    setTab('flags')
+    window.scrollTo(0, 0)
+  }
+
+  function versusScreen() {
+    const { room, rival } = versus
+    if (!room) return versus.offline ? <p className="panel notice">{t.versus.offline}</p> : null
+    if (versus.startsAt !== null) {
+      return <Countdown key={room.round} t={t} at={versus.startsAt} rival={rival} onDone={versus.begin} />
+    }
+    if (!game) return <WaitingRoom t={t} versus={versus} room={room} onLeave={leaveVersus} />
+    if (game.phase === 'over') {
+      return (
+        <VersusResults
+          t={t}
+          lang={lang}
+          game={game}
+          versus={versus}
+          onOutcome={(outcome) => addOutcome(game.id, outcome)}
+          onLeave={leaveVersus}
+        />
+      )
+    }
+    return <Play t={t} lang={lang} game={game} dispatch={dispatch} onQuit={leaveVersus} rival={rival} />
   }
 
   function screen() {
-    if (tab === 'capitals') return <Capitals t={t} onFlags={() => setTab('flags')} />
-    if (!game) {
+    if (versus.active) return versusScreen()
+    if (form) {
       return (
-        <Home t={t} lang={lang} codes={CODES} best={(mode, length) => bests[bestKey(mode, length)]} onStart={start} />
+        <LobbyForm
+          key={form.mode}
+          t={t}
+          lang={lang}
+          mode={form.mode}
+          code={form.code}
+          setup={{ ...setup, rules: 'versus' }}
+          versus={versus}
+          onMode={(mode) => setForm({ mode, code: '' })}
+          onEntered={() => setForm(null)}
+          onBack={() => setForm(null)}
+        />
       )
     }
-    if (game.phase === 'over') {
+    if (tab === 'stats') {
+      return (
+        <Statistics
+          t={t}
+          lang={lang}
+          stats={stats}
+          bests={bests}
+          setup={setup}
+          onPractise={(codes, chosenQuiz) => practise(codes, { ...setup, quiz: chosenQuiz, region: 'all' })}
+          onReset={() => {
+            if (!window.confirm(t.stats.confirmReset)) return
+            reset()
+            setBests({})
+          }}
+        />
+      )
+    }
+    if (!visibleGame) {
+      const chosen: Setup = { ...setup, quiz }
+      return (
+        <Home
+          t={t}
+          lang={lang}
+          setup={chosen}
+          best={bests[bestKey(chosen)]}
+          notice={versus.error && t.versus.errors[versus.error]}
+          onSetup={(next) => {
+            versus.clearError()
+            setSetup(next)
+          }}
+          onStart={() => {
+            versus.clearError()
+            setSetup(chosen)
+            if (setup.rules === 'versus') setForm({ mode: 'host', code: '' })
+            else start(chosen)
+          }}
+          onJoin={() => {
+            versus.clearError()
+            setForm({ mode: 'join', code: '' })
+          }}
+        />
+      )
+    }
+    if (visibleGame.phase === 'over') {
       return (
         <Results
           t={t}
           lang={lang}
-          game={game}
-          onAgain={() => {
-            if (!game.bestKey) return practise(game.deck)
-            const length = game.bestKey.split('-').at(-1)
-            start(game.mode, length === '10' ? 10 : length === '20' ? 20 : 'all')
-          }}
-          onPractise={practise}
+          game={visibleGame}
+          onAgain={() =>
+            visibleGame.bestKey ? start(visibleGame.setup) : practise(visibleGame.deck, visibleGame.setup)
+          }
+          onPractise={(codes) => practise(codes, visibleGame.setup)}
           onHome={() => dispatch({ type: 'quit' })}
         />
       )
     }
-    return <Play t={t} lang={lang} game={game} dispatch={dispatch} />
+    return <Play t={t} lang={lang} game={visibleGame} dispatch={dispatch} onQuit={() => dispatch({ type: 'quit' })} />
   }
 
+  const rules = versus.active || form ? 'versus' : visibleGame ? visibleGame.setup.rules : tab !== 'stats' && setup.rules
   // In time attack the sky turns to sunset as the clock runs down.
-  const dusk = game?.mode === 'time' && tab === 'flags' ? 1 - Math.min(1, game.timeLeft / START_MS) : 0
+  const dusk = visibleGame?.setup.rules === 'time' ? 1 - Math.min(1, visibleGame.timeLeft / START_MS) : 0
 
   return (
-    <div className="app" data-mode={tab === 'flags' ? game?.mode : undefined} style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}>
-      <Header t={t} lang={lang} tab={tab} onLang={setLang} onTab={setTab} />
-      <main>{screen()}</main>
+    <div
+      className="app"
+      data-rules={rules || undefined}
+      style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}
+    >
+      <Header
+        t={t}
+        lang={lang}
+        tab={form || versus.active ? null : tab}
+        hideTabs={versus.active}
+        onLang={setLang}
+        onHome={goHome}
+        onTab={(next) => {
+          setForm(null)
+          setTab(next)
+        }}
+      />
+      <main>
+        {versus.active && versus.offline && versus.room && (
+          <p className="offline" role="status">
+            {t.versus.offline}
+          </p>
+        )}
+        {screen()}
+      </main>
     </div>
   )
 }
