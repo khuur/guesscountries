@@ -53,7 +53,17 @@ describe('scoring', () => {
 
   it('subtracts hints once and wrong guesses', () => {
     const fact: Action = { type: 'hint', kind: 'fact' }
-    expect(play({}, ['si'], [fact, fact, guess('Slovakia'), guess('Slovenia')]).score).toBe(70)
+    expect(play({}, ['si'], [fact, fact, guess('Slovakia'), guess('Slovenia')]).score).toBe(60)
+  })
+
+  it('leaves one try after the options', () => {
+    const options: Action = { type: 'hint', kind: 'options' }
+    for (const rules of ['classic', 'time', 'survival', 'versus'] as const) {
+      const game = play({ rules }, ['si', 'hr'], [options, guess('Slovakia')])
+      expect(game).toMatchObject({ phase: 'revealed', results: [{ code: 'si', correct: false }] })
+      expect(game.lives).toBe(rules === 'survival' ? 2 : 3)
+    }
+    expect(play({}, ['si'], [options, guess('Slovenia')]).results).toMatchObject([{ correct: true }])
   })
 
   it('never goes below the minimum', () => {
@@ -132,6 +142,10 @@ describe('time attack', () => {
     expect(play(time, ['si', 'hr'], [skip]).timeLeft).toBe(START_MS - 5000)
   })
 
+  it('adds no time after a hint', () => {
+    expect(play(time, ['si', 'hr'], [{ type: 'hint', kind: 'fact' }, guess('Slovenia')]).timeLeft).toBe(START_MS)
+  })
+
   it('ends when time is up and lists the open question as missed', () => {
     const game = play(time, ['si', 'hr'], [tick(START_MS)])
     expect(game.phase).toBe('over')
@@ -150,6 +164,10 @@ describe('with friends', () => {
   it('gives more points for a faster answer', () => {
     expect(play(versus, ['si'], [guess('Slovenia')]).score).toBe(160)
     expect(play(versus, ['si'], [tick(QUESTION_MS / 2), guess('Slovenia')]).score).toBe(130)
+  })
+
+  it('gives nothing for speed after a hint', () => {
+    expect(play(versus, ['si'], [{ type: 'hint', kind: 'fact' }, guess('Slovenia')]).score).toBe(70)
   })
 
   it('has a new clock for each question', () => {
@@ -175,7 +193,7 @@ describe('helpers', () => {
   it('offers three different countries, the right one among them', () => {
     for (const country of COUNTRIES) {
       const options = choices(country)
-      expect(new Set(options).size).toBe(3)
+      expect(new Set(options).size).toBe(5)
       expect(options).toContain(country)
     }
   })

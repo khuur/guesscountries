@@ -1,6 +1,6 @@
 import { Dumbbell, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import type { Lang } from '../data/countries'
+import { fullName, type Lang } from '../data/countries'
 import { flagUrl } from '../data/flags'
 import { describeRegions, formatNumber, type Strings } from '../i18n'
 import { countriesIn } from '../lib/deck'
@@ -115,7 +115,7 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
         {countries.map(({ code, name }) => {
           const tally = tallyOf(stats, quiz, code)
           const state = !tally ? 'unseen' : tally.known ? 'known' : 'unknown'
-          const label = `${name[lang]}: ${t.stats[state]}${tally ? `, ${t.stats.share(tally.right, tally.right + tally.wrong)}` : ''}`
+          const label = `${fullName(name, lang)}: ${t.stats[state]}${tally ? `, ${t.stats.share(tally.right, tally.right + tally.wrong)}` : ''}`
           return (
             <li key={code} className={state}>
               <img src={flagUrl(code)} alt={label} title={label} loading="lazy" />

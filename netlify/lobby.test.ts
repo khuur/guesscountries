@@ -71,6 +71,24 @@ describe('lobby', () => {
     expect(seats).toHaveLength(8)
   })
 
+  it('shows who is ready, until the next game starts', async () => {
+    const host = await ok(create)
+    now++
+    const guest = await ok(join)
+    const ready = async () => (await ok(sync(host.token))).room.players.map((player) => player.ready)
+    expect(await ready()).toEqual([false, false])
+    await ok({ ...sync(guest.token), ready: 0 })
+    expect(await ready()).toEqual([false, true])
+    await ok(sync(guest.token))
+    expect(await ready()).toEqual([false, true])
+    await ok({ ...sync(guest.token), ready: null })
+    expect(await ready()).toEqual([false, false])
+    await ok({ ...sync(guest.token), ready: 0 })
+    await ok({ ...start, token: host.token })
+    expect(await ready()).toEqual([false, false])
+    expect(await send({ ...sync(guest.token), ready: 'yes' })).toEqual({ error: 'invalid' })
+  })
+
   it('tells two players with the same name apart', async () => {
     await ok(create)
     now++

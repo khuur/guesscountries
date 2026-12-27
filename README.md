@@ -14,9 +14,9 @@ npm run map     # redraw src/data/maps/, only needed after changing the script
 
 ## How it fits together
 
-- `src/lib/setup.ts` describes a game: quiz, continents, way of answering, rules and length. `src/lib/game.ts` holds the rules and scoring.
+- `src/lib/setup.ts` describes a game: quiz, continents, way of answering, rules and length. `src/lib/game.ts` holds the rules and scoring. A hint costs points, and also the bonus for speed or the extra seconds.
 - Games with friends use a Netlify Function (`netlify/functions/lobby.mts`, rules in `netlify/lobby.ts`) and Netlify Blobs. The code calls a room a lobby. It has up to 8 players and stays open for any number of games. The player who came first chooses and starts them. Browsers ask for news every 1.5 seconds. A daily function deletes abandoned rooms.
-- A room's code is one short word from `src/lib/words.ts`. `netlify/functions/rooms.mts` lists the open rooms, except those whose host chose to hide them. People who watch take no seat.
+- A room's code is one short word from `src/lib/words.ts`. `netlify/functions/rooms.mts` lists the open rooms, except those whose host chose to hide them. People who watch take no seat. Everybody but the host can say they are ready, which the host sees but doesn't have to wait for.
 - The interface uses Lucide icons, Radix dialogs, NumberFlow for the score and canvas-confetti.
 - On phones the game fills the space above the keyboard: `src/lib/viewport.ts` measures it, and the last part of `src/styles.css` lays it out.
 - Statistics, best scores and settings stay in the player's browser.

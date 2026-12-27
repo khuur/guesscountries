@@ -1,5 +1,5 @@
-import { Check, Link, LogOut, Play, RotateCcw, Settings2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, Flag, Hand, Link, LogOut, Play, RotateCcw, Settings2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { Lang } from '../data/countries'
 import { describeSetup, formatNumber, type Strings } from '../i18n'
 import { celebrate } from '../lib/celebrate'
@@ -13,7 +13,9 @@ import { Bunting } from './Bunting'
 import { useAsk } from './Dialogs'
 import { HowTo } from './HowTo'
 import { MissedList } from './MissedList'
+import { Review } from './Review'
 import { SetupFields } from './SetupFields'
+import { SetupList } from './SetupList'
 
 interface Props {
   t: Strings
@@ -29,6 +31,13 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
   const { leading, standings } = versus
   // Somebody who came in during a game, or reloaded the page and lost it, waits for the next one.
   const gameOn = room.round > 0 && !isDecided(standings)
+  // Below whatever is short: the leader's choices take a whole column, for the others they are only a list.
+  const howTo = (
+    <div>
+      <h2>{t.howTo.title}</h2>
+      <HowTo t={t} setup={room.next} />
+    </div>
+  )
   return (
     <section className="panel lobby">
       <div className="columns">
@@ -37,21 +46,23 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
           <div>
             <h2>{t.versus.players(room.players.length)}</h2>
             <ul className="players">
-              {room.players.map(({ id, name, away }) => (
+              {room.players.map(({ id, name, away, ready }) => (
                 <li key={id} className={away ? 'away' : undefined}>
                   <Avatar id={id} name={name} />
                   <b>{name}</b>
                   {id === room.you && <span> {t.versus.you}</span>}
                   {id === room.leader && <span> {t.versus.chooses}</span>}
+                  {id !== room.leader && ready && (
+                    <span className="ready">
+                      <Check /> {t.versus.readyMark}
+                    </span>
+                  )}
                   {away && <span> {t.versus.awayMark}</span>}
                 </li>
               ))}
             </ul>
           </div>
-          <div>
-            <h2>{t.howTo.title}</h2>
-            <HowTo t={t} setup={room.next} />
-          </div>
+          {leading && howTo}
         </div>
         <div className="stack">
           {gameOn && (
@@ -63,10 +74,15 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
             </div>
           )}
           <NextGame t={t} versus={versus} room={room} open />
+          {!leading && howTo}
         </div>
       </div>
-      <div className={leading ? 'go' : 'actions'}>
-        {leading && <StartButton t={t} versus={versus} room={room} label={t.versus.start} />}
+      <div className="go">
+        {leading ? (
+          <StartButton t={t} versus={versus} room={room} label={t.versus.start} />
+        ) : (
+          <ReadyButton t={t} versus={versus} />
+        )}
         <LeaveButton t={t} onLeave={onLeave} />
       </div>
     </section>
@@ -140,6 +156,7 @@ interface NextGameProps {
 function NextGame({ t, versus, room, open = false }: NextGameProps) {
   const [changing, setChanging] = useState(open)
   const alone = room.players.length < 2
+  const guests = room.players.filter(({ id }) => id !== room.leader)
   return (
     <div className="next-game">
       <h2>{t.versus.nextGame}</h2>
@@ -148,7 +165,7 @@ function NextGame({ t, versus, room, open = false }: NextGameProps) {
           <SetupFields t={t} setup={room.next} withQuiz onSetup={versus.choose} />
         </div>
       ) : (
-        <p className="setup-line">{describeSetup(t, room.next)}</p>
+        <SetupList t={t} setup={room.next} />
       )}
       {versus.leading && !changing && (
         <button type="button" className="secondary" onClick={() => setChanging(true)}>
@@ -161,7 +178,27 @@ function NextGame({ t, versus, room, open = false }: NextGameProps) {
           {alone ? t.versus.waiting : t.versus.waitingHost(nameIn(room, room.leader))}
         </p>
       )}
+      {!alone && (
+        <p className="status" role="status">
+          {t.versus.readyCount(guests.filter(({ ready }) => ready).length, guests.length)}
+        </p>
+      )}
     </div>
+  )
+}
+
+/** For everybody but the leader, who sees how many are ready. */
+function ReadyButton({ t, versus: { ready, setReady } }: { t: Strings; versus: Versus }) {
+  return (
+    <button
+      type="button"
+      className={ready ? 'secondary large is-ready' : 'primary large'}
+      aria-pressed={ready}
+      onClick={() => setReady(!ready)}
+    >
+      {ready ? <Check /> : <Hand />}
+      {ready ? t.versus.youAreReady : t.versus.imReady}
+    </button>
   )
 }
 
@@ -282,9 +319,14 @@ export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave 
       <Ranking t={t} lang={lang} standings={standings} length={game.deck.length} />
       <NextGame t={t} versus={versus} room={room} />
       <div className="actions">
-        {leading && <StartButton t={t} versus={versus} room={room} label={t.versus.rematch} />}
+        {leading ? (
+          <StartButton t={t} versus={versus} room={room} label={t.versus.rematch} />
+        ) : (
+          <ReadyButton t={t} versus={versus} />
+        )}
         <LeaveButton t={t} onLeave={onLeave} />
       </div>
+      <Review t={t} lang={lang} quiz={game.setup.quiz} deck={game.deck} standings={standings} />
       <Invite t={t} code={room.code} />
       {missed.length > 0 && (
         <>
@@ -296,24 +338,53 @@ export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave 
   )
 }
 
-/** One line during the game: the players just before and after this one. */
+/** How far everybody is during the game, question by question. On phones it scrolls sideways when there are many. */
 export function StandingsLine({ t, lang, standings, length }: RankingProps) {
-  const mine = Math.max(0, standings.findIndex(({ me }) => me))
-  const first = Math.max(0, Math.min(mine - 1, standings.length - 3))
+  const list = useRef<HTMLOListElement>(null)
+  const mine = standings.findIndex(({ me }) => me)
+  // Keeps this player and their closest rivals in sight.
+  useEffect(() => {
+    const own = list.current?.children[mine] as HTMLElement | undefined
+    if (own) list.current!.scrollLeft = own.offsetLeft - (list.current!.clientWidth - own.offsetWidth) / 2
+  }, [mine])
+
   return (
-    <ol className="standings">
-      {standings.map(({ id, me, name, place, score, results, left }, i) => (
-        <li
-          key={id}
-          className={[me && 'me', left && 'left', (i < first || i > first + 2) && 'far'].filter(Boolean).join(' ')}
-        >
+    <ol className="standings" ref={list}>
+      {standings.map(({ id, me, name, place, score, results, left, finished }) => (
+        <li key={id} className={[me && 'me', left && 'left'].filter(Boolean).join(' ')}>
           <span>
             {place}. {me ? t.versus.you : name}
           </span>
+          <small>
+            {finished && <Flag aria-hidden="true" />}
+            {results.length}/{length}
+          </small>
           <b>{formatNumber(score, lang)}</b>
-          <i style={{ width: `${(results.length / length) * 100}%` }} />
+          <Steps length={length} results={results} />
         </li>
       ))}
     </ol>
+  )
+}
+
+/** Up to this many questions can each have their own mark in the narrow space. */
+const MAX_STEPS = 20
+
+function Steps({ length, results }: { length: number; results: boolean[] }) {
+  if (length > MAX_STEPS) {
+    return (
+      <div className="steps" aria-hidden="true">
+        <i className="hit" style={{ flexGrow: results.filter(Boolean).length }} />
+        <i className="miss" style={{ flexGrow: results.filter((correct) => !correct).length }} />
+        <i style={{ flexGrow: length - results.length }} />
+      </div>
+    )
+  }
+  return (
+    <div className="steps" aria-hidden="true">
+      {Array.from({ length }, (_, i) => (
+        <i key={i} className={results[i] === undefined ? undefined : results[i] ? 'hit' : 'miss'} />
+      ))}
+    </div>
   )
 }

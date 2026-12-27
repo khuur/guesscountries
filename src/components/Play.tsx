@@ -11,7 +11,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react'
-import { nameOf, type Lang } from '../data/countries'
+import { fullName, nameOf, type Lang } from '../data/countries'
 import { flagUrl } from '../data/flags'
 import { formatNumber, type Strings } from '../i18n'
 import {
@@ -36,6 +36,7 @@ import { hasRounds } from '../lib/setup'
 import type { Standing } from '../lib/standings'
 import { Bunting } from './Bunting'
 import { FlagStage } from './FlagStage'
+import { International } from './Names'
 import { HINT_ICONS } from './Icon'
 import type { Pin } from './PinMap'
 import { StandingsLine } from './VersusScreens'
@@ -120,30 +121,36 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
           ? country.neighbours.map((code) => nameOf(code, lang)).join(', ')
           : t.noNeighbours
       case 'capital':
-        return country.capital[lang]
+        return fullName(country.capital, lang)
       case 'name':
-        return country.name[lang]
+        return fullName(country.name, lang)
       case 'flag':
         return <img className="hint-flag" src={flagUrl(country.code)} alt={t.hint.flag} />
       case 'letters':
         return letterPattern(quiz === 'flags' ? country.name[lang] : country.capital[lang]).join('  ')
       case 'options':
-        // Tapping one is quicker than typing it, above all on phones.
-        return choices(country)
-          .map((option) => (quiz === 'flags' ? option.name[lang] : option.capital[lang]))
-          .sort((a, b) => a.localeCompare(b, lang))
-          .map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="option"
-              onMouseDown={keepFocus}
-              onClick={() => dispatch({ type: 'guess', text: name })}
-            >
-              {name}
-            </button>
-          ))
+        // They take the place of the hint buttons.
+        return null
     }
+  }
+
+  /** Tapping one is quicker than typing it, above all on phones. */
+  function optionButtons(): ReactNode {
+    return choices(country)
+      .map((option) => (quiz === 'flags' ? option.name[lang] : option.capital[lang]))
+      .sort((a, b) => a.localeCompare(b, lang))
+      .map((name) => (
+        <button
+          key={name}
+          type="button"
+          className="option"
+          disabled={revealed}
+          onMouseDown={keepFocus}
+          onClick={() => dispatch({ type: 'guess', text: name })}
+        >
+          {name}
+        </button>
+      ))
   }
 
   function wrongText(): ReactNode {
@@ -163,12 +170,14 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
   const solution = askedForCapital ? country.capital : country.name
   const solutionDetails = [
     solution[other] !== solution[lang] && solution[other],
-    askedForCapital ? `${t.countryIs}: ${country.name[lang]}` : `${t.capitalIs}: ${country.capital[lang]}`,
+    askedForCapital ? `${t.countryIs}: ${fullName(country.name, lang)}` : `${t.capitalIs}: ${fullName(country.capital, lang)}`,
   ].filter(Boolean)
 
   const factor = multiplier(game.streak)
   const seconds = Math.max(0, Math.ceil((rules === 'versus' ? QUESTION_MS - game.questionMs : game.timeLeft) / 1000))
-  const triesLeft = TRIES - game.wrongGuesses.length
+  const shownHints = game.hints.filter((kind) => kind !== 'options').toReversed()
+  const withOptions = game.hints.includes('options')
+  const triesLeft = withOptions ? (result && !result.correct ? 0 : 1) : TRIES - game.wrongGuesses.length
 
   return (
     <div className={['play', onMap && 'on-map', revealed && 'revealed'].filter(Boolean).join(' ')}>
@@ -235,11 +244,13 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
         {flagHidden ? (
           <div className="stage-text">
             <p>{t.ask.capitals.pin}</p>
-            <h1>{country.capital[lang]}</h1>
+            <h1>
+              {country.capital[lang]} <International name={country.capital} lang={lang} />
+            </h1>
           </div>
         ) : (
           <FlagStage
-              code={country.code}
+            code={country.code}
             alt={revealed || quiz === 'capitals' ? country.name[lang] : t.flagAlt}
           >
             {result?.correct && (
@@ -254,7 +265,9 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
           {askedForCapital && (
             <div className="ask">
               <p>{t.ask.capitals.type}</p>
-              <h1>{country.name[lang]}</h1>
+              <h1>
+                {country.name[lang]} <International name={country.name} lang={lang} />
+              </h1>
             </div>
           )}
           {onMap && (
@@ -304,8 +317,15 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
 
           <div className="below">
             {/* Hidden, not removed, so the flag keeps its size on phones when the answer appears. */}
-            <div className="hints" role="group" aria-label={t.hints}>
-              {hintKinds(game.setup).map((kind) => {
+            <div
+              // A new element for the options, so the row on phones starts at the first one.
+              key={withOptions ? 'options' : 'hints'}
+              className="hints"
+              role="group"
+              aria-label={withOptions ? t.hint.options : t.hints}
+            >
+              {withOptions && optionButtons()}
+              {!withOptions && hintKinds(game.setup).map((kind) => {
                 const blocked = kind === 'capital' && capitalGivesItAway(country)
                 const Icon = HINT_ICONS[kind]
                 return (
@@ -353,13 +373,14 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
               {/* Outside the live region: with a clock it changes all the time. */}
               {!revealed && !game.feedback && (
                 <p className="worth">
+                  {withOptions && <b>{t.oneTry} </b>}
                   {t.worth(worth(game), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game))}
                 </p>
               )}
-              {!revealed && game.hints.length > 0 && (
+              {!revealed && shownHints.length > 0 && (
                 <dl className="hint-list" aria-live="polite">
                   {/* The newest first, where there is room for only one. */}
-                  {game.hints.toReversed().map((kind) => (
+                  {shownHints.map((kind) => (
                     <div key={kind}>
                       <dt>{t.hint[kind]}</dt>
                       <dd className={kind === 'letters' ? 'letters' : undefined}>{hintContent(kind)}</dd>

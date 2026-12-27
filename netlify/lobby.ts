@@ -42,6 +42,8 @@ interface Seat {
   since: number
   seen: number
   progress: Progress | null
+  /** The round after which the player is ready for the next one. */
+  ready?: number | null
 }
 
 interface Taken {
@@ -109,13 +111,14 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
   return {
     code,
     players: players.map((player) => {
-      const { name, seen, since, progress } = player.seat
+      const { name, seen, since, progress, ready } = player.seat
       const current = progress?.round === lobby.round ? progress : null
       return {
         id: idOf(player),
         name,
         away: now - seen > AWAY_MS,
         playing: since < lobby.round,
+        ready: ready === lobby.round,
         results: current?.results ?? [],
         score: current?.score ?? 0,
       }
@@ -247,8 +250,11 @@ export async function handleLobby(
   switch (request.action) {
     case 'sync': {
       const progress = cleanProgress(request.progress) ?? me.seat.progress
-      const changed = JSON.stringify(progress) !== JSON.stringify(me.seat.progress)
-      const seat: Seat = { ...me.seat, progress, seen: now }
+      const { ready = me.seat.ready ?? null } = request
+      if (ready !== null && !isCount(ready, 10_000)) return fail('invalid')
+      const changed =
+        ready !== (me.seat.ready ?? null) || JSON.stringify(progress) !== JSON.stringify(me.seat.progress)
+      const seat: Seat = { ...me.seat, progress, ready, seen: now }
       if (changed || now - me.seat.seen > HEARTBEAT_MS) await store.set(seatKey(code, me.slot), seat)
       return reply(lobby, { ...me, seat })
     }

@@ -8,6 +8,7 @@ const player = (id: string, score: number, answered: number): Player => ({
   name: id,
   away: false,
   playing: true,
+  ready: false,
   results: Array.from({ length: answered }, () => true),
   score,
 })

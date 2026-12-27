@@ -16,6 +16,8 @@ export interface Player {
   away: boolean
   /** False for somebody who came in after the round had started. They play the next one. */
   playing: boolean
+  /** Has pressed the button that they are ready for the next game. */
+  ready: boolean
   results: boolean[]
   score: number
 }
@@ -42,7 +44,8 @@ export interface Room {
 export type LobbyRequest =
   | { action: 'create'; name: string; setup: Setup; listed: boolean }
   | { action: 'join'; name: string }
-  | { action: 'sync'; token: string; progress: Progress | null }
+  /** `ready` is the round after which the player is ready for the next one. Left out, it stays as it was. */
+  | { action: 'sync'; token: string; progress: Progress | null; ready?: number | null }
   | { action: 'choose'; token: string; setup: Setup }
   | { action: 'start'; token: string; round: number; setup: Setup; deck: string[] }
   | { action: 'leave'; token: string }

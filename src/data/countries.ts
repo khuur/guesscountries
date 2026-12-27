@@ -47,6 +47,11 @@ export function countryByCode(code: string): Country {
   return country
 }
 
+/** The name in the player's language, followed by the international one if that is different. */
+export function fullName(name: Localized, lang: Lang): string {
+  return lang === 'en' || name.en === name[lang] ? name[lang] : `${name[lang]} (${name.en})`
+}
+
 export function nameOf(code: string, lang: Lang): string {
   const name = BY_CODE.get(code)?.name ?? EXTRA_NAMES[code]
   if (!name) throw new Error(`No name for country code: ${code}`)

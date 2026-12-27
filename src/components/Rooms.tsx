@@ -9,6 +9,8 @@ import { isDecided, standingsOf } from '../lib/standings'
 import type { VersusError } from '../lib/useVersus'
 import { Avatar } from './Avatar'
 import { Bunting } from './Bunting'
+import { Names } from './Names'
+import { Review } from './Review'
 
 interface Props {
   t: Strings
@@ -101,7 +103,6 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
   const { room, error } = useWatch(code)
   const standings = room ? standingsOf(room, [], null) : []
   const playing = room !== null && room.round > 0 && !isDecided(standings)
-  const capitals = room?.setup.quiz === 'capitals'
 
   return (
     <section className="panel narrow watch">
@@ -134,7 +135,9 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
                     {now ? (
                       <>
                         <img src={flagUrl(now.code)} alt="" />
-                        {capitals ? `${now.name[lang]}: ${now.capital[lang]}` : now.name[lang]}
+                        <span>
+                          <Names country={now} quiz={room.setup.quiz} lang={lang} />
+                        </span>
                       </>
                     ) : (
                       t.rooms.finished
@@ -173,6 +176,9 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
           {t.versus.back}
         </button>
       </div>
+      {room && standings.length > 0 && !playing && (
+        <Review t={t} lang={lang} quiz={room.setup.quiz} deck={room.deck} standings={standings} />
+      )}
     </section>
   )
 }

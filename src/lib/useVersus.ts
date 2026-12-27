@@ -45,6 +45,9 @@ export interface Versus {
   /** Shows everybody what will be played next. */
   choose: (setup: Setup) => void
   start: () => void
+  /** Whether this player has said they are ready for the next game. */
+  ready: boolean
+  setReady: (ready: boolean) => void
   begin: () => void
   leave: () => void
 }
@@ -62,6 +65,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   const [leavers, setLeavers] = useState<Player[]>([])
   /** What the leader has just chosen, until the server confirms it. */
   const [choice, setChoice] = useState<Setup | null>(null)
+  /** The round after which this player is ready for the next one. Undefined until they press the button. */
+  const [readyAfter, setReadyAfter] = useState<number | null>()
   /** The round the local game belongs to. */
   const [round, setRound] = useState(saved?.round ?? 0)
   const [pending, setPending] = useState<{ round: number; at: number } | null>(null)
@@ -77,6 +82,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   }
   const latest = useRef(progress)
   latest.current = progress
+  const latestReady = useRef(readyAfter)
+  latestReady.current = readyAfter
   const newest = useRef<{ round: number; room: Room | null }>({ round: saved?.round ?? 0, room: null })
 
   const accept = useCallback((next: Room, joining = false) => {
@@ -95,6 +102,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
       setRoom(null)
       setLeavers([])
       setChoice(null)
+      setReadyAfter(undefined)
       setRound(0)
       setPending(null)
       setOffline(false)
@@ -121,7 +129,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
       if (running) return
       if (Date.now() - lastActivity.current > IDLE_MS) return
       running = true
-      const reply = await send(session!.code, { action: 'sync', token: session!.token, progress: latest.current })
+      const reply = await send(session!.code, { action: 'sync', token: session!.token, progress: latest.current, ready: latestReady.current })
       running = false
       if (stopped) return
       if ('room' in reply) {
@@ -184,6 +192,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     setRound(0)
     setLeavers([])
     setChoice(null)
+    setReadyAfter(undefined)
     // A game that is already on goes on without the new player, who plays the next one.
     accept(reply.room, true)
     setSession({ code: reply.room.code, token: reply.token })
@@ -212,8 +221,15 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     [room, leavers, position, mine?.score],
   )
 
+  const seated = room?.players.find(({ id }) => id === room.you)
+  const ready = readyAfter === undefined ? !!seated?.ready : readyAfter === room?.round
+
   return {
-    room: room && choice && leading ? { ...room, next: choice } : room,
+    room: room && {
+      ...room,
+      next: (leading && choice) || room.next,
+      players: room.players.map((player) => (player === seated ? { ...player, ready } : player)),
+    },
     standings,
     leading,
     active: session !== null,
@@ -232,6 +248,13 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
       setBusy(true)
       await act({ action: 'start', token: session.token, round: room.round, setup, deck: newDeck(setup) })
       setBusy(false)
+    },
+    ready,
+    setReady: (on) => {
+      if (!session || !room) return
+      const ready = on ? room.round : null
+      setReadyAfter(ready)
+      void act({ action: 'sync', token: session.token, progress: latest.current, ready })
     },
     begin: () => {
       if (!pending || !room) return

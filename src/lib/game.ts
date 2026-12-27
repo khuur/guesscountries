@@ -9,14 +9,14 @@ export const BASE_POINTS = 100
 export const MIN_POINTS = 10
 export const WRONG_COST = 10
 export const HINT_COST: Record<HintKind, number> = {
-  fact: 20,
-  city: 20,
-  neighbours: 20,
-  flag: 20,
-  letters: 25,
-  capital: 30,
-  options: 40,
-  name: 40,
+  fact: 30,
+  city: 30,
+  neighbours: 30,
+  flag: 30,
+  letters: 40,
+  capital: 40,
+  options: 60,
+  name: 60,
 }
 
 export const TRIES = 3
@@ -109,9 +109,9 @@ export function multiplier(streak: number): number {
   return 1 + Math.min(streak, 10) / 10
 }
 
-/** With friends the bonus shrinks to nothing while the question's clock runs. */
-export function speedBonus(game: Pick<Game, 'setup' | 'questionMs'>): number {
-  if (game.setup.rules !== 'versus') return 0
+/** With friends the bonus shrinks to nothing while the question's clock runs. A hint takes all of it. */
+export function speedBonus(game: Pick<Game, 'setup' | 'questionMs' | 'hints'>): number {
+  if (game.setup.rules !== 'versus' || game.hints.length) return 0
   return Math.max(0, Math.round(SPEED_BONUS * (1 - game.questionMs / QUESTION_MS)))
 }
 
@@ -127,14 +127,14 @@ export function letterPattern(name: string): string[] {
   return name.split(' ').map((word) => word[0]! + '_'.repeat(word.length - 1))
 }
 
-/** The right country and two others, neighbours first. Always the same three for a country. */
+/** The right country and four others, neighbours first. Always the same five for a country. */
 export function choices(country: Country): Country[] {
   const mix = (other: Country) => [...(country.code + other.code)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 9973, 7)
   const others = COUNTRIES.filter((c) => c !== country && c.continent === country.continent).sort((a, b) => {
     const near = Number(country.neighbours.includes(b.code)) - Number(country.neighbours.includes(a.code))
     return near || mix(a) - mix(b)
   })
-  return [country, ...others.slice(0, 2)]
+  return [country, ...others.slice(0, 4)]
 }
 
 function reveal(game: Game, correct: boolean, points: number, exact: boolean): Game {
@@ -160,7 +160,7 @@ function answer(game: Game, country: Country, exact: boolean): Game {
       score: game.score + points,
       streak,
       bestStreak: Math.max(game.bestStreak, streak),
-      timeLeft: rules === 'time' ? game.timeLeft + CORRECT_MS : game.timeLeft,
+      timeLeft: rules === 'time' && !game.hints.length ? game.timeLeft + CORRECT_MS : game.timeLeft,
     }
   }
 
@@ -175,7 +175,8 @@ function answer(game: Game, country: Country, exact: boolean): Game {
     feedback: { kind: 'wrong', country },
     lives: rules === 'survival' ? game.lives - 1 : game.lives,
   }
-  const outOfTries = hasRounds(rules) && next.wrongGuesses.length >= TRIES
+  // With the options on the screen, trying them one by one would be too easy.
+  const outOfTries = game.hints.includes('options') || (hasRounds(rules) && next.wrongGuesses.length >= TRIES)
   const outOfLives = rules === 'survival' && next.lives <= 0
   return outOfTries || outOfLives ? miss(next) : next
 }
