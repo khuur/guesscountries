@@ -49,6 +49,32 @@ export interface Player {
   /** Games won in this room without teams. */
   wins: number
   reaction: Reaction | null
+  /** In a knockout: after which cut the player was out. Null while they are in. */
+  out: number | null
+}
+
+/** What the server decides during a game. Only in games where it has to. */
+export interface Live {
+  /** The question everybody is at, when all get them together. The number of questions when it is over. */
+  index: number
+  /** Milliseconds until that question starts. */
+  opensIn: number
+  /** Who was first, for each question that is over. */
+  winners: (string | null)[]
+  /** How often somebody had to drop out, or everybody was equal. */
+  cuts: number
+  /** Questions before each cut. 0 when nobody drops out. */
+  every: number
+}
+
+export type Champion = { player: string } | { team: Team }
+
+/** A tournament: the first to win this many games. */
+export interface Tournament {
+  target: number
+  wins: Record<string, number>
+  teamWins: [number, number]
+  champion: Champion | null
 }
 
 /** What the leader decides about the room itself. */
@@ -78,6 +104,8 @@ export interface Room extends RoomOptions {
   teamWins: [number, number]
   /** Milliseconds until the round starts, by the server's clock. */
   startsIn: number
+  live: Live | null
+  cup: Tournament | null
 }
 
 export type LobbyRequest =
@@ -114,7 +142,7 @@ export interface OpenRoom {
 export type LobbyError = 'taken' | 'missing' | 'full' | 'closed' | 'removed' | 'unwatched' | 'invalid'
 export type LobbyReply = { room: Room; token: string } | { error: LobbyError }
 
-export const MAX_PLAYERS = 8
+export const MAX_PLAYERS = 10
 export const MIN_CODE = 3
 export const MAX_CODE = 40
 export const MAX_NAME = 20

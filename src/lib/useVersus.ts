@@ -13,11 +13,15 @@ import {
   type RoomOptions,
   type Team,
 } from './lobby'
-import { isSetup, type Setup } from './setup'
+import { isSetup, isTogether, limitsOf, type Setup } from './setup'
 import { keepLeavers, standingsOf, type Standing } from './standings'
 import { loadVersus, saveVersus } from './storage'
 
 const POLL_MS = 1_500
+/** While the server says when the next question starts. */
+const TOGETHER_POLL_MS = 1_000
+/** To see the answer before the result covers it. */
+const OUT_MS = 2_000
 const BUSY_POLL_MS = 2_500
 const HIDDEN_POLL_MS = 5_000
 /** A forgotten tab stops calling the server after this long, and goes on at the first touch. */
@@ -45,6 +49,10 @@ export interface Versus {
   active: boolean
   /** When the next round starts, in performance.now() time. Null when none is about to. */
   startsAt: number | null
+  /** Why the game doesn't go on by itself: the others are still answering, or the next question starts for all at once. */
+  hold: 'others' | 'next' | null
+  /** Who was first in a buzzer round, for the question on the screen. Null when nobody was. */
+  first: string | null
   offline: boolean
   busy: boolean
   error: VersusError | null
@@ -115,6 +123,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   latestReaction.current = reaction
   const latestSession = useRef(session)
   latestSession.current = session
+  /** When the question everybody is at starts, in performance.now() time. */
+  const opens = useRef({ key: '', at: 0 })
   const newest = useRef<{ round: number; room: Room | null }>({ round: saved?.round ?? 0, room: null })
 
   const accept = useCallback((next: Room, joining = false) => {
@@ -124,6 +134,9 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     if (next.round > old.round && !joining) setPending({ round: next.round, at: performance.now() + next.startsIn })
     setLeavers((left) => keepLeavers([...left, ...(old.room?.players ?? [])], old.room?.round ?? -1, next))
     newest.current = { round: next.round, room: next }
+    const key = `${next.code} ${next.round} ${next.live?.index}`
+    // The first answer about it was the quickest after the server's decision, so the later ones don't move the start.
+    if (next.live && opens.current.key !== key) opens.current = { key, at: performance.now() + next.live.opensIn }
     setRoom(next)
   }, [])
 
@@ -174,9 +187,11 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
       } else {
         return close(reply.error)
       }
+      const { room: now } = newest.current
+      const together = now?.live && isTogether(now.setup)
       const crowded = (newest.current.room?.players.length ?? 0) > 4
       clearTimeout(timer)
-      timer = window.setTimeout(poll, document.hidden ? HIDDEN_POLL_MS : crowded ? BUSY_POLL_MS : POLL_MS)
+      timer = window.setTimeout(poll, document.hidden ? HIDDEN_POLL_MS : together && !crowded ? TOGETHER_POLL_MS : crowded && !together ? BUSY_POLL_MS : POLL_MS)
     }
     /** Back from another app or from a long break: catch up at once instead of at the next poll. */
     function wake() {
@@ -209,6 +224,44 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   useEffect(() => {
     saveVersus(session && { session, round, game: mine })
   }, [session, round, position])
+
+  // In games where the server decides something, it hears about every answer at once.
+  const current = mine && room && room.round === round && mine.phase !== 'over' ? mine : null
+  const answered = current && room?.live ? current.results.length : 0
+  useEffect(() => {
+    if (!answered || !session) return
+    void act({ action: 'sync', token: session.token, progress: latest.current })
+  }, [answered])
+
+  const live = (current && room?.live) || null
+  const together = room !== null && isTogether(room.setup)
+  const buzzer = room !== null && limitsOf(room.setup).style === 'buzzer'
+  const at = current?.index ?? 0
+  const phase = current?.phase
+  const over = together && live !== null && live.index > at
+  const first = (over && live?.winners[at]) || null
+  // The question is over for everybody: somebody was first, or nobody knew it in time.
+  useEffect(() => {
+    if (over && (phase === 'asking' || (buzzer && first !== room?.you))) dispatch({ type: 'beaten', index: at })
+  }, [over, at, phase, first])
+  const goal = over ? live.index : null
+  useEffect(() => {
+    if (goal === null) return
+    const id = setTimeout(() => dispatch({ type: 'goto', index: goal }), Math.max(0, opens.current.at - performance.now()))
+    return () => clearTimeout(id)
+  }, [goal, dispatch])
+
+  // In a knockout the game ends for those who drop out, and for the last one.
+  const still = room?.players.filter(({ playing, out }) => playing && out === null) ?? []
+  const out = live !== null && live.every > 0 && (still.length < 2 || !still.some(({ id }) => id === room?.you))
+  useEffect(() => {
+    if (!out) return
+    const id = setTimeout(() => dispatch({ type: 'finish' }), OUT_MS)
+    return () => clearTimeout(id)
+  }, [out, dispatch])
+
+  const waiting = live !== null && live.every > 0 && answered % live.every === 0 && answered / live.every > live.cuts
+  const hold = !live || phase !== 'revealed' ? null : together ? (over ? 'next' : 'others') : waiting || out ? 'others' : null
 
   async function enter(code: string, request: LobbyRequest): Promise<VersusError | null> {
     setBusy(true)
@@ -270,6 +323,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     leading,
     active: session !== null,
     startsAt: pending?.at ?? null,
+    hold,
+    first,
     offline,
     busy,
     error,
@@ -289,7 +344,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
       if (!session || !room) return
       const setup = choice ?? room.next
       setBusy(true)
-      await act({ action: 'start', token: session.token, round: room.round, setup, deck: newDeck(setup) })
+      await act({ action: 'start', token: session.token, round: room.round, setup, deck: newDeck(setup, { players: room.players.length }) })
       setBusy(false)
     },
     ready,

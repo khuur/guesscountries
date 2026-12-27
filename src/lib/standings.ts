@@ -1,5 +1,5 @@
 import { TEAMS, type Player, type Progress, type Room, type Team } from './lobby'
-import { limitsOf } from './setup'
+import { isKnockout, limitsOf } from './setup'
 import type { Outcome } from './stats'
 
 export interface Standing extends Player {
@@ -28,20 +28,32 @@ export function standingsOf(room: Room, leavers: Player[], mine: Progress | null
       const me = player.id === room.you
       // The server hears about a move a moment later than the player sees it.
       const { round, ...progress } = mine ?? { round: null }
-      const current = { ...player, ...(me && round === room.round && progress), me }
-      return { ...current, finished: current.results.length >= room.deck.length }
+      return { ...player, ...(me && round === room.round && progress), me }
     })
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => rankOf(b) - rankOf(a))
+  const isFinished = finishedIn(room, players.filter(({ left }) => !left))
   return players.map((player) => ({
     ...player,
-    place: 1 + players.filter(({ score }) => score > player.score).length,
+    finished: isFinished(player),
+    place: 1 + players.filter((other) => rankOf(other) > rankOf(player)).length,
   }))
 }
+
+type InRound = Pick<Player, 'results' | 'out'>
+
+/** Whether a player has nothing left to do in this round. `here` is everybody who is still in the room. */
+export function finishedIn({ setup, deck }: Pick<Room, 'setup' | 'deck'>, here: readonly InRound[]) {
+  const decided = isKnockout(setup) && here.filter(({ out }) => out === null).length < 2
+  return ({ results, out }: InRound): boolean => decided || out !== null || results.length >= deck.length
+}
+
+/** For comparing players: who stayed in longer, then the points. */
+export const rankOf = ({ score, out }: Pick<Player, 'score' | 'out'>): number => (out === null ? 1e12 : out * 1e8) + score
 
 /** Nobody still in the lobby has questions left. */
 export const isDecided = (standings: Standing[]): boolean => standings.every(({ finished, left }) => finished || left)
 
-type Competitor = Pick<Standing, 'id' | 'score' | 'finished' | 'side'>
+type Competitor = Pick<Standing, 'id' | 'score' | 'finished' | 'side' | 'out'>
 
 export interface TeamScore {
   team: Team
@@ -69,8 +81,8 @@ export function winnerOf(players: readonly Competitor[]): { player: string } | {
     return first.players && second.players && first.score > second.score ? { team: first.team } : null
   }
   if (finished.length < 2) return null
-  const best = Math.max(...finished.map(({ score }) => score))
-  const winners = finished.filter(({ score }) => score === best)
+  const best = Math.max(...finished.map(rankOf))
+  const winners = finished.filter((player) => rankOf(player) === best)
   return winners.length === 1 ? { player: winners[0]!.id } : null
 }
 
@@ -87,7 +99,7 @@ export function outcomeOf(standings: Standing[]): Outcome | null {
     const winner = winnerOf(standings)
     return !winner ? 'draw' : 'team' in winner && winner.team === me.side ? 'win' : 'loss'
   }
-  const best = Math.max(...finished.map(({ score }) => score))
-  if (me.score < best) return 'loss'
-  return finished.filter(({ score }) => score === best).length > 1 ? 'draw' : 'win'
+  const best = Math.max(...finished.map(rankOf))
+  if (rankOf(me) < best) return 'loss'
+  return finished.filter((player) => rankOf(player) === best).length > 1 ? 'draw' : 'win'
 }

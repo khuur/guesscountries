@@ -1,24 +1,31 @@
-import { Lightbulb, LightbulbOff, UserRound, Users } from 'lucide-react'
+import { Lightbulb, LightbulbOff, Smartphone, Tv, UserRound, Users } from 'lucide-react'
 import type { Strings } from '../i18n'
 import {
   ANSWERS,
   canPin,
+  CUPS,
   hasRounds,
+  isKnockout,
+  isTapping,
   isWorld,
   LENGTHS,
   limitsOf,
   QUIZZES,
   regionsFor,
   SECONDS,
+  STYLES,
   tidy,
   toggleRegion,
   TRY_COUNTS,
   wholeWorld,
+  withQuiz,
   type Answer,
+  type Cup,
   type Length,
   type Quiz,
   type Seconds,
   type Setup,
+  type Style,
   type Tries,
 } from '../lib/setup'
 import { Choice } from './Choice'
@@ -34,10 +41,9 @@ interface Props {
 
 export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
   const { quiz, regions } = setup
-  const { seconds, hints, tries, teams } = limitsOf(setup)
+  const { seconds, hints, tries, teams, style, cup, screen } = limitsOf(setup)
   const world = isWorld(regions)
   const change = onSetup && ((part: Partial<Setup>) => onSetup(tidy({ ...setup, ...part })))
-  const tapping = quiz === 'pick' || quiz === 'bigger'
   return (
     <>
       {inRoom && (
@@ -46,7 +52,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
           wrap
           value={quiz}
           options={QUIZZES.map((value) => ({ value, label: t.quiz[value].name }))}
-          onChange={change && ((next) => change({ quiz: next }))}
+          onChange={onSetup && ((next) => onSetup(withQuiz(setup, next)))}
         />
       )}
       <div className="field">
@@ -83,7 +89,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
           onChange={change && ((answer) => change({ answer }))}
         />
       )}
-      {hasRounds(setup.rules) && (
+      {hasRounds(setup.rules) && !isKnockout(setup) && (
         <Choice<Length>
           label={t.length}
           value={setup.length}
@@ -93,13 +99,23 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
       )}
       {inRoom && (
         <>
+          <div>
+            <Choice<Style>
+              label={t.limits.style}
+              wrap
+              value={style}
+              options={STYLES.map((value) => ({ value, label: t.limits.styles[value] }))}
+              onChange={change && ((value) => change({ style: value }))}
+            />
+            <p className="help">{t.limits.styleHelp[style]}</p>
+          </div>
           <Choice<Seconds>
             label={t.limits.seconds}
             value={seconds}
             options={SECONDS.map((value) => ({ value, label: String(value) }))}
             onChange={change && ((value) => change({ seconds: value }))}
           />
-          {!tapping && (
+          {!isTapping(quiz) && quiz !== 'distance' && (
             <Choice<Tries>
               label={t.limits.tries}
               value={tries}
@@ -107,7 +123,7 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
               onChange={change && ((value) => change({ tries: value }))}
             />
           )}
-          {quiz !== 'bigger' && (
+          {!['bigger', 'order'].includes(quiz) && (
             <Choice
               label={t.limits.hints}
               value={hints ? 'on' : 'off'}
@@ -118,14 +134,32 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
               onChange={change && ((value) => change({ hints: value === 'on' }))}
             />
           )}
+          {style !== 'knockout' && (
+            <Choice
+              label={t.limits.teams}
+              value={teams ? 'two' : 'solo'}
+              options={[
+                { value: 'solo', label: t.limits.solo, icon: <UserRound /> },
+                { value: 'two', label: t.limits.two, icon: <Users /> },
+              ]}
+              onChange={change && ((value) => change({ teams: value === 'two' }))}
+            />
+          )}
+          <Choice<Cup>
+            label={t.limits.cup}
+            wrap
+            value={cup}
+            options={CUPS.map((value) => ({ value, label: value ? t.limits.cupWins(value) : t.limits.noCup }))}
+            onChange={change && ((value) => change({ cup: value }))}
+          />
           <Choice
-            label={t.limits.teams}
-            value={teams ? 'two' : 'solo'}
+            label={t.limits.screen}
+            value={screen ? 'on' : 'off'}
             options={[
-              { value: 'solo', label: t.limits.solo, icon: <UserRound /> },
-              { value: 'two', label: t.limits.two, icon: <Users /> },
+              { value: 'off', label: t.limits.screenOff, icon: <Smartphone /> },
+              { value: 'on', label: t.limits.screenOn, icon: <Tv /> },
             ]}
-            onChange={change && ((value) => change({ teams: value === 'two' }))}
+            onChange={change && ((value) => change({ screen: value === 'on' }))}
           />
         </>
       )}

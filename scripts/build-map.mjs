@@ -1,6 +1,7 @@
-// Draws the maps for "Pin on the map" and the outlines for "Country shapes" from Natural Earth data (public domain).
+// Draws the maps for "Pin on the map" and the outlines for "Country shapes" from Natural Earth data (public domain),
+// and measures where each country is for "Hot or cold".
 // Run `npm run map` after changing this file. The results are committed, so the build doesn't need it.
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoConicConformal, geoContains, geoDistance, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { feature, merge } from 'topojson-client'
@@ -292,3 +293,13 @@ for (const [id, code] of Object.entries(ALL)) {
 const json = JSON.stringify(outlines)
 writeFileSync(new URL('../src/data/outlines.json', import.meta.url), json)
 console.log(`outlines: ${Object.keys(outlines).length}, ${Math.round(json.length / 1024)} kB, without: '${without.sort().join(' ')}'`)
+
+// The middle of the biggest piece of every country, as [longitude, latitude].
+const centres = {}
+for (const [id, code] of Object.entries(ALL)) {
+  const found = world.objects.countries.geometries.find((g) => g.id === id && !(PARTS[g.properties.name] && !TERRITORIES[id]))
+  const point = CENTRES[code] ?? geoCentroid(polygonsOf(feature(world, found)).reduce((a, b) => (geoArea(b) > geoArea(a) ? b : a)))
+  centres[code] = point.map(round)
+}
+writeFileSync(new URL('../src/data/centres.json', import.meta.url), JSON.stringify(centres))
+console.log(`centres: ${Object.keys(centres).length}`)

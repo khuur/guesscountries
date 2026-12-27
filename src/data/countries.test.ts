@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { acceptedNames } from '../lib/match'
 import { NO_SHAPE } from '../lib/deck'
 import { CONTINENTS, REGIONS, type Region } from '../lib/setup'
+import CENTRES from './centres.json'
 import { COUNTRIES, EXTRA_NAMES, nameOf } from './countries'
-import { flagUrl, similarTo } from './flags'
+import { flagUrl } from './flags'
 import { NUMBERS } from './numbers'
+import { similarTo } from './similar'
 
 const codes = new Set(COUNTRIES.map((c) => c.code))
 const words = (text: string) =>
@@ -74,4 +76,8 @@ describe('maps', () => {
       expect(map.countries.map((c) => c.code).sort(), name).toEqual(expected.sort())
     }
   })
+})
+
+it('every country has a middle to measure distances from', () => {
+  expect(COUNTRIES.filter(({ code }) => !(code in CENTRES))).toEqual([])
 })

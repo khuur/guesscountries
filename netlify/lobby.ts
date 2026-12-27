@@ -13,11 +13,15 @@ import {
   type Room,
   type RoomOptions,
   type Team,
+  type Tournament,
 } from '../src/lib/lobby'
 import { REACTIONS, TEAMS } from '../src/lib/lobby'
-import type { Boost, HintKind } from '../src/lib/game'
-import { isSetup, limitsOf, tidy, type Setup } from '../src/lib/setup'
-import { winnerOf } from '../src/lib/standings'
+import { isKnown } from '../src/data/countries'
+import { knockoutEvery } from '../src/lib/deck'
+import { BET_MS, questionLimit, type Boost, type HintKind } from '../src/lib/game'
+import { questionOf } from '../src/lib/question'
+import { isKnockout, isSetup, isTogether, limitsOf, tidy, type Setup } from '../src/lib/setup'
+import { finishedIn, winnerOf } from '../src/lib/standings'
 
 /** The part of Netlify Blobs the lobby needs, so tests can use a store in memory. */
 export interface Store {
@@ -50,6 +54,20 @@ interface Lobby {
   /** Games won before the current round. */
   wins?: Record<string, number>
   teamWins?: [number, number]
+  /** Only in games where the server decides something while they are on. */
+  live?: LiveState | null
+  /** The wins before the tournament that is on. */
+  cup?: { target: number; teams: boolean; wins: Record<string, number>; teamWins: [number, number] } | null
+}
+
+interface LiveState {
+  index: number
+  opensAt: number
+  winners: (string | null)[]
+  cuts: number
+  every: number
+  /** Who has dropped out, with the number of the cut. */
+  out: Record<string, number>
 }
 
 /** Each player is stored under their own key, so players never overwrite each other. */
@@ -77,6 +95,10 @@ interface Taken {
 const COUNTDOWN_MS = 4_000
 /** Time to read how to play, before the first game and before a different kind of game. */
 const FIRST_COUNTDOWN_MS = 9_000
+/** Between two questions that everybody gets together. Long enough for all to hear that the last one is over. */
+const PAUSE_MS = 4_000
+/** An answer in the last moment still has to arrive. */
+const LATE_MS = 2_500
 const HEARTBEAT_MS = 5_000
 const AWAY_MS = 20_000
 /** After this long the next player may start the games. The leader gets the role back on returning. */
@@ -143,20 +165,90 @@ const progressIn = ({ seat }: Taken, lobby: Lobby): Progress | null =>
 function winsOf(lobby: Lobby, taken: Taken[], now: number): { wins: Record<string, number>; teamWins: [number, number] } {
   const wins = { ...lobby.wins }
   const teamWins: [number, number] = [...(lobby.teamWins ?? ([0, 0] as const))]
-  const finished = (player: Taken) => (progressIn(player, lobby)?.results.length ?? 0) >= lobby.deck.length
+  const inRound = (player: Taken) => ({
+    results: progressIn(player, lobby)?.results ?? [],
+    out: lobby.live?.out[idOf(player)] ?? null,
+  })
   const playing = taken.filter(({ seat }) => seat.since < lobby.round)
-  if (!lobby.round || !present(playing, now).every(finished)) return { wins, teamWins }
+  const here = present(playing, now)
+  const isFinished = finishedIn(lobby, here.map(inRound))
+  const finished = (player: Taken) => isFinished(inRound(player))
+  if (!lobby.round || !here.every(finished)) return { wins, teamWins }
   const winner = winnerOf(
     playing.map((player) => ({
       id: idOf(player),
       score: progressIn(player, lobby)?.score ?? 0,
       finished: finished(player),
       side: lobby.sides?.[idOf(player)] ?? null,
+      out: inRound(player).out,
     })),
   )
   if (winner && 'team' in winner) teamWins[winner.team]++
   else if (winner) wins[winner.player] = (wins[winner.player] ?? 0) + 1
   return { wins, teamWins }
+}
+
+/** The tournament with the games won in it. The first with enough of them is the champion. */
+function cupOf(lobby: Lobby, { wins, teamWins }: ReturnType<typeof winsOf>): Tournament | null {
+  if (!lobby.cup) return null
+  const { target, teams, wins: before, teamWins: teamsBefore } = lobby.cup
+  const since = Object.fromEntries(Object.entries(wins).map(([id, count]) => [id, count - (before[id] ?? 0)]))
+  const teamsSince = teamWins.map((count, team) => count - teamsBefore[team]!) as [number, number]
+  const player = Object.keys(since).find((id) => since[id]! >= target)
+  const team = TEAMS.find((side) => teamsSince[side] >= target)
+  const champion = teams ? (team === undefined ? null : { team }) : player === undefined ? null : { player }
+  return { target, wins: since, teamWins: teamsSince, champion }
+}
+
+/** Time for a question that everybody gets together, with the most that anybody has. */
+function limitOf({ setup, deck, boosts }: Lobby, index: number): number {
+  const boost = Object.values(boosts ?? {}).includes('time') ? 'time' : null
+  const betting = limitsOf(setup).style === 'bet' ? BET_MS : 0
+  return betting + questionLimit({ setup, boost }, questionOf(setup, deck, index))
+}
+
+/** Ends a question, or drops somebody out, as soon as that can be decided. Returns the same lobby when nothing changes. */
+function advance(lobby: Lobby, taken: Taken[], now: number): Lobby {
+  let { live } = lobby
+  const { setup, deck, round } = lobby
+  if (!live || now < lobby.startsAt) return lobby
+  const alive = present(taken, now).filter(
+    (player) => player.seat.since < round && live!.out[idOf(player)] === undefined,
+  )
+  // Nobody waits for somebody whose phone is asleep.
+  const here = alive.filter(({ seat }) => now - seat.seen <= AWAY_MS)
+  if (!here.length) return lobby
+  const answered = (player: Taken) => progressIn(player, lobby)?.results.length ?? 0
+
+  if (isTogether(setup) && live.index < deck.length && now >= live.opensAt) {
+    const { index } = live
+    const winner =
+      limitsOf(setup).style === 'buzzer' ? alive.find((player) => progressIn(player, lobby)?.results[index]) : undefined
+    const late = now > live.opensAt + limitOf(lobby, index) + LATE_MS
+    if (winner || late || here.every((player) => answered(player) > index)) {
+      const winners = [...live.winners, winner ? idOf(winner) : null]
+      live = { ...live, index: index + 1, winners, opensAt: now + PAUSE_MS }
+    }
+  }
+  if (isKnockout(setup) && alive.length > 1) {
+    const cut = live.cuts + 1
+    const until = cut * live.every
+    const ready = isTogether(setup) ? live.index >= until : here.every((player) => answered(player) >= until)
+    if (until <= deck.length && ready) {
+      // Only the questions since the last cut, so everybody starts again from zero.
+      const points = (player: Taken) =>
+        answered(player) < until && !here.includes(player)
+          ? -1
+          : (progressIn(player, lobby)?.points ?? []).slice(until - live!.every, until).reduce((a, b) => a + b, 0)
+      const fewest = Math.min(...alive.map(points))
+      const last = alive.filter((player) => points(player) === fewest)
+      const out = { ...live.out }
+      // When all are equal, nobody goes.
+      if (last.length < alive.length) for (const player of last) out[idOf(player)] = cut
+      live = { ...live, cuts: cut, out }
+    }
+  }
+  return live === lobby.live ? lobby : { ...lobby, live }
 }
 
 /** Private unless it says otherwise, open for watching unless it says otherwise. */
@@ -170,7 +262,9 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
   const mine: Taken | null = me && { ...me, seat: { ...me.seat, seen: now } }
   const everybody = mine ? [...taken.filter(({ slot }) => slot !== mine.slot), mine] : taken
   const players = present(everybody, now)
-  const { wins, teamWins } = winsOf(lobby, everybody, now)
+  const totals = winsOf(lobby, everybody, now)
+  const { wins, teamWins } = totals
+  const { live } = lobby
   return {
     code,
     players: players.map((player) => {
@@ -195,6 +289,7 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
         boost: lobby.boosts?.[id] ?? null,
         wins: wins[id] ?? 0,
         reaction: reaction ?? null,
+        out: live?.out[id] ?? null,
       }
     }),
     you: mine ? idOf(mine) : '',
@@ -205,6 +300,13 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
     deck: lobby.deck,
     teamWins,
     startsIn: Math.max(0, lobby.startsAt - now),
+    live: live
+      ? {
+          ...{ index: live.index, winners: live.winners, cuts: live.cuts, every: live.every },
+          opensIn: Math.max(0, live.opensAt - now),
+        }
+      : null,
+    cup: cupOf(lobby, totals),
     ...optionsOf(lobby),
   }
 }
@@ -241,7 +343,7 @@ function isDeck(value: unknown): value is string[] {
     Array.isArray(value) &&
     value.length > 0 &&
     value.length <= MAX_DECK &&
-    value.every((code) => typeof code === 'string' && /^[a-z]{2}$/.test(code)) &&
+    value.every((code) => typeof code === 'string' && isKnown(code)) &&
     new Set(value).size === value.length
   )
 }
@@ -256,14 +358,15 @@ function cleanProgress(value: Partial<Progress> | null | undefined): Progress | 
   if (!value || !isCount(value.round, 10_000) || !isCount(value.score, 1_000_000)) return null
   if (!Array.isArray(value.results) || value.results.length > MAX_DECK) return null
   const { round, score, results, points, tries, hints } = value
-  const counts = (list: unknown, max: number) =>
-    Array.isArray(list) ? list.slice(0, MAX_DECK).map((n) => (isCount(n, max) ? n : 0)) : []
+  const counts = (list: unknown, max: number, least = 0) =>
+    Array.isArray(list) ? list.slice(0, MAX_DECK).map((n) => (isCount(n - least, max - least) ? n : 0)) : []
   return {
     round,
     score,
     results: results.map(Boolean),
     // Older versions of the page don't send these.
-    points: counts(points, 10_000),
+    // Less than nothing after a lost bet.
+    points: counts(points, 10_000, -100),
     tries: counts(tries, 300),
     hints: Array.isArray(hints) ? hints.slice(0, MAX_DECK).map(cleanHints) : [],
   }
@@ -384,7 +487,24 @@ export async function handleLobby(
         // With the condition a player who was removed a moment ago doesn't come back. What is lost comes with the next sync.
         await store.set(seatKey(code, me.slot), seat, me.etag ? { onlyIfMatch: me.etag } : undefined)
       }
-      return reply(lobby, { ...me, seat })
+      const mine = { ...me, seat }
+      const all = taken.map((player) => (player === me ? mine : player))
+      let current = lobby
+      let { etag } = loaded
+      // Of two right answers at the same moment only one can be written on top of the lobby as it was. The other sees who was first.
+      for (let tries = 0; tries < 4; tries++) {
+        const next = advance(current, all, now)
+        if (next === current || !etag) break
+        if (await store.set(lobbyKey(code), next, { onlyIfMatch: etag })) {
+          current = next
+          break
+        }
+        const found = await store.get(lobbyKey(code))
+        if (!found) return fail('closed')
+        current = found.data as Lobby
+        etag = found.etag
+      }
+      return reply(current, mine)
     }
     case 'choose': {
       const setup = cleanSetup(request.setup)
@@ -425,16 +545,30 @@ export async function handleLobby(
       const teams = present(taken, now).map((player) => [idOf(player), teamOf(player, lobby)] as const)
       const sides = limitsOf(setup).teams ? Object.fromEntries(teams) : null
       if (sides && new Set(Object.values(sides)).size < 2) return reply(lobby)
-      const familiar = lobby.round > 0 && setup.quiz === lobby.setup.quiz && setup.answer === lobby.setup.answer
+      const limits = limitsOf(setup)
+      const old = limitsOf(lobby.setup)
+      const familiar =
+        lobby.round > 0 &&
+        setup.quiz === lobby.setup.quiz &&
+        setup.answer === lobby.setup.answer &&
+        limits.style === old.style &&
+        limits.screen === old.screen
+      const startsAt = now + (familiar ? COUNTDOWN_MS : FIRST_COUNTDOWN_MS)
+      const totals = winsOf(lobby, taken, now)
+      const goesOn =
+        lobby.cup?.target === limits.cup && lobby.cup.teams === limits.teams && !cupOf(lobby, totals)?.champion
+      const every = isKnockout(setup) ? knockoutEvery(teams.length) : 0
       return change({
         ...lobby,
         next: setup,
         setup,
         round: lobby.round + 1,
         sides,
-        ...winsOf(lobby, taken, now),
+        ...totals,
+        cup: !limits.cup ? null : goesOn ? lobby.cup : { target: limits.cup, teams: limits.teams, ...totals },
         deck: request.deck,
-        startsAt: now + (familiar ? COUNTDOWN_MS : FIRST_COUNTDOWN_MS),
+        startsAt,
+        live: every || isTogether(setup) ? { index: 0, opensAt: startsAt, winners: [], cuts: 0, every, out: {} } : null,
       })
     }
     case 'leave':
@@ -459,7 +593,8 @@ export async function openRooms(store: Store, now: number): Promise<OpenRoom[]> 
       const room = roomFor(code, null, lobby, taken, now)
       if (!room.players.some(({ away }) => !away)) return null
       const playing = room.players.filter((player) => player.playing && !player.away)
-      const on = playing.some(({ results }) => results.length < room.deck.length)
+      const isFinished = finishedIn(room, playing)
+      const on = playing.some((player) => !isFinished(player))
       const open: OpenRoom = {
         code,
         leader: room.players.find(({ id }) => id === room.leader)!.name,

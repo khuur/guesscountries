@@ -174,14 +174,15 @@ function PlayerDialog({ t, versus, room, player, onClose }: Props & { player: Pl
 
 /** For example "Ana 3 : 2 Bor". Nothing before the first win. */
 export function Series({ t, room }: { t: Strings; room: Room }) {
-  const [blue, orange] = room.teamWins
-  const players = room.players.filter(({ wins }) => wins).length
-    ? [...room.players].sort((a, b) => b.wins - a.wins)
-    : []
+  // In a tournament only the games since it began count.
+  const { cup } = room
+  const [blue, orange] = cup?.teamWins ?? room.teamWins
+  const all = room.players.map((player) => ({ ...player, wins: cup ? (cup.wins[player.id] ?? 0) : player.wins }))
+  const players = all.some(({ wins }) => wins) ? all.sort((a, b) => b.wins - a.wins) : []
   if (!players.length && !blue && !orange) return null
   return (
     <div className="series">
-      <h2>{t.series}</h2>
+      <h2>{cup ? t.cup.title(cup.target) : t.series}</h2>
       {players.length === 2 ? (
         <p className="versus-score">
           <span>{players[0]!.name}</span>

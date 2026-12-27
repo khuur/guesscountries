@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
 import { newDeck } from '../lib/deck'
-import { canPin, MORE_QUIZZES, regionKey, RULES, tidy, type Setup } from '../lib/setup'
+import { canPin, MORE_QUIZZES, regionKey, RULES, withQuiz, type Setup } from '../lib/setup'
 import { loadKnown, saveKnown } from '../lib/storage'
 import { HowToDialog } from './Dialogs'
 import { FlagStage } from './FlagStage'
@@ -68,7 +68,7 @@ export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSet
                     key={quiz}
                     type="button"
                     aria-pressed={setup.quiz === quiz}
-                    onClick={() => onSetup(tidy({ ...setup, quiz }))}
+                    onClick={() => onSetup(withQuiz(setup, quiz))}
                   >
                     <Icon />
                     <b>{t.quiz[quiz].name}</b>

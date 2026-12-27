@@ -2,6 +2,7 @@ import type { Lang } from '../data/countries'
 import { DEFAULT_SETUP, isSetup, tidy, type Setup } from './setup'
 import { BADGES, type Badge } from './badges'
 import { checkDaily, type Daily } from './daily'
+import type { Options } from './options'
 import { NO_STATS, type Stats } from './stats'
 import type { Theme } from './theme'
 
@@ -104,3 +105,11 @@ export function loadTheme(): Theme | null {
   return saved === 'light' || saved === 'dark' ? saved : null
 }
 export const saveTheme = (theme: Theme) => write(local, 'theme', theme)
+
+/** Both are on until the player turns them off. */
+export function loadOptions(): Options {
+  const saved = read(local, 'options')
+  const { sound, vibration } = isObject(saved) ? saved : {}
+  return { sound: sound !== false, vibration: vibration !== false }
+}
+export const saveOptions = (options: Options) => write(local, 'options', options)

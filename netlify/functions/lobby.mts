@@ -26,6 +26,6 @@ export default async (req: Request) => {
 export const config: Config = {
   path: '/api/lobby/:code',
   method: 'POST',
-  // Eight players behind one address send about 200 requests a minute together.
-  rateLimit: { windowLimit: 600, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+  // Ten players behind one address send about 400 requests a minute together, when all get the questions at once.
+  rateLimit: { windowLimit: 1000, windowSize: 60, aggregateBy: ['ip', 'domain'] },
 }

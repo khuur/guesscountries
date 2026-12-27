@@ -18,9 +18,11 @@ export function useStats(game: Game | null) {
     const fresh = game.results
       .map((result, i) => ({ ...result, topic: questionOf(setup, deck, i).topic }))
       .slice(counted.current.results)
+      // When somebody else was first, it says nothing about what this player knows.
+      .filter(({ beaten }) => !beaten)
     const finished = game.phase === 'over' && !counted.current.over
-    if (!fresh.length && !finished) return
     counted.current = { id: game.id, results: game.results.length, over: game.phase === 'over' }
+    if (!fresh.length && !finished) return
     setStats((old) => {
       const next = addResults(old, fresh, game.bestStreak)
       return finished ? { ...next, games: next.games + 1 } : next

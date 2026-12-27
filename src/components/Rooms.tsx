@@ -1,18 +1,17 @@
 import { Eye, KeyRound, LogIn, Plus, Users } from 'lucide-react'
 import type { Lang } from '../data/countries'
-import { flagUrl } from '../data/flags'
-import { describeSetup, formatNumber, type Strings } from '../i18n'
+import { describeSetup, type Strings } from '../i18n'
 import { useRooms, useWatch } from '../lib/api'
 import { MAX_PLAYERS } from '../lib/lobby'
 import { questionOf } from '../lib/question'
-import { isDecided, standingsOf } from '../lib/standings'
+import { isDecided, standingsOf, type Standing } from '../lib/standings'
 import type { VersusError } from '../lib/useVersus'
 import { Avatar } from './Avatar'
-import { Bunting } from './Bunting'
+import { Flag } from './Flag'
 import { Names } from './Names'
 import { Series } from './Players'
 import { Review } from './Review'
-import { TeamRanking } from './VersusScreens'
+import { Ranking } from './VersusScreens'
 
 interface Props {
   t: Strings
@@ -107,6 +106,24 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
   const { room, error } = useWatch(code)
   const standings = room ? standingsOf(room, [], null) : []
   const playing = room !== null && room.round > 0 && !isDecided(standings)
+  /** The question somebody is at. */
+  function now({ finished, results }: Standing) {
+    const question = finished || !room ? null : questionOf(room.setup, room.deck, results.length)
+    return (
+      <p className="now">
+        {question ? (
+          <>
+            <Flag code={question.country.code} />
+            <span>
+              <Names question={question} lang={lang} />
+            </span>
+          </>
+        ) : (
+          t.rooms.finished
+        )}
+      </p>
+    )
+  }
 
   return (
     <section className="panel narrow watch">
@@ -121,44 +138,8 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
       )}
       {room && standings.length === 0 && <p className="intro">{t.rooms.notStarted}</p>}
       {room && room.startsIn > 0 && <p className="status">{t.rooms.startsIn(Math.ceil(room.startsIn / 1000))}</p>}
-      {room && <TeamRanking t={t} lang={lang} standings={standings} />}
       {room && standings.length > 0 && (
-        <ol className="ranking">
-          {standings.map(({ id, name, place, score, results, finished, away, side }) => {
-            const now = finished ? null : questionOf(room.setup, room.deck, results.length)
-            return (
-              <li key={id} className={side !== null ? `side side-${side}` : undefined}>
-                <span className="place">{place}</span>
-                <Avatar id={id} name={name} />
-                <div>
-                  <p>
-                    <b>{name}</b>
-                    {away && !finished && <small>{t.versus.awayMark}</small>}
-                  </p>
-                  <Bunting length={room.deck.length} results={results} current />
-                  <p className="now">
-                    {now ? (
-                      <>
-                        <img src={flagUrl(now.country.code)} alt="" />
-                        <span>
-                          <Names question={now} lang={lang} />
-                        </span>
-                      </>
-                    ) : (
-                      t.rooms.finished
-                    )}
-                  </p>
-                </div>
-                <div className="points">
-                  <b>{formatNumber(score, lang)}</b>
-                  <small>
-                    {results.filter(Boolean).length}/{room.deck.length}
-                  </small>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
+        <Ranking t={t} lang={lang} standings={standings} length={room.deck.length} now={now} />
       )}
       {room && standings.length === 0 && (
         <ul className="players">

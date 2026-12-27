@@ -1,6 +1,5 @@
 import { Check, X } from 'lucide-react'
 import { nameOf, type Lang } from '../data/countries'
-import { flagUrl } from '../data/flags'
 import { formatNumber, type Strings } from '../i18n'
 import type { HintKind } from '../lib/game'
 import { questionOf } from '../lib/question'
@@ -8,6 +7,7 @@ import type { Setup } from '../lib/setup'
 import type { Standing } from '../lib/standings'
 import { Avatar } from './Avatar'
 import { useCountryPage } from './CountryPage'
+import { Flag } from './Flag'
 import { HINT_ICONS } from './Icon'
 import { Names } from './Names'
 
@@ -25,6 +25,8 @@ interface Props {
 /** What the pennants stand for: each question, and who knew the answer. */
 export function Review({ t, lang, setup, deck, standings }: Props) {
   const openCountry = useCountryPage()
+  // A knockout can be over before all questions were asked.
+  const asked = deck.slice(0, Math.max(...standings.map(({ results }) => results.length)))
   // The legend explains only the icons that are in the table.
   const used = KINDS.filter((kind) => standings.some(({ hints }) => hints.some((kinds) => kinds.includes(kind))))
   return (
@@ -54,7 +56,7 @@ export function Review({ t, lang, setup, deck, standings }: Props) {
             </tr>
           </thead>
           <tbody>
-            {deck.map((_, i) => questionOf(setup, deck, i)).map((question, i) => (
+            {asked.map((_, i) => questionOf(setup, deck, i)).map((question, i) => (
               <tr key={question.country.code}>
                 <th scope="row">
                   <div>
@@ -65,7 +67,7 @@ export function Review({ t, lang, setup, deck, standings }: Props) {
                       aria-label={t.country.more(nameOf(question.right, lang))}
                       onClick={() => openCountry(question.right)}
                     >
-                      <img src={flagUrl(question.right)} alt="" loading="lazy" />
+                      <Flag code={question.right} lazy />
                     </button>
                     <b>
                       <Names question={question} lang={lang} />

@@ -5,6 +5,7 @@ import { COUNTRIES, countryByCode, nameOf, type Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import { regionKey, type Region } from '../lib/setup'
 
+
 export interface Pin {
   code: string
   x: number
@@ -55,6 +56,7 @@ const LOADERS = {
   'europe+asia': () => import('../data/maps/eurasia.json'),
 }
 const loadWorld = () => import('../data/maps/world.json')
+
 
 /** One continent has its own map. Other combinations use the world map. */
 const loaded = new Map<string, Promise<{ default: MapData }>>()

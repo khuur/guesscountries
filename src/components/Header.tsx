@@ -1,7 +1,8 @@
-import { ChartColumn, Flag, Landmark, LayoutGrid, Moon, Sun, Users, type LucideIcon } from 'lucide-react'
+import { ChartColumn, Flag, Landmark, LayoutGrid, Users, type LucideIcon } from 'lucide-react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import type { Theme } from '../lib/theme'
+import { Settings } from './Settings'
 
 export type Tab = 'flags' | 'capitals' | 'more' | 'rooms' | 'stats'
 const TABS: [Tab, LucideIcon][] = [
@@ -46,15 +47,7 @@ export function Header({ t, lang, tab, hideTabs, theme, onTheme, onLang, onHome,
           ))}
         </nav>
       )}
-      <button
-        type="button"
-        className="icon-button theme"
-        aria-label={theme === 'dark' ? t.light : t.dark}
-        title={theme === 'dark' ? t.light : t.dark}
-        onClick={onTheme}
-      >
-        {theme === 'dark' ? <Sun /> : <Moon />}
-      </button>
+      <Settings t={t} theme={theme} onTheme={onTheme} inRoom={hideTabs} />
       <div className="langs" role="group" aria-label={t.language}>
         {LANGS.map(({ code, label, name }) => (
           <button

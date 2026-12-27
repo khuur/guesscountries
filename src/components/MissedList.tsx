@@ -1,8 +1,9 @@
 import { countryByCode, nameOf, type Lang } from '../data/countries'
-import { flagUrl } from '../data/flags'
 import { describeNumber, type Strings } from '../i18n'
-import { numberOf, type Question } from '../lib/question'
+import { inRightOrder, numberOf, type Question } from '../lib/question'
+import { wayBetween } from '../lib/route'
 import { useCountryPage } from './CountryPage'
+import { Flag } from './Flag'
 import { Names } from './Names'
 
 interface Props {
@@ -13,11 +14,13 @@ interface Props {
   detail?: (question: Question) => string
 }
 
-export function factOf(t: Strings, lang: Lang, { topic, country, options, measure }: Question): string {
+export function factOf(t: Strings, lang: Lang, question: Question): string {
+  const { topic, country, measure, target } = question
   if (topic === 'capitals') return country.capitalFact[lang]
   if (topic === 'neighbours') return country.neighbours.map((code) => nameOf(code, lang)).join(', ')
-  if (topic === 'bigger') {
-    return options
+  if (topic === 'route') return wayBetween(country.code, target!).map((code) => nameOf(code, lang)).join(' → ')
+  if (topic === 'bigger' || topic === 'order') {
+    return inRightOrder(question)
       .map((code) => `${countryByCode(code).name[lang]}: ${describeNumber(t, lang, numberOf(code, measure!), measure!)}`)
       .join(', ')
   }
@@ -40,7 +43,7 @@ export function MissedList({ t, lang, questions, detail }: Props) {
               aria-label={t.country.more(countryByCode(right).name[lang])}
               onClick={() => openCountry(right)}
             >
-              <img src={flagUrl(right)} alt="" loading="lazy" />
+              <Flag code={right} lazy />
             </button>
             <div>
               <h3>

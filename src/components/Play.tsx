@@ -1,5 +1,5 @@
 import NumberFlow from '@number-flow/react'
-import { Check, ChevronRight, Clock, Flame, SkipForward, X } from 'lucide-react'
+import { Check, ChevronRight, Clock, Flame, SkipForward, Tv, X } from 'lucide-react'
 import {
   lazy,
   Suspense,
@@ -13,20 +13,27 @@ import {
   type ReactNode,
 } from 'react'
 import { countryByCode, fullName, nameOf, type Lang } from '../data/countries'
-import { flagUrl, similarTo } from '../data/flags'
+import { flagUrl } from '../data/flags'
+import { similarTo } from '../data/similar'
 import { describeNumber, formatNumber, type Strings } from '../i18n'
 import { neighboursOf } from '../lib/deck'
+import { bearing, kilometres } from '../lib/distance'
 import {
+  BET_MS,
   capitalGivesItAway,
   choices,
   currentQuestion,
   hintKinds,
   HINT_COST,
+  isBetting,
   isLastQuestion,
   letterPattern,
   LIVES,
+  PIECES,
   multiplier,
   optionsLeft,
+  piecesShown,
+  placeOnWay,
   questionLimit,
   speedBonus,
   toFind,
@@ -37,14 +44,17 @@ import {
   type Game,
   type HintKind,
 } from '../lib/game'
-import { numberOf } from '../lib/question'
-import { limitsOf } from '../lib/setup'
+import { inRightOrder, numberOf, type Topic } from '../lib/question'
+import { wayBetween } from '../lib/route'
+import { isTogether, limitsOf } from '../lib/setup'
+import { feel, play } from '../lib/sound'
 import type { Standing } from '../lib/standings'
 import { Bunting } from './Bunting'
 import { FlagStage } from './FlagStage'
 import { International } from './Names'
 import { HINT_ICONS } from './Icon'
 import type { Pin } from './PinMap'
+import { BetPanel, Guesses, OrderList, Way } from './PlayParts'
 import { StandingsLine } from './VersusScreens'
 
 // The maps are bigger than the rest of the app, so they load only when they are needed.
@@ -59,15 +69,22 @@ interface Props {
   onQuit: () => void
   /** Everybody in a game with friends. */
   standings?: Standing[]
+  /** Why the game waits now, instead of going on by itself. */
+  hold?: string | null
   /** More buttons next to the one that ends the game. */
   children?: ReactNode
 }
 
+/** With one of these the question can only be on the big screen. The others need the phone as well. */
+const ON_BIG_SCREEN: Topic[] = ['flags', 'capitals', 'pick', 'shapes', 'neighbours']
+
 // Keeps the phone keyboard open when a button is tapped.
 const keepFocus = (event: MouseEvent) => event.preventDefault()
 
-export function Play({ t, lang, game, dispatch, onQuit, standings, children }: Props) {
+export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, children }: Props) {
   const [text, setText] = useState('')
+  /** For putting countries in order. */
+  const [chosen, setChosen] = useState<string[]>([])
   const [pin, setPin] = useState<Pin | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
@@ -77,16 +94,20 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
   const question = useMemo(() => currentQuestion(game), [game.id, index])
   const { topic, answer, country, measure } = question
   const onMap = answer === 'pin'
-  const picking = answer === 'pick'
+  const ordering = answer === 'order'
+  const picking = answer === 'pick' || ordering
   const typing = answer === 'type'
   const revealed = game.phase === 'revealed'
   const result = revealed ? game.results.at(-1) : undefined
   const upcoming = deck[index + 1]
   // The capital is the question here, and the flag would give the country away.
   const flagHidden = topic === 'capitals' && onMap && !revealed
+  const betting = isBetting(game)
+  const { screen } = limitsOf(game.setup)
+  const lookUp = rules === 'versus' && screen && !revealed && ON_BIG_SCREEN.includes(topic)
 
   // Also when a mixed game comes back to a question with typing.
-  useEffect(() => input.current?.focus({ preventScroll: true }), [index, typing])
+  useEffect(() => input.current?.focus({ preventScroll: true }), [index, typing, betting])
   // Without an answer box there is nothing else for the Enter key.
   useEffect(() => {
     if (revealed && picking) nextButton.current?.focus({ preventScroll: true })
@@ -100,27 +121,46 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
   useEffect(() => {
     setText('')
     setPin(null)
+    setChosen([])
   }, [index, revealed])
 
   // With a clock the game moves on by itself, with longer to read an answer the player didn't know.
-  const longRead = topic === 'bigger' || topic === 'neighbours'
-  const autoNext = (rules === 'time' || rules === 'versus') && result ? (result.correct && !longRead ? 1100 : 2600) : null
+  const longRead = !['flags', 'capitals', 'shapes', 'pick'].includes(topic)
+  const waits = hold !== null || isTogether(game.setup)
+  const autoNext =
+    (rules === 'time' || rules === 'versus') && result && !waits
+      ? (result.correct ? 1100 : 2600) + (longRead ? 1500 : 0)
+      : null
   useEffect(() => {
     if (autoNext === null) return
     const id = setTimeout(() => dispatch({ type: 'next' }), autoNext)
     return () => clearTimeout(id)
   }, [autoNext, dispatch])
 
+  const heard = result && !result.beaten ? result.correct : null
+  useEffect(() => {
+    if (heard === null) return
+    play(heard ? 'right' : 'wrong')
+    feel(heard ? 'right' : 'wrong')
+  }, [heard, index])
+  const attempts = game.wrongGuesses.length
+  useEffect(() => {
+    // The last one is heard as a missed question.
+    if (attempts && !revealed) feel('wrong')
+  }, [attempts])
+
   function submit(event: FormEvent) {
     event.preventDefault()
     if (revealed) {
-      dispatch({ type: 'next' })
+      if (!waits) dispatch({ type: 'next' })
+    } else if (ordering) {
+      if (chosen.length === question.options.length) dispatch({ type: 'order', codes: chosen })
     } else if (picking) {
       return
     } else if (onMap) {
       if (!pin) return
       dispatch({ type: 'pin', code: pin.code })
-      if (pin.code !== country.code) setPin(null)
+      if (pin.code !== question.right) setPin(null)
     } else if (text.trim()) {
       dispatch({ type: 'guess', text })
       setText('')
@@ -134,6 +174,8 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
   }
 
   const askedForCapital = topic === 'capitals' && !onMap
+  /** The country a trip has come to. */
+  const place = placeOnWay(game, question)
 
   function hintContent(kind: HintKind): ReactNode {
     switch (kind) {
@@ -153,6 +195,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
         return <img className="hint-flag" src={flagUrl(country.code)} alt={t.hint.flag} />
       case 'letters': {
         const pattern = (name: string) => letterPattern(name).join('  ')
+        if (topic === 'route') return pattern(nameOf(wayBetween(place, question.target!)[0]!, lang))
         if (topic === 'neighbours') return toFind(game, question).map((code) => pattern(nameOf(code, lang))).join('   ·   ')
         return pattern(askedForCapital ? country.capital[lang] : country.name[lang])
       }
@@ -186,6 +229,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
   function wrongText(): ReactNode {
     if (game.feedback?.kind !== 'wrong') return null
     const { name, capital, code } = game.feedback.country
+    if (topic === 'route') return t.route.wrong(name[lang], nameOf(place, lang))
     if (topic === 'capitals') return t.wrongCapital(capital[lang], name[lang])
     if (topic === 'neighbours') return t.wrongNeighbour(name[lang])
     if (topic === 'shapes') return t.wrongShape(name[lang])
@@ -198,9 +242,14 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
   }
 
   const other: Lang = lang === 'en' ? 'sl' : 'en'
-  const solution = topic === 'bigger' ? countryByCode(question.right).name : askedForCapital ? country.capital : country.name
+  const solution =
+    topic === 'bigger'
+      ? countryByCode(question.right).name
+      : askedForCapital
+        ? country.capital
+        : country.name
   const solutionDetails =
-    topic === 'neighbours' || topic === 'bigger'
+    topic === 'neighbours' || topic === 'bigger' || ordering || topic === 'route'
       ? []
       : [
           solution[other] !== solution[lang] && solution[other],
@@ -210,7 +259,12 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
         ].filter(Boolean)
 
   const factor = multiplier(game.streak)
-  const seconds = Math.max(0, Math.ceil((rules === 'versus' ? questionLimit(game, question) - game.questionMs : game.timeLeft) / 1000))
+  const left = betting ? BET_MS - game.betMs : rules === 'versus' ? questionLimit(game, question) - game.questionMs : game.timeLeft
+  const seconds = Math.max(0, Math.ceil(left / 1000))
+  const hurry = (rules === 'time' || rules === 'versus') && !revealed && !betting && seconds > 0 && seconds <= 5 ? seconds : null
+  useEffect(() => {
+    if (hurry) play('tick')
+  }, [hurry])
   const shownHints = game.hints.filter((kind) => !['options', 'half', 'one'].includes(kind)).toReversed()
   const withOptions = game.hints.includes('options')
   const tries = triesFor(game, question)
@@ -220,9 +274,17 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
   const kinds = hintKinds(question, game.setup)
   const missing = topic === 'neighbours' ? toFind(game, question).length : 0
 
-  const named = topic === 'capitals' ? 'capitals' : 'flags'
-  const gain = result && result.points > 0 && (
-    <span className="gain" aria-hidden="true">
+  const named = topic === 'capitals' ? topic : 'flags'
+  const inputLabel = {
+    ...{ shapes: t.ask2.shapes, neighbours: t.neighbourPlaceholder },
+    ...{ distance: t.ask2.distance, route: t.route.placeholder, capitals: t.ask.capitals.type },
+  }[topic as string]
+  const placeholder = {
+    ...{ neighbours: t.neighbourPlaceholder, distance: t.distance.placeholder, route: t.route.placeholder },
+    ...{ capitals: t.placeholder.capitals },
+  }[topic as string]
+  const gain = result && result.points !== 0 && (
+    <span className={result.points > 0 ? 'gain' : 'gain loss'} aria-hidden="true">
       {t.points(result.points)}
     </span>
   )
@@ -255,8 +317,109 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
     )
   }
 
+  /** What the question is about, above the answer or next to it. */
+  function stage(): ReactNode {
+    if (lookUp) {
+      return picking ? null : (
+        <div className="stage-text look-up">
+          <Tv />
+          <h1>{t.live.lookUp}</h1>
+          <p>{t.live.lookUpText}</p>
+        </div>
+      )
+    }
+    if (picking) return null
+    const parts = { t, lang, game, question }
+    if (topic === 'distance') return <Guesses {...parts} />
+    if (topic === 'route') return <Way {...parts} />
+    if (topic === 'shapes') {
+      return (
+        <div className="stage">
+          <Suspense fallback={null}>
+            <Outline key={country.code} code={country.code} alt={revealed ? country.name[lang] : t.outlineAlt} />
+          </Suspense>
+          {gain}
+        </div>
+      )
+    }
+    if (flagHidden) {
+      return (
+        <div className="stage-text">
+          <p>{t.ask.capitals.pin}</p>
+          <h1>
+            {country.capital[lang]} <International name={country.capital} lang={lang} />
+          </h1>
+        </div>
+      )
+    }
+    return (
+      <FlagStage
+        code={country.code}
+        alt={revealed || topic !== 'flags' ? country.name[lang] : t.flagAlt}
+        pieces={question.veiled ? (revealed ? PIECES : piecesShown(game, question)) : undefined}
+      >
+        {gain}
+      </FlagStage>
+    )
+  }
+
+  function answerCard(): ReactNode {
+    if (!result) return null
+    const { correct } = result
+    const names = (codes: string[]) => codes.map((code) => nameOf(code, lang))
+    const right = inRightOrder(question)
+    const title = correct
+      ? topic === 'route'
+        ? t.route.arrived
+        : result.exact
+          ? t.correct
+          : t.correctTypo
+      : topic === 'neighbours'
+        ? t.missedNeighbours
+        : topic === 'route'
+          ? t.route.shortest
+          : ordering
+            ? t.order.right
+            : t.missed
+    const way = correct ? game.found : question.target ? wayBetween(country.code, question.target) : []
+    const long =
+      topic === 'neighbours'
+        ? names(neighboursOf(country)).join(', ')
+        : topic === 'route'
+          ? names([country.code, ...way, question.target!]).join(' → ')
+          : null
+    return (
+      <div className={correct ? 'answer-card hit' : 'answer-card miss'}>
+        <p>
+          {correct ? <Check /> : <X />}
+          {title}
+        </p>
+        {ordering ? (
+          game.found.length > 0 && (
+            <p>{t.order.places(game.found.filter((code, i) => code === right[i]).length, right.length)}</p>
+          )
+        ) : (
+          <p className={long ? 'answer-name long' : 'answer-name'}>
+            {(topic === 'shapes' || topic === 'distance') && <img src={flagUrl(country.code)} alt="" />}{' '}
+            {long ?? solution[lang]}
+          </p>
+        )}
+        {solutionDetails.length > 0 && <p>{solutionDetails.join('. ')}</p>}
+      </div>
+    )
+  }
+
+  const layout = [
+    'play',
+    onMap && 'on-map',
+    picking && 'picking',
+    ordering && 'ordering',
+    (topic === 'distance' || topic === 'route') && 'tracking',
+    revealed && 'revealed',
+    betting && 'betting',
+  ]
   return (
-    <div className={['play', onMap && 'on-map', picking && 'picking', revealed && 'revealed'].filter(Boolean).join(' ')}>
+    <div className={layout.filter(Boolean).join(' ')}>
       <div className="hud">
         <dl>
           <div>
@@ -295,7 +458,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
             <div>
               <dt>{t.tries}</dt>
               <dd aria-label={String(triesLeft)}>
-                <Pips left={triesLeft} total={picking ? 1 : allTries} />
+                {topic === 'distance' ? triesLeft : <Pips left={triesLeft} total={picking ? 1 : allTries} />}
               </dd>
             </div>
           )}
@@ -319,38 +482,26 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
       <Bunting length={game.deck.length} results={game.results.map((r) => r.correct)} current />
       {standings && <StandingsLine t={t} lang={lang} standings={standings} length={game.deck.length} />}
 
-      <div className="board">
-        {picking ? null : topic === 'shapes' ? (
-          <div className="stage">
-            <Suspense fallback={null}>
-              <Outline key={country.code} code={country.code} alt={revealed ? country.name[lang] : t.outlineAlt} />
-            </Suspense>
-            {gain}
-          </div>
-        ) : flagHidden ? (
-          <div className="stage-text">
-            <p>{t.ask.capitals.pin}</p>
-            <h1>
-              {country.capital[lang]} <International name={country.capital} lang={lang} />
-            </h1>
-          </div>
-        ) : (
-          <FlagStage
-            code={country.code}
-            alt={revealed || topic !== 'flags' ? country.name[lang] : t.flagAlt}
-          >
-            {gain}
-          </FlagStage>
-        )}
+      {betting && (
+        <BetPanel {...{ t, lang, game, question }} onBet={(bet) => dispatch({ type: 'bet', bet })} />
+      )}
+      <div className="board" hidden={betting}>
+        {stage()}
 
         <section className="panel">
-          {topic === 'bigger' && (
+          {(topic === 'bigger' || ordering) && (
             <div className="ask">
-              <h1>{t.ask2.bigger[measure!]}</h1>
+              <h1>{ordering ? t.ask2.order[measure!] : t.ask2.bigger[measure!]}</h1>
+              {ordering && !revealed && <p>{t.order.help}</p>}
               {gain}
             </div>
           )}
-          {(askedForCapital || topic === 'pick' || topic === 'neighbours') && (
+          {lookUp && picking && (
+            <div className="ask">
+              <h1>{t.live.lookUp}</h1>
+            </div>
+          )}
+          {!lookUp && (askedForCapital || topic === 'pick' || topic === 'neighbours') && (
             <div className="ask">
               <p>{topic === 'pick' ? t.ask2.pick : topic === 'neighbours' ? t.ask2.neighbours : t.ask.capitals.type}</p>
               <h1>
@@ -367,7 +518,11 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
               ))}
             </p>
           )}
-          {picking && pickButtons()}
+          {ordering ? (
+            <OrderList {...{ t, lang, game, question, chosen }} onChosen={setChosen} />
+          ) : (
+            picking && pickButtons()
+          )}
           {onMap && (
             <Suspense fallback={<p className="map-loading">{t.mapLoading}</p>}>
               <PinMap
@@ -377,7 +532,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
                 pin={pin}
                 onPin={setPin}
                 wrong={game.wrongGuesses}
-                answer={revealed ? country.code : null}
+                answer={revealed ? question.right : null}
                 missed={result ? !result.correct : false}
               />
             </Suspense>
@@ -393,10 +548,8 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
                 type="text"
                 value={text}
                 onChange={(event) => !revealed && setText(event.target.value)}
-                aria-label={
-                  topic === 'neighbours' ? t.neighbourPlaceholder : topic === 'shapes' ? t.ask2.shapes : t.ask[named].type
-                }
-                placeholder={revealed ? '' : topic === 'neighbours' ? t.neighbourPlaceholder : t.placeholder[named]}
+                aria-label={inputLabel ?? t.ask.flags.type}
+                placeholder={revealed ? '' : (placeholder ?? t.placeholder.flags)}
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="words"
@@ -408,13 +561,21 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
               ref={nextButton}
               type="submit"
               className="primary"
-              disabled={picking && !revealed}
-              aria-disabled={onMap && !revealed && !pin}
+              disabled={picking && !ordering && !revealed}
+              aria-disabled={
+                (onMap && !revealed && !pin) || (ordering && !revealed && chosen.length < question.options.length)
+              }
               onMouseDown={keepFocus}
             >
                 {revealed ? (isLastQuestion(game) ? t.finish : t.next) : onMap ? t.go : t.check}
               {revealed ? <ChevronRight /> : <Check />}
             </button>
+            {/* Over the answer box, which stays so that the keyboard does too. */}
+            {revealed && hold !== null && (
+              <p className="hold" role="status">
+                {hold}
+              </p>
+            )}
           </form>
 
           <div className="below">
@@ -440,7 +601,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
                     onClick={() => dispatch({ type: 'hint', kind })}
                   >
                     <Icon />
-                    <span>{t.hint[kind]}</span> <small>−{HINT_COST[kind]}</small>
+                    <span>{kind === 'one' && topic === 'route' ? t.route.hint : t.hint[kind]}</span> <small>−{HINT_COST[kind]}</small>
                   </button>
                 )
               })}
@@ -451,24 +612,17 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
             </div>
             <div className="info">
               <div className="feedback" aria-live="polite">
-                {result && (
-                  <div className={result.correct ? 'answer-card hit' : 'answer-card miss'}>
-                    <p>
-                      {result.correct ? <Check /> : <X />}
-                      {result.correct ? (result.exact ? t.correct : t.correctTypo) : topic === 'neighbours' ? t.missedNeighbours : t.missed}
-                    </p>
-                    <p className={topic === 'neighbours' ? 'answer-name long' : 'answer-name'}>
-                      {topic === 'shapes' && <img src={flagUrl(country.code)} alt="" />}{' '}
-                      {topic === 'neighbours'
-                        ? neighboursOf(country)
-                            .map((code) => nameOf(code, lang))
-                            .join(', ')
-                        : solution[lang]}
-                    </p>
-                    <p>{solutionDetails.join('. ')}</p>
-                  </div>
+                {answerCard()}
+                {game.feedback?.kind === 'wrong' && topic === 'distance' && (
+                  <p>
+                    {t.distance.guess(
+                      game.feedback.country.name[lang],
+                      formatNumber(kilometres(game.feedback.country.code, country.code), lang),
+                    )}{' '}
+                    {t.distance.go(t.distance.direction(bearing(game.feedback.country.code, country.code)))}
+                  </p>
                 )}
-                {game.feedback?.kind === 'wrong' && (
+                {game.feedback?.kind === 'wrong' && topic !== 'distance' && (
                   <p className="wrong" key={game.wrongGuesses.length}>
                     {wrongText()}
                   </p>
@@ -482,13 +636,20 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, children }: P
                     <Check /> {t.foundOne(game.feedback.country.name[lang], game.feedback.left)}
                   </p>
                 )}
+                {(game.feedback?.kind === 'step' || game.feedback?.kind === 'back') && (
+                  <p className="found-one">
+                    {game.feedback.kind === 'step' ? <Check /> : null}{' '}
+                    {(game.feedback.kind === 'step' ? t.route.here : t.route.back)(game.feedback.country.name[lang])}
+                  </p>
+                )}
                 {game.feedback?.kind === 'unknown' && <p>{t.unknown[named]}</p>}
               </div>
               {/* Outside the live region: with a clock it changes all the time. */}
               {!revealed && !game.feedback && (
                 <p className="worth">
                   {tries === 1 && <b>{t.oneTry} </b>}
-                  {t.worth(worth(game), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game, question))}
+                  {game.bet ? <b>{t.bet.risk(game.bet)}. </b> : null}
+                  {t.worth(worth(game, question), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game, question))}
                 </p>
               )}
               {!revealed && shownHints.length > 0 && (

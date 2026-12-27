@@ -6,6 +6,8 @@ interface Props {
   t: Strings
   /** Today's challenge, if it was started. */
   daily: Daily | null
+  /** How many countries are waiting to be repeated today. */
+  due: number
   /** Left out where nothing can be learned one by one, as in mixed games. */
   onLearn?: () => void
   onDaily: () => void
@@ -13,7 +15,7 @@ interface Props {
 }
 
 /** Ways to play that need no settings of their own. */
-export function Extras({ t, daily, onLearn, onDaily, onStudy }: Props) {
+export function Extras({ t, daily, due, onLearn, onDaily, onStudy }: Props) {
   const results = daily?.game.results ?? []
   const over = daily?.game.phase === 'over'
   const right = results.filter(({ correct }) => correct).length
@@ -29,7 +31,7 @@ export function Extras({ t, daily, onLearn, onDaily, onStudy }: Props) {
         <button type="button" onClick={onLearn}>
           <Dumbbell />
           <b>{t.learn.title}</b>
-          <span>{t.learn.text}</span>
+          <span>{due ? t.learn.due(due) : t.learn.text}</span>
         </button>
       )}
       <button type="button" onClick={onStudy}>

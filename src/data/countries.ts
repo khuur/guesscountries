@@ -44,6 +44,8 @@ export const EXTRA_NAMES: Record<string, Localized> = {
 
 const BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c]))
 
+export const isKnown = (code: string): boolean => BY_CODE.has(code)
+
 export function countryByCode(code: string): Country {
   const country = BY_CODE.get(code)
   if (!country) throw new Error(`Unknown country code: ${code}`)

@@ -19,6 +19,9 @@ export function seeded(seed: string): () => number {
   }
 }
 
+/** Short, for links and for games that somebody else can repeat. */
+export const newSeed = (): string => Math.random().toString(36).slice(2, 10)
+
 export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {
   const out = [...items]
   for (let i = out.length - 1; i > 0; i--) {

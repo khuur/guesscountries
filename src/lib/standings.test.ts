@@ -19,6 +19,7 @@ const player = (id: string, score: number, answered: number): Player => ({
   boost: null,
   wins: 0,
   reaction: null,
+  out: null,
 })
 const room = (...players: Player[]): Room => ({
   code: 'fox',
@@ -33,6 +34,8 @@ const room = (...players: Player[]): Room => ({
   startsIn: 0,
   listed: true,
   spectators: true,
+  live: null,
+  cup: null,
 })
 
 it('ranks players and lets equal scores share a place', () => {

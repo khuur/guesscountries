@@ -344,8 +344,8 @@ describe('helpers', () => {
       ),
     )
     const keys = setups.map(bestKey)
-    // Four kinds of game: two with three lengths each, two where the length doesn't matter.
-    expect(new Set(keys).size).toBe(QUIZZES.length * places.length * 2 * (3 + 3 + 1 + 1))
+    // Four kinds of game: two with four lengths each, two where the length doesn't matter.
+    expect(new Set(keys).size).toBe(QUIZZES.length * places.length * 2 * (4 + 4 + 1 + 1))
     for (const key of keys) expect(bestKey(setupOf(key)!)).toBe(key)
     for (const key of ['', 'flags-mars-classic-10', 'flags-europe-chess']) expect(setupOf(key)).toBeNull()
     // Scores saved by the first version still count.

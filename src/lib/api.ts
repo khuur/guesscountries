@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { COUNTRIES } from '../data/countries'
+import { isKnown } from '../data/countries'
 import type { LobbyError, LobbyReply, LobbyRequest, OpenRoom, Room } from './lobby'
 import { isSetup } from './setup'
 
-const CODES = new Set(COUNTRIES.map((c) => c.code))
 const ROOMS_MS = 4_000
 const WATCH_MS = 1_500
 /** Nobody looks at a page this long without touching it. */
@@ -23,14 +22,14 @@ export async function send(code: string, request: LobbyRequest): Promise<LobbyRe
     if ('error' in reply) return reply
     // The other players may have a newer version of the page with more countries.
     const { setup, next, deck } = reply.room
-    return isSetup(setup) && isSetup(next) && deck.every((c) => CODES.has(c)) ? reply : { error: 'invalid' }
+    return isSetup(setup) && isSetup(next) && deck.every(isKnown) ? reply : { error: 'invalid' }
   } catch {
     return { error: 'network' }
   }
 }
 
-/** Calls `load` again and again while the page is visible and in use. Stops when it returns false. */
-function usePolling(load: () => Promise<boolean>, every: number, key: string) {
+/** Calls `load` again and again while the page is visible and in use. Stops when it returns false. "Alive" counts as use. */
+function usePolling(load: () => Promise<boolean | 'alive'>, every: number, key: string) {
   const newest = useRef(load)
   newest.current = load
   useEffect(() => {
@@ -44,6 +43,7 @@ function usePolling(load: () => Promise<boolean>, every: number, key: string) {
       busy = true
       const more = await newest.current()
       busy = false
+      if (more === 'alive') touched = Date.now()
       if (more && !stopped) timer = window.setTimeout(poll, every)
       else stopped = true
     }
@@ -90,13 +90,20 @@ export function useRooms(): { rooms: OpenRoom[] | null; offline: boolean } {
 export function useWatch(code: string): { room: Room | null; error: LobbyError | 'network' | null } {
   const [room, setRoom] = useState<Room | null>(null)
   const [error, setError] = useState<LobbyError | 'network' | null>(null)
+  const last = useRef('')
   usePolling(
     async () => {
       const reply = await send(code, { action: 'watch' })
       if ('room' in reply) setRoom(reply.room)
       else if (reply.error !== 'network') setRoom(null)
       setError('error' in reply ? reply.error : null)
-      return 'room' in reply || reply.error === 'network'
+      if ('error' in reply) return reply.error === 'network'
+      // Nobody touches a big screen, but it is in use as long as something happens in the room.
+      const { round, players } = reply.room
+      const now = JSON.stringify([round, players.map(({ id, ready, results }) => [id, ready, results.length])])
+      const changed = now !== last.current
+      last.current = now
+      return changed ? 'alive' : true
     },
     WATCH_MS,
     code,

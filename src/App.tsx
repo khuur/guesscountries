@@ -1,6 +1,8 @@
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useReducer, useState, type CSSProperties } from 'react'
 import { NewBadges } from './components/Badges'
+import { BigScreen } from './components/BigScreen'
+import { Invitation } from './components/Challenge'
 import { CountryProvider } from './components/CountryPage'
 import { AskProvider, useAsk } from './components/Dialogs'
 import { Extras } from './components/Extras'
@@ -15,12 +17,15 @@ import { Statistics } from './components/Statistics'
 import { Study } from './components/Study'
 import { Countdown, VersusResults, WaitingRoom } from './components/VersusScreens'
 import { countryByCode, type Lang } from './data/countries'
-import { STRINGS } from './i18n'
+import { STRINGS, type Strings } from './i18n'
+import { readChallenge, type Challenge } from './lib/challenge'
 import { DAILY_SETUP, dailyDeck, dayOf, saveDay } from './lib/daily'
 import { newDeck, shuffle } from './lib/deck'
 import { hasClock, reducer, START_MS } from './lib/game'
-import { learnDeck, topicOf } from './lib/learn'
-import { bestKey, inOrder, MORE_QUIZZES, tidy, type Quiz, type Setup } from './lib/setup'
+import { canLearn, dueCount, learnDeck } from './lib/learn'
+import { normalizeCode } from './lib/lobby'
+import { newSeed } from './lib/random'
+import { bestKey, inOrder, isTogether, limitsOf, MORE_QUIZZES, tidy, type Quiz, type Setup } from './lib/setup'
 import {
   loadBests,
   loadDaily,
@@ -35,14 +40,18 @@ import {
 import { useTheme } from './lib/theme'
 import { useBadges } from './lib/useBadges'
 import { useStats } from './lib/useStats'
-import { restoreVersus, useVersus } from './lib/useVersus'
+import { restoreVersus, useVersus, type Versus } from './lib/useVersus'
 import { useNewVersion } from './lib/version'
 
 const savedVersus = restoreVersus()
 
 // An invitation link looks like /?join=fox.
-const invitation = new URLSearchParams(location.search).get('join')
-if (invitation !== null) history.replaceState(null, '', location.pathname)
+const address = new URLSearchParams(location.search)
+const invitation = address.get('join')
+// One from a friend like /?challenge=…, and the big screen has /?tv=fox, which stays, so it can be loaded again.
+const received = readChallenge(location.search)
+const tv = normalizeCode(address.get('tv') ?? '')
+if (invitation !== null || received !== null) history.replaceState(null, '', location.pathname)
 
 type LobbyFormState = { mode: 'host' | 'join'; code: string } | null
 
@@ -52,9 +61,18 @@ export function App() {
   const [lang, setLang] = useState<Lang>(loadLang)
   return (
     <AskProvider t={STRINGS[lang]}>
-      <Game lang={lang} setLang={setLang} />
+      {tv ? <BigScreen t={STRINGS[lang]} lang={lang} code={tv} /> : <Game lang={lang} setLang={setLang} />}
     </AskProvider>
   )
+}
+
+/** Why the game waits before the next question, in games where everybody waits for the others. */
+function holdText(t: Strings, { hold, first, room }: Versus): string | null {
+  if (!hold || !room) return null
+  if (hold === 'others') return isTogether(room.setup) ? t.live.waiting : t.live.cut
+  if (limitsOf(room.setup).style !== 'buzzer') return t.live.next
+  if (!first) return t.live.nobody
+  return first === room.you ? t.live.firstYou : t.live.first(room.players.find(({ id }) => id === first)?.name ?? '?')
 }
 
 function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) {
@@ -72,7 +90,10 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   /** What was chosen last under "More games". */
   const [other, setOther] = useState<Quiz>(MORE_QUIZZES.includes(setup.quiz) ? setup.quiz : MORE_QUIZZES[0]!)
   const [daily, setDaily] = useState(loadDaily)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(received === 'broken' ? STRINGS[lang].challenge.broken : null)
+  const [challenge, setChallenge] = useState<Challenge | null>(
+    received === 'broken' || savedVersus ? null : received,
+  )
   const [theme, switchTheme] = useTheme()
   const newVersion = useNewVersion()
   const versus = useVersus(savedVersus, game, dispatch)
@@ -80,7 +101,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   const t = STRINGS[lang]
 
   const quiz = tab === 'stats' || tab === 'rooms' ? setup.quiz : tab === 'more' ? other : tab
-  const visibleGame = versus.active || (!form && !studying && game && tabOf(game.setup.quiz) === tab) ? game : null
+  const visibleGame = versus.active || (!form && !studying && !challenge && game && tabOf(game.setup.quiz) === tab) ? game : null
   const { badges, fresh, seen, reset: resetBadges } = useBadges(stats, game, daily?.run ?? 0)
 
   useEffect(() => {
@@ -98,7 +119,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
 
   // Each screen starts at the top, wherever the button that opened it was.
   const screenId = [
-    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : `${tab} ${watching} ${studying}`,
+    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : `${tab} ${watching} ${studying} ${!!challenge}`,
     versus.startsAt !== null,
     visibleGame && (visibleGame.phase === 'over' ? 'over' : 'play'),
   ].join()
@@ -126,15 +147,19 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     setBests((old) => (score > (old[key] ?? 0) ? { ...old, [key]: score } : old))
   }, [finished])
 
-  function start(chosen: Setup) {
+  function start(chosen: Setup, from?: Challenge) {
     const key = bestKey(chosen)
+    // With the seed a friend can get the same questions.
+    const seed = from?.seed ?? newSeed()
     dispatch({
       type: 'start',
       id: String(Date.now()),
       setup: chosen,
-      deck: newDeck(chosen),
+      deck: newDeck(chosen, { seed }),
       bestKey: key,
       bestBefore: bests[key] ?? 0,
+      seed,
+      rival: from?.rival ?? null,
     })
   }
 
@@ -189,6 +214,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     setForm(null)
     setWatching(null)
     setStudying(false)
+    setChallenge(null)
     setTab(next)
   }
 
@@ -251,7 +277,15 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
       )
     }
     return (
-      <Play t={t} lang={lang} game={game} dispatch={dispatch} onQuit={leaveVersus} standings={versus.standings}>
+      <Play
+        t={t}
+        lang={lang}
+        game={game}
+        dispatch={dispatch}
+        onQuit={leaveVersus}
+        standings={versus.standings}
+        hold={holdText(t, versus)}
+      >
         <ReactionMenu t={t} onReact={versus.react} />
       </Play>
     )
@@ -275,6 +309,20 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           }}
           onWatch={watch}
           onBack={() => setForm(null)}
+        />
+      )
+    }
+    if (challenge) {
+      return (
+        <Invitation
+          t={t}
+          lang={lang}
+          challenge={challenge}
+          onAccept={() => {
+            start(challenge.setup, challenge)
+            show(tabOf(challenge.setup.quiz))
+          }}
+          onLater={() => setChallenge(null)}
         />
       )
     }
@@ -337,7 +385,6 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     if (!visibleGame) {
       const chosen = tidy({ ...setup, quiz })
       const today = daily?.date === dayOf(new Date()) ? daily : null
-      const topic = topicOf(chosen)
       return (
         <Home
           t={t}
@@ -363,8 +410,9 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           <Extras
             t={t}
             daily={today}
+            due={canLearn(chosen) ? dueCount(stats, chosen) : 0}
             onDaily={playDaily}
-            onLearn={topic && topic !== 'bigger' ? () => learn(chosen) : undefined}
+            onLearn={canLearn(chosen) ? () => learn(chosen) : undefined}
             onStudy={() => {
               setNotice(null)
               setStudying(true)
@@ -388,9 +436,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
                 : practise(visibleGame.deck, visibleGame.setup)
           }
           onPractise={
-            ['bigger', 'mixed'].includes(visibleGame.setup.quiz)
-              ? undefined
-              : (codes) => practise(codes, visibleGame.setup)
+            canLearn(visibleGame.setup) ? (codes) => practise(codes, visibleGame.setup) : undefined
           }
           onHome={() => dispatch({ type: 'quit' })}
         />

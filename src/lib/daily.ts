@@ -22,10 +22,12 @@ export function dayOf(date: Date): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 }
 
-export function dayBefore(day: string): string {
+/** So many days later, or earlier when negative. */
+export function dayAfter(day: string, days: number): string {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number]
-  return dayOf(new Date(year, month - 1, date - 1))
+  return dayOf(new Date(year, month - 1, date + days))
 }
+export const dayBefore = (day: string): string => dayAfter(day, -1)
 
 /** The same flags for everybody on the same day. */
 export function dailyDeck(day: string): string[] {

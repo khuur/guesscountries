@@ -39,7 +39,7 @@ async function ok(request: unknown): Promise<{ room: Room; token: string }> {
 const setup = {
   ...{ quiz: 'flags', regions: ['europe'], answer: 'type', rules: 'versus', length: 10 },
   // Without these the server adds them.
-  ...{ seconds: 30, hints: true, tries: 3, teams: false },
+  ...{ seconds: 30, hints: true, tries: 3, teams: false, style: 'points', cup: 0, screen: false },
 }
 const create = { action: 'create', name: 'Ana', setup, listed: true }
 const join = { action: 'join', name: 'Bor' }
@@ -67,19 +67,19 @@ describe('lobby', () => {
     expect(names((await ok(sync(host.token))).room)).toEqual(['Ana', 'Bor'])
   })
 
-  it('has room for eight, also when they all join at once', async () => {
+  it('has room for ten, also when they all join at once', async () => {
     await ok(create)
-    const replies = await Promise.all(Array.from({ length: 9 }, () => send(join)))
+    const replies = await Promise.all(Array.from({ length: 11 }, () => send(join)))
     expect(replies.filter((reply) => 'error' in reply)).toEqual([{ error: 'full' }, { error: 'full' }])
     const seats = (await store.list()).filter((key) => key !== 'fox-moon-12/lobby')
-    expect(seats).toHaveLength(8)
+    expect(seats).toHaveLength(10)
   })
 
   it('passes on the points, tries and hints, also without them from an older page', async () => {
     const host = await ok(create)
     const mine = async (progress: object) => (await ok(sync(host.token, { round: 0, results: [true, false], score: 1, ...progress }))).room.players[0]
     expect(await mine({})).toMatchObject({ results: [true, false], points: [], tries: [], hints: [] })
-    expect(await mine({ points: [90, -1], tries: [2, 'x'], hints: [['fact', 7, '<b>'], 0] })).toMatchObject({
+    expect(await mine({ points: [90, -101], tries: [2, 'x'], hints: [['fact', 7, '<b>'], 0] })).toMatchObject({
       points: [90, 0],
       tries: [2, 0],
       hints: [['fact'], []],
@@ -385,5 +385,128 @@ describe('the leader and the players', () => {
     const { room } = await ok({ action: 'choose', token: ana.token, setup: { ...setup, ...rules, extra: 'x' } })
     expect(room.next).toEqual({ ...setup, ...rules })
     expect(await send({ action: 'choose', token: ana.token, setup: { ...setup, seconds: 1 } })).toEqual({ error: 'invalid' })
+  })
+})
+
+describe('games where the server decides', () => {
+  type Seat = { token: string; id: string }
+  /** Ana and the others in a room, with the game already going. */
+  async function begin(rules: object, others: string[], questions = deck): Promise<Seat[]> {
+    const first = await ok(create)
+    const seats = [{ token: first.token, id: first.room.you }]
+    for (const name of others) {
+      now++
+      const { token, room } = await ok({ action: 'join', name })
+      seats.push({ token, id: room.you })
+    }
+    const { room } = await ok({ ...start, setup: { ...setup, ...rules }, deck: questions, token: first.token })
+    now += room.startsIn
+    return seats
+  }
+  /** Everything a player has answered so far, with the points for it. */
+  const answers = (points: number[]) => ({
+    round: 1,
+    results: points.map((n) => n > 0),
+    points,
+    tries: points.map(() => 1),
+    hints: points.map(() => []),
+    score: points.reduce((a, b) => a + b, 0),
+  })
+  const say = async ({ token }: Seat, points: number[]) => (await ok(sync(token, answers(points)))).room
+
+  it('gives a buzzer question to the first right answer', async () => {
+    const [ana, bor] = (await begin({ style: 'buzzer' }, ['Bor'])) as [Seat, Seat]
+    now += 1000
+    expect((await say(ana, [0])).live).toMatchObject({ index: 0, winners: [] })
+    const { live } = await say(bor, [120])
+    expect(live).toMatchObject({ index: 1, winners: [bor.id], opensIn: 4000 })
+    // Too late, and it doesn't touch the next question either.
+    expect((await say(ana, [90])).live).toMatchObject({ index: 1, winners: [bor.id] })
+  })
+
+  it('lets only one of two answers at the same moment win', async () => {
+    const [ana, bor] = (await begin({ style: 'buzzer' }, ['Bor'])) as [Seat, Seat]
+    const rooms = await Promise.all([say(ana, [100]), say(bor, [100])])
+    const [one, two] = rooms.map(({ live }) => live!.winners)
+    expect(one).toHaveLength(1)
+    expect(two).toEqual(one)
+  })
+
+  it('goes on when nobody knows it, or nobody answers', async () => {
+    const [ana, bor] = (await begin({ style: 'buzzer' }, ['Bor'])) as [Seat, Seat]
+    await say(ana, [0])
+    expect((await say(bor, [0])).live).toMatchObject({ index: 1, winners: [null] })
+    now += 4000 + 31_000
+    expect((await say(bor, [0])).live!.index).toBe(1)
+    now += 2000
+    expect((await say(bor, [0])).live!.index).toBe(2)
+  })
+
+  it('waits for all with a big screen, but not for a phone that sleeps', async () => {
+    const [ana, bor, cene] = (await begin({ screen: true, seconds: 60 }, ['Bor', 'Cene'])) as [Seat, Seat, Seat]
+    await say(ana, [100])
+    expect((await say(bor, [0])).live!.index).toBe(0)
+    now += 19_000
+    await say(ana, [100])
+    now += 2000
+    expect((await say(bor, [0])).live).toMatchObject({ index: 1, winners: [null] })
+    expect((await say(cene, [])).live!.index).toBe(1)
+  })
+
+  it('drops the one with the fewest points, counted from the last cut', async () => {
+    const many = ['si', 'hr', 'it', 'at', 'hu', 'de', 'fr', 'es', 'pt']
+    const seats = (await begin({ style: 'knockout' }, ['Bor', 'Cene', 'Dora'], many)) as [Seat, Seat, Seat, Seat]
+    const [ana, bor, cene, dora] = seats
+    await say(ana, [100, 110, 120])
+    await say(bor, [100, 0, 0])
+    await say(cene, [100, 100, 0])
+    const first = await say(dora, [100, 100, 100])
+    expect(first.live).toMatchObject({ cuts: 1, every: 3 })
+    const outs = (room: Room) => Object.fromEntries(room.players.map(({ name, out }) => [name, out]))
+    expect(outs(first)).toEqual({ Ana: null, Bor: 1, Cene: null, Dora: null })
+    // Ana had the most, but nothing in the last three.
+    await say(ana, [100, 110, 120, 0, 0, 0])
+    await say(cene, [100, 100, 0, 100, 0, 0])
+    const second = await say(dora, [100, 100, 100, 100, 0, 0])
+    expect(outs(second)).toEqual({ Ana: 2, Bor: 1, Cene: null, Dora: null })
+    // Equal points: nobody goes, and the questions are over. The total decides.
+    await say(cene, [100, 100, 0, 100, 0, 0, 50, 0, 0])
+    const last = await say(dora, [100, 100, 100, 100, 0, 0, 50, 0, 0])
+    expect(last.live!.cuts).toBe(3)
+    expect(last.players.find(({ name }) => name === 'Dora')!.wins).toBe(1)
+  })
+
+  it('ends a knockout when one is left', async () => {
+    const [ana, bor] = (await begin({ style: 'knockout' }, ['Bor'], ['si', 'hr', 'it', 'at', 'hu'])) as [Seat, Seat]
+    await say(ana, [100, 0, 0, 0, 0])
+    const room = await say(bor, [0, 0, 0, 0, 0])
+    expect(room.live).toMatchObject({ cuts: 1, every: 5 })
+    expect(room.players.map(({ wins, out }) => [wins, out])).toEqual([[1, null], [0, 1]])
+  })
+
+  it('keeps the score of a tournament and starts a new one after the champion', async () => {
+    const [ana, bor] = (await begin({ cup: 2 }, ['Bor'], ['si'])) as [Seat, Seat]
+    const game = async (round: number, a: number, b: number) => {
+      await ok(sync(ana.token, { ...answers([a]), round }))
+      return (await ok(sync(bor.token, { ...answers([b]), round }))).room
+    }
+    const again = async (round: number, rules: object = { cup: 2 }) => {
+      const { room } = await ok({ ...start, deck: ['si'], round, setup: { ...setup, ...rules }, token: ana.token })
+      now += room.startsIn
+      return room
+    }
+    expect((await game(1, 100, 0)).cup).toEqual({ target: 2, wins: { [ana.id]: 1 }, teamWins: [0, 0], champion: null })
+    await again(1)
+    expect((await game(2, 0, 100)).cup!.champion).toBeNull()
+    await again(2)
+    const decided = await game(3, 100, 0)
+    expect(decided.cup).toMatchObject({ wins: { [ana.id]: 2, [bor.id]: 1 }, champion: { player: ana.id } })
+    const fresh = await again(3)
+    expect(fresh.cup!.champion).toBeNull()
+    expect(Object.values(fresh.cup!.wins).every((wins) => wins === 0)).toBe(true)
+    // The wins in the room are not lost.
+    expect(fresh.players[0]!.wins).toBe(2)
+    await game(4, 100, 0)
+    expect((await again(4, { cup: 0 })).cup).toBeNull()
   })
 })

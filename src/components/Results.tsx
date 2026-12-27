@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
 import { celebrate } from '../lib/celebrate'
+import { feel, play } from '../lib/sound'
 import { squares, type Daily } from '../lib/daily'
 import type { Game } from '../lib/game'
 import { questionOf } from '../lib/question'
+import { Duel, SendChallenge } from './Challenge'
 import { MissedList } from './MissedList'
 
 interface Props {
@@ -31,9 +33,13 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome }: P
   const title = learned ? t.learn.done : share >= 0.8 ? t.over.good : share >= 0.5 ? t.over.ok : t.over.low
   const isRecord = game.bestKey !== null && game.score > game.bestBefore
 
-  const special = isRecord || learned || share >= 0.8
+  const beat = game.rival !== null && game.score > game.rival.score
+  const special = isRecord || learned || beat || share >= 0.8
   useEffect(() => {
-    if (special) void celebrate()
+    if (!special) return
+    void celebrate()
+    play('win')
+    feel('win')
   }, [special])
 
   // Counts up from zero.
@@ -53,6 +59,7 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome }: P
           </mark>
         )}
       </p>
+      <Duel t={t} lang={lang} game={game} />
       {game.learning && (
         <p className="intro center">
           {learned ? t.learn.result(new Set(game.results.map(({ code }) => code)).size) : t.learn.capped}
@@ -107,6 +114,7 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome }: P
           {t.home}
         </button>
       </div>
+      <SendChallenge t={t} lang={lang} game={game} />
 
       {missed.length > 0 && (
         <>

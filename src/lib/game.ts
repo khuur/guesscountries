@@ -1,9 +1,10 @@
 import { COUNTRIES, countryByCode, type Country } from '../data/countries'
-import { looksLike } from '../data/flags'
+import { looksLike } from '../data/similar'
 import { identify, normalize } from './match'
 import { neighboursOf } from './deck'
-import { halfOf, questionOf, type Question } from './question'
-import { hasRounds, limitsOf, type Setup } from './setup'
+import { halfOf, inRightOrder, questionOf, type Question } from './question'
+import { areNeighbours, wayBetween } from './route'
+import { hasRounds, isTogether, limitsOf, type Setup } from './setup'
 
 export type HintKind =
   | 'fact'
@@ -16,8 +17,9 @@ export type HintKind =
   | 'name'
   /** Takes away half of the flags. */
   | 'half'
-  /** Names one of the neighbours. */
+  /** Names one of the neighbours, or the next country on the way. */
   | 'one'
+  /** The region of a Slovenian town. */
 
 /** What the leader of a room gives a weaker player: the first hint for free, or more time. */
 export type Boost = 'hint' | 'time'
@@ -49,6 +51,27 @@ export const SKIP_MS = 5_000
 export const SECOND_BONUS = 10
 export const SPEED_BONUS = 60
 export const BOOST_MS = 10_000
+/** Points a player can bet on a question. */
+export const BETS = [0, 50, 100] as const
+export type Bet = (typeof BETS)[number]
+/** Time to decide. Nothing is bet after it. */
+export const BET_MS = 8_000
+
+/** A veiled flag has this many pieces. Each one that is shown costs points. */
+export const PIECES = 12
+const PIECE_COST = 5
+const PIECE_MS = 2_000
+/** Looking for a hidden country takes many guesses, whatever the rules. */
+export const DISTANCE_TRIES = 8
+/** Each country more than necessary on a trip. */
+const DETOUR_COST = 10
+/** More time for questions with several answers. */
+const LONG_MS = { distance: 30_000, route: 20_000, order: 10_000 }
+
+/** For the instructions: what the player gets for most questions. */
+export const usualSeconds = (setup: Setup): number =>
+  limitsOf(setup).seconds + (LONG_MS[setup.quiz as keyof typeof LONG_MS] ?? 0) / 1000
+
 /** Naming all neighbours takes longer when there are many. */
 const NEIGHBOUR_MS = 5_000
 const QUICK_NEIGHBOURS = 2
@@ -64,6 +87,8 @@ export type Feedback =
   | { kind: 'unknown' }
   /** One of the neighbours, with this many still missing. */
   | { kind: 'found'; country: Country; left: number }
+  /** The next country on a trip, or one to go back to. */
+  | { kind: 'step' | 'back'; country: Country }
 
 export interface Result {
   code: string
@@ -74,6 +99,16 @@ export interface Result {
   /** The answers tried, with the right one. */
   tries: number
   hints: HintKind[]
+  /** Somebody else was first, or the question was over before there was an answer. Says nothing about what the player knows. */
+  beaten?: boolean
+}
+
+/** Somebody who has already played the same questions, and how it went. */
+export interface Rival {
+  name: string
+  score: number
+  right: number
+  total: number
 }
 
 export interface Game {
@@ -92,8 +127,11 @@ export interface Game {
   questionMs: number
   hints: HintKind[]
   wrongGuesses: string[]
-  /** The neighbours named so far. */
+  /** The neighbours named so far, the countries of a trip, or the order the player chose. */
   found: string[]
+  /** What is bet on this question. Null until the player decides. */
+  bet: Bet | null
+  betMs: number
   feedback: Feedback | null
   results: Result[]
   /** Where the best score is stored. Null for practice and games with friends, which are not ranked. */
@@ -104,12 +142,15 @@ export interface Game {
   /** The day of a daily challenge, for example "2027-01-31". */
   daily: string | null
   boost: Boost | null
+  /** What the questions were made from. Missing when they were chosen one by one. */
+  seed: string | null
+  rival: Rival | null
   /** How many results it already had when it was taken from storage. */
   resumed: number
 }
 
 type Start = Pick<Game, 'id' | 'setup' | 'deck' | 'bestKey' | 'bestBefore'> &
-  Partial<Pick<Game, 'learning' | 'daily' | 'boost'>>
+  Partial<Pick<Game, 'learning' | 'daily' | 'boost' | 'seed' | 'rival'>>
 
 export type Action =
   | ({ type: 'start' } & Start)
@@ -118,7 +159,16 @@ export type Action =
   | { type: 'guess'; text: string }
   | { type: 'pin'; code: string }
   | { type: 'hint'; kind: HintKind }
+  /** All options, the biggest first. */
+  | { type: 'order'; codes: string[] }
+  | { type: 'bet'; bet: Bet }
   | { type: 'skip' }
+  /** The server has ended this question. Another player was first, or there was no time left. */
+  | { type: 'beaten'; index: number }
+  /** Goes to the question everybody is at. */
+  | { type: 'goto'; index: number }
+  /** Ends the game early, for example for somebody who has dropped out. */
+  | { type: 'finish' }
   | { type: 'next' }
   | { type: 'tick'; ms: number }
   | { type: 'quit' }
@@ -139,13 +189,19 @@ export function hintKinds({ topic, answer }: Question, setup: Setup): HintKind[]
       return ['fact', 'half']
     case 'neighbours':
       return ['one', 'letters']
+    case 'route':
+      return ['one', 'letters']
+    case 'distance':
+      return ['fact', 'flag', 'neighbours', 'letters']
     case 'bigger':
+    case 'order':
       return []
   }
 }
 
-export function hasClock({ rules }: Setup): boolean {
-  return rules === 'time' || rules === 'versus'
+export function hasClock({ rules, quiz }: Setup): boolean {
+  // The pieces of a flag appear one after another.
+  return rules === 'time' || rules === 'versus' || quiz === 'reveal'
 }
 
 export const currentQuestion = ({ setup, deck, index }: Pick<Game, 'setup' | 'deck' | 'index'>): Question =>
@@ -155,10 +211,29 @@ export const currentQuestion = ({ setup, deck, index }: Pick<Game, 'setup' | 'de
 export const toFind = (game: Game, { country }: Question): string[] =>
   neighboursOf(country).filter((code) => !game.found.includes(code))
 
+/** Before the question: what do you risk? Together with the others the time has to run out first. */
+export const isBetting = ({ setup, phase, bet, betMs }: Game): boolean =>
+  setup.rules === 'versus' &&
+  limitsOf(setup).style === 'bet' &&
+  phase === 'asking' &&
+  betMs < BET_MS &&
+  (bet === null || isTogether(setup))
+
+/** Where a trip has come to. */
+export const placeOnWay = (game: Pick<Game, 'found'>, { country }: Question): string => game.found.at(-1) ?? country.code
+
+/** How much of a veiled flag is shown. The whole flag is there well before the time is up. */
+export function piecesShown(game: Pick<Game, 'setup' | 'questionMs' | 'boost'>, question: Question): number {
+  if (!question.veiled) return PIECES
+  const step = game.setup.rules === 'versus' ? (questionLimit(game, question) * 0.7) / PIECES : PIECE_MS
+  return Math.min(PIECES, 1 + Math.floor(game.questionMs / step))
+}
+
 /** How many wrong answers end a question, or null when only lives or time count. */
-export function triesFor({ setup, hints }: Pick<Game, 'setup' | 'hints'>, { answer }: Question): number | null {
+export function triesFor({ setup, hints }: Pick<Game, 'setup' | 'hints'>, { answer, topic }: Question): number | null {
   // With the options on the screen, trying them one by one would be too easy.
-  if (answer === 'pick' || hints.includes('options')) return 1
+  if (answer === 'pick' || answer === 'order' || hints.includes('options')) return 1
+  if (topic === 'distance') return DISTANCE_TRIES
   if (setup.rules === 'versus') return limitsOf(setup).tries
   return hasRounds(setup.rules) ? TRIES : null
 }
@@ -166,7 +241,8 @@ export function triesFor({ setup, hints }: Pick<Game, 'setup' | 'hints'>, { answ
 /** With friends each question has its own clock, so nobody waits forever for the others. */
 export function questionLimit(game: Pick<Game, 'setup' | 'boost'>, { topic, country }: Question): number {
   const many = topic === 'neighbours' ? Math.max(0, neighboursOf(country).length - QUICK_NEIGHBOURS) : 0
-  return limitsOf(game.setup).seconds * 1000 + many * NEIGHBOUR_MS + (game.boost === 'time' ? BOOST_MS : 0)
+  const long = topic in LONG_MS ? LONG_MS[topic as keyof typeof LONG_MS] : 0
+  return limitsOf(game.setup).seconds * 1000 + long + many * NEIGHBOUR_MS + (game.boost === 'time' ? BOOST_MS : 0)
 }
 
 /** The hints that cost something. */
@@ -174,9 +250,13 @@ const paidHints = ({ hints, boost }: Pick<Game, 'hints' | 'boost'>): HintKind[] 
   boost === 'hint' ? hints.slice(1) : hints
 
 /** Points for the current question before the streak multiplier. */
-export function worth(game: Pick<Game, 'hints' | 'wrongGuesses' | 'boost'>): number {
+export function worth(game: Game, question: Question): number {
   const hintCost = paidHints(game).reduce((sum, kind) => sum + HINT_COST[kind], 0)
-  return Math.max(MIN_POINTS, BASE_POINTS - hintCost - game.wrongGuesses.length * WRONG_COST)
+  const seen = question.veiled ? (piecesShown(game, question) - 1) * PIECE_COST : 0
+  const detour = question.target
+    ? Math.max(0, game.found.length - wayBetween(question.country.code, question.target).length) * DETOUR_COST
+    : 0
+  return Math.max(MIN_POINTS, BASE_POINTS - hintCost - seen - detour - game.wrongGuesses.length * WRONG_COST)
 }
 
 /** 1.1 after one correct answer in a row, up to 2 after ten. */
@@ -235,7 +315,7 @@ function reveal(game: Game, correct: boolean, points: number, exact: boolean): G
     phase: 'revealed',
     feedback: null,
     deck: deckAfter(game, correct),
-    score: game.score + points,
+    score: Math.max(0, game.score + points),
     results: [
       ...game.results,
       {
@@ -252,14 +332,22 @@ function reveal(game: Game, correct: boolean, points: number, exact: boolean): G
 
 function miss(game: Game): Game {
   const question = currentQuestion(game)
-  // The neighbours that were named still count for something.
-  const all = question.topic === 'neighbours' ? neighboursOf(question.country).length : 0
-  const points = game.found.length ? Math.round((worth(game) * game.found.length) / all) : 0
-  return { ...reveal(game, false, points, true), streak: 0 }
+  const points = Math.round(worth(game, question) * shareOf(game, question))
+  // Nobody can lose more than they have.
+  const lost = Math.min(game.score + points, game.bet ?? 0)
+  return { ...reveal(game, false, points - lost, true), streak: 0 }
+}
+
+/** What an answer that is only partly right still counts for: the neighbours that were named, or the places that are right. */
+function shareOf({ found }: Game, question: Question): number {
+  if (question.topic === 'neighbours') return found.length / neighboursOf(question.country).length
+  if (question.topic !== 'order') return 0
+  const right = inRightOrder(question)
+  return found.filter((code, i) => code === right[i]).length / right.length
 }
 
 function hit(game: Game, question: Question, exact: boolean): Game {
-  const points = Math.round(worth(game) * multiplier(game.streak)) + speedBonus(game, question)
+  const points = Math.round(worth(game, question) * multiplier(game.streak)) + speedBonus(game, question) + (game.bet ?? 0)
   const streak = game.streak + 1
   const quick = game.setup.rules === 'time' && !game.hints.length && question.topic !== 'neighbours'
   return {
@@ -280,6 +368,13 @@ function find(game: Game, question: Question, country: Country, exact: boolean):
   return left ? { ...next, feedback: { kind: 'found', country, left } } : hit(next, question, exact)
 }
 
+/** One country further on a trip. It ends in a neighbour of the destination. */
+function travel(game: Game, question: Question, country: Country, exact: boolean): Game {
+  const next: Game = { ...game, found: [...game.found, country.code] }
+  if (areNeighbours(country.code, question.target!)) return hit(next, question, exact)
+  return { ...next, feedback: { kind: 'step', country } }
+}
+
 function answer(game: Game, country: Country, exact: boolean): Game {
   const { rules } = game.setup
   const question = currentQuestion(game)
@@ -287,6 +382,12 @@ function answer(game: Game, country: Country, exact: boolean): Game {
   if (topic === 'neighbours') {
     if (toFind(game, question).includes(country.code)) return find(game, question, country, exact)
     if (game.found.includes(country.code)) return { ...game, feedback: { kind: 'repeat', country } }
+  } else if (topic === 'route') {
+    const way = [question.country.code, ...game.found]
+    // Back to an earlier country, out of a dead end.
+    const before = way.indexOf(country.code)
+    if (before >= 0) return { ...game, found: game.found.slice(0, before), feedback: { kind: 'back', country } }
+    if (areNeighbours(way.at(-1)!, country.code)) return travel(game, question, country, exact)
   } else if (country.code === question.right) {
     return hit(game, question, exact)
   }
@@ -300,15 +401,61 @@ function answer(game: Game, country: Country, exact: boolean): Game {
     ...game,
     wrongGuesses: [...game.wrongGuesses, country.code],
     feedback: { kind: 'wrong', country },
-    lives: rules === 'survival' ? game.lives - 1 : game.lives,
+    // Every guess at a hidden country helps to find it.
+    lives: rules === 'survival' && topic !== 'distance' ? game.lives - 1 : game.lives,
     // Tapping at random would be a way to win time.
     timeLeft: rules === 'time' && question.answer === 'pick' ? Math.max(0, game.timeLeft - SKIP_MS) : game.timeLeft,
   }
   const tries = triesFor(game, question)
   const outOfTries = tries !== null && next.wrongGuesses.length >= tries
   const outOfLives = rules === 'survival' && next.lives <= 0
+  if (outOfTries && topic === 'distance' && rules === 'survival') return miss({ ...next, lives: next.lives - 1 })
   return outOfTries || outOfLives ? miss(next) : next
 }
+
+/** One try for all five countries at once. */
+function order(game: Game, question: Question, codes: string[]): Game {
+  const { rules } = game.setup
+  const right = inRightOrder(question)
+  if (codes.toSorted().join() !== right.toSorted().join()) return game
+  const next: Game = { ...game, found: codes }
+  if (codes.join() === right.join()) return hit(next, question, true)
+  return miss({
+    ...next,
+    lives: rules === 'survival' ? game.lives - 1 : game.lives,
+    timeLeft: rules === 'time' ? Math.max(0, game.timeLeft - SKIP_MS) : game.timeLeft,
+  })
+}
+
+/** The question is over without an answer that counts. A right one that came too late is taken back. */
+function beaten(game: Game): Game {
+  if (game.phase === 'asking') {
+    const { results, ...rest } = reveal(game, false, 0, true)
+    return { ...rest, streak: 0, results: results.with(-1, { ...results.at(-1)!, beaten: true }) }
+  }
+  const last = game.results.at(-1)
+  if (game.phase !== 'revealed' || !last?.correct) return game
+  return {
+    ...game,
+    score: game.score - last.points,
+    streak: 0,
+    results: game.results.with(-1, { ...last, correct: false, points: 0, beaten: true }),
+  }
+}
+
+/** The next question, with nothing left of the one before. */
+const ask = (game: Game, index: number): Game => ({
+  ...game,
+  index,
+  phase: 'asking',
+  questionMs: 0,
+  hints: [],
+  wrongGuesses: [],
+  found: [],
+  bet: null,
+  betMs: 0,
+  feedback: null,
+})
 
 /** What can still be tapped. */
 export const optionsLeft = (game: Pick<Game, 'hints'>, question: Question): string[] =>
@@ -325,20 +472,22 @@ export function isLastQuestion(game: Game): boolean {
 }
 
 function tick(game: Game, ms: number): Game {
+  if (isBetting(game)) return { ...game, betMs: game.betMs + ms }
   if (game.setup.rules === 'versus') {
     const next = { ...game, questionMs: game.questionMs + ms }
     return next.questionMs < questionLimit(game, currentQuestion(game)) ? next : miss(next)
   }
-  if (game.setup.rules !== 'time') return game
+  const questionMs = game.questionMs + ms
+  if (game.setup.rules !== 'time') return { ...game, questionMs }
   const timeLeft = game.timeLeft - ms
-  if (timeLeft > 0) return { ...game, timeLeft }
+  if (timeLeft > 0) return { ...game, timeLeft, questionMs }
   // The open question is listed with the missed ones, so the player sees the answer.
   return { ...miss({ ...game, timeLeft: 0 }), phase: 'over' }
 }
 
 /** A game from storage, perhaps from an older version of the page. */
 export const restored = (game: Game): Game => ({
-  ...{ found: [], learning: false, daily: null, boost: null },
+  ...{ found: [], learning: false, daily: null, boost: null, bet: null, betMs: 0, seed: null, rival: null },
   ...game,
   resumed: game.results.length,
 })
@@ -348,6 +497,7 @@ export function reducer(game: Game | null, action: Action): Game | null {
   if (action.type === 'resume') return restored(action.game)
   if (action.type === 'start') {
     const { id, setup, deck, bestKey, bestBefore, learning = false, daily = null, boost = null } = action
+    const { seed = null, rival = null } = action
     return {
       id,
       setup,
@@ -364,6 +514,8 @@ export function reducer(game: Game | null, action: Action): Game | null {
       hints: [],
       wrongGuesses: [],
       found: [],
+      bet: null,
+      betMs: 0,
       feedback: null,
       results: [],
       bestKey,
@@ -371,6 +523,8 @@ export function reducer(game: Game | null, action: Action): Game | null {
       learning,
       daily,
       boost,
+      seed,
+      rival,
       resumed: 0,
     }
   }
@@ -383,36 +537,53 @@ export function reducer(game: Game | null, action: Action): Game | null {
       const timeBonus = rules === 'time' ? Math.floor(game.timeLeft / 1000) * SECOND_BONUS : 0
       return { ...game, phase: 'over', timeBonus, score: game.score + timeBonus }
     }
-    return {
-      ...game,
-      index: game.index + 1,
-      phase: 'asking',
-      questionMs: 0,
-      hints: [],
-      wrongGuesses: [],
-      found: [],
-      feedback: null,
+    return ask(game, game.index + 1)
+  }
+  if (action.type === 'finish') return { ...game, phase: 'over' }
+  if (action.type === 'beaten') return action.index === game.index ? beaten(game) : game
+  if (action.type === 'goto') {
+    let next = game
+    // After a break, for example in another app, several questions can be over.
+    while (next.phase !== 'over' && next.index < action.index) {
+      const done = next.phase === 'asking' ? beaten(next) : next
+      next = done.index >= done.deck.length - 1 ? { ...done, phase: 'over' } : ask(done, done.index + 1)
     }
+    return next
   }
 
   if (game.phase !== 'asking') return game
+  if (action.type === 'bet') return isBetting(game) ? { ...game, bet: action.bet } : game
+  if (isBetting(game) && action.type !== 'tick') return game
   const question = currentQuestion(game)
   switch (action.type) {
     case 'guess': {
       if (SKIP_WORDS.includes(normalize(action.text))) return reducer(game, { type: 'skip' })
-      const expected = question.topic === 'neighbours' ? toFind(game, question).map(countryByCode) : [question.country]
-      const match = identify(action.text, question.topic === 'capitals' ? 'capitals' : 'flags', expected)
+      const { topic, country, target } = question
+      const expected =
+        topic === 'neighbours'
+          ? toFind(game, question)
+          : topic === 'route'
+            ? wayBetween(placeOnWay(game, question), target!)
+            : [country.code]
+      const named = topic === 'capitals' ? topic : 'flags'
+      const match = identify(action.text, named, expected.map(countryByCode))
       // Unrecognised text is most likely a spelling problem, so it costs nothing.
       return match ? answer(game, match.country, match.exact) : { ...game, feedback: { kind: 'unknown' } }
     }
     case 'pin':
       if (question.answer === 'pick' && !optionsLeft(game, question).includes(action.code)) return game
       return answer(game, countryByCode(action.code), true)
+    case 'order':
+      return question.answer === 'order' ? order(game, question, action.codes) : game
     case 'hint': {
       if (game.hints.includes(action.kind) || !hintKinds(question, game.setup).includes(action.kind)) return game
       if (action.kind === 'capital' && capitalGivesItAway(question.country)) return game
       const next: Game = { ...game, hints: [...game.hints, action.kind] }
       if (action.kind !== 'one') return next
+      if (question.target) {
+        const [step] = wayBetween(placeOnWay(game, question), question.target)
+        return travel(next, question, countryByCode(step!), true)
+      }
       return find(next, question, countryByCode(toFind(game, question)[0]!), true)
     }
     case 'skip':

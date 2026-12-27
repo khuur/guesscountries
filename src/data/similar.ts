@@ -1,0 +1,46 @@
+// Without pictures, because the server needs these as well.
+
+/** Flags that differ only in shade or proportions, so nobody can be expected to tell them apart. */
+const TWINS = [
+  ['id', 'mc'],
+  ['ro', 'td'],
+]
+
+export const looksLike = (a: string, b: string): boolean =>
+  a !== b && TWINS.some((pair) => pair.includes(a) && pair.includes(b))
+
+/** Flags that are easy to mix up, in groups. */
+const SIMILAR = [
+  ['ro', 'td', 'md', 'ad'],
+  ['id', 'mc', 'pl', 'sg'],
+  ['ie', 'ci', 'it', 'mx', 'hu', 'bg'],
+  ['nl', 'lu', 'py', 'hr', 'fr'],
+  ['si', 'sk', 'rs', 'ru', 'hr'],
+  ['no', 'is', 'dk', 'fi', 'se'],
+  ['au', 'nz', 'fj', 'tv'],
+  ['co', 've', 'ec', 'bo'],
+  ['ni', 'sv', 'hn', 'gt', 'ar'],
+  ['sn', 'ml', 'gn', 'cm', 'bj', 'gh'],
+  ['lv', 'at', 'pe'],
+  ['qa', 'bh', 'mt'],
+  ['jp', 'bd', 'pw'],
+  ['jo', 'ps', 'sd', 'kw', 'ae'],
+  ['iq', 'sy', 'eg', 'ye'],
+  ['tr', 'tn', 'dz', 'pk'],
+  ['be', 'de'],
+  ['us', 'my', 'lr'],
+  ['cu', 'cl', 'cz', 'ph'],
+  ['th', 'cr', 'kp'],
+  ['in', 'ne'],
+  ['ee', 'bw'],
+  ['uy', 'gr'],
+  ['ve', 'am'],
+  ['ga', 'sl', 'uz'],
+  ['mm', 'lt', 'et'],
+  ['kn', 'tz', 'cd', 'na'],
+]
+
+/** The countries whose flags are easy to mistake for this one. */
+export const similarTo = (code: string): string[] => [
+  ...new Set(SIMILAR.filter((group) => group.includes(code)).flat().filter((other) => other !== code)),
+]

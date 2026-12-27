@@ -44,7 +44,7 @@ function allowedTypos(name: string): number {
 }
 
 export function acceptedNames(country: Country, quiz: Named): string[] {
-  return quiz === 'flags'
+  return quiz !== 'capitals'
     ? [country.name.en, country.name.sl, ...(country.aliases ?? [])]
     : [country.capital.en, country.capital.sl, ...(country.capitalAliases ?? [])]
 }
