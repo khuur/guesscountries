@@ -1,6 +1,6 @@
 import { Dumbbell, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { fullName, type Lang } from '../data/countries'
+import type { Lang } from '../data/countries'
 import { describeRegions, formatNumber, type Strings } from '../i18n'
 import { poolOf } from '../lib/deck'
 import { BADGES as ALL_BADGES, type Badge } from '../lib/badges'
@@ -9,10 +9,9 @@ import { topicOf } from '../lib/learn'
 import { canPin, CONTINENTS, hasRounds, REGIONS, setupOf, type Region, type Setup } from '../lib/setup'
 import { hardest, tallyOf, totals, type Stats } from '../lib/stats'
 import type { Bests } from '../lib/storage'
+import { Album } from './Album'
 import { BadgeList } from './Badges'
 import { Choice } from './Choice'
-import { useCountryPage } from './CountryPage'
-import { Flag } from './Flag'
 import { MissedList } from './MissedList'
 
 interface Props {
@@ -23,19 +22,18 @@ interface Props {
   badges: Badge[]
   /** What the player chose last, shown first. */
   setup: Setup
-  onPractise: (codes: string[], quiz: Album) => void
+  onPractise: (codes: string[], quiz: AlbumTopic) => void
   onReset: () => void
 }
 
 const HARDEST = 6
 /** What has its own album. */
-type Album = 'flags' | 'capitals' | 'shapes' | 'neighbours'
-const ALBUMS: Album[] = ['flags', 'capitals', 'shapes', 'neighbours']
+type AlbumTopic = 'flags' | 'capitals' | 'shapes' | 'neighbours'
+const ALBUMS: AlbumTopic[] = ['flags', 'capitals', 'shapes', 'neighbours']
 
 export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPractise, onReset }: Props) {
-  const [quiz, setQuiz] = useState<Album>(ALBUMS.find((album) => album === topicOf(chosen)) ?? 'flags')
+  const [quiz, setQuiz] = useState<AlbumTopic>(ALBUMS.find((album) => album === topicOf(chosen)) ?? 'flags')
   const [where, setWhere] = useState<'world' | Region>(chosen.regions.length === 1 ? chosen.regions[0]! : 'world')
-  const openCountry = useCountryPage()
   const places: ('world' | Region)[] = ['world', ...(quiz === 'flags' || quiz === 'capitals' ? REGIONS : CONTINENTS)]
   const regions: Region[] = where === 'world' || !places.includes(where) ? CONTINENTS : [where]
   const { right, asked } = totals(stats)
@@ -50,7 +48,6 @@ export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPra
   }
 
   const countries = poolOf({ quiz, regions }).toSorted((a, b) => a.name[lang].localeCompare(b.name[lang], lang))
-  const known = countries.filter((c) => tallyOf(stats, quiz, c.code)?.known).length
   const difficult = hardest(stats, quiz, countries, HARDEST)
   const { win, loss, draw } = stats.versus
 
@@ -114,32 +111,12 @@ export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPra
         />
       </div>
 
-      <h2>
-        {t.stats.album[quiz]}{' '}
-        <span>
-          {known}/{countries.length}
-        </span>
-      </h2>
-      <div className="meter" aria-hidden="true">
-        <i style={{ width: `${(known / countries.length) * 100}%` }} />
-      </div>
-      <p className="intro">
-        {t.stats.albumHelp} {t.stats.tap}
-      </p>
-      <ul className="album">
-        {countries.map(({ code, name }) => {
-          const tally = tallyOf(stats, quiz, code)
-          const state = !tally ? 'unseen' : tally.known ? 'known' : 'unknown'
-          const label = `${fullName(name, lang)}: ${t.stats[state]}${tally ? `, ${t.stats.share(tally.right, tally.right + tally.wrong)}` : ''}`
-          return (
-            <li key={code} className={state}>
-              <button type="button" className="plain" title={label} onClick={() => openCountry(code)}>
-                <Flag code={code} alt={label} lazy />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      <Album
+        key={`${quiz} ${where}`}
+        {...{ t, lang, stats, countries }}
+        topic={quiz}
+        title={t.stats.album[quiz]}
+      />
 
       {difficult.length > 0 && (
         <>

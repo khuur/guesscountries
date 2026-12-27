@@ -646,11 +646,29 @@ body:has(.lobby .go) .toast-place { bottom: 8rem; }
 .stats h2 span { color: var(--accent-bright); }
 .meter { height: 12px; margin-top: var(--s3); border-radius: 6px; background: var(--tint); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
-.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: var(--s3); margin-top: var(--s4); }
+.album-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s6); }
+.album-head h2 { margin: 0; padding: 0; }
+.album-head .icon-button { flex: none; background: none; color: var(--accent-bright); }
+.album-head [aria-expanded='true'] { background: var(--tint); }
+.stats .album-head + .meter { margin-top: var(--s1); }
+/* Dense: the flags after an open one move up next to it, and what it opened gets a row of its own below. */
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); grid-auto-flow: row dense; gap: var(--s4) var(--s3); margin-top: var(--s4); }
+.album button.plain { display: grid; align-content: start; justify-items: stretch; gap: 0.375rem; width: 100%; height: 100%; background: none; color: var(--ink); }
 .album img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 4px; }
+.album button.plain b { font: 700 1.0625rem/1.1 var(--display); text-align: center; overflow-wrap: anywhere; }
 .album .known img { box-shadow: 0 0 0 1px rgb(18 40 76 / 0.25); }
 .album .unknown img { box-shadow: 0 0 0 3px var(--red); }
 .album .unseen img { box-shadow: 0 0 0 1px rgb(18 40 76 / 0.15); filter: grayscale(1); opacity: 0.35; }
+.album .unseen button.plain b { color: var(--ink-soft); }
+.album button.plain b { justify-self: center; padding: 0.125rem 0.375rem; border-radius: 6px; }
+.album button.plain[aria-expanded='true'] b { background: var(--accent); color: #fff; }
+.album-more { grid-column: 1 / -1; display: grid; justify-items: start; gap: var(--s1); padding: var(--s4); border-radius: 16px; background: var(--tint); animation: appear 0.2s; }
+.album-more h3 { margin: 0; }
+.album-more p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); margin: 0; }
+.album-more .known .lucide { color: var(--green); }
+.album-more .unknown .lucide { color: var(--red-text); }
+.album-more .secondary { margin-top: var(--s2); }
+@media (max-width: 40rem) { .album { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .stats .missed + .secondary { margin-top: var(--s4); }
 .stats table { width: 100%; margin-top: var(--s2); border-collapse: collapse; }
 .stats th { font-weight: 400; text-align: left; }
@@ -928,6 +946,8 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .order span { font-size: 0.8125rem; line-height: 1.15; }
   .play.on-map .answer-card { padding: var(--s1) var(--s2); font-size: 0.875rem; line-height: 1.25; }
   .play.on-map .answer-name { font-size: 1.25rem; }
+  /* Room for the longest words, such as Turkmenistan. */
+  .album button.plain b { padding-inline: 0.125rem; font-size: 0.9375rem; }
 }
 
 /* The game on phones. It fills the space above the keyboard (see src/lib/viewport.ts) and the page never scrolls. */
