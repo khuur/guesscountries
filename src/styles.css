@@ -253,7 +253,7 @@ button.large { min-height: 54px; padding-inline: var(--s5); font-size: 1.125rem;
 .flag.veiled { position: relative; aspect-ratio: 4 / 3; overflow: hidden; }
 .veiled img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .veil { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* When the last squares are gone. */
+/* With the answer. */
 .flag.veiled.open { animation: unveil 0.5s 0.35s ease-out; }
 @keyframes unveil { 40% { transform: scale(1.035); } }
 @keyframes hoist { from { transform: translateY(40%); opacity: 0; } }

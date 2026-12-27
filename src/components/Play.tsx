@@ -357,6 +357,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
         code={country.code}
         alt={revealed || topic !== 'flags' ? country.name[lang] : t.flagAlt}
         pieces={question.veiled ? (revealed ? PIECES : piecesShown(game, question)) : undefined}
+        revealed={revealed}
       >
         {gain}
       </FlagStage>

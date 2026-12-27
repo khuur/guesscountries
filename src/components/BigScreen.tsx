@@ -260,7 +260,7 @@ function Picture({ t, lang, question, pieces, revealed }: PictureProps): ReactNo
       return (
         <>
           {!revealed && <h2>{t.ask.flags[answer === 'pin' ? 'pin' : 'type']}</h2>}
-          <FlagStage code={country.code} alt={revealed ? name : t.flagAlt} pieces={veiled ? pieces : undefined} />
+          <FlagStage code={country.code} alt={revealed ? name : t.flagAlt} pieces={veiled ? pieces : undefined} revealed={revealed} />
         </>
       )
     case 'capitals':
