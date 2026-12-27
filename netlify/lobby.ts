@@ -9,11 +9,15 @@ import {
   type LobbyRequest,
   type OpenRoom,
   type Progress,
+  type Reaction,
   type Room,
   type RoomOptions,
+  type Team,
 } from '../src/lib/lobby'
-import type { HintKind } from '../src/lib/game'
-import { isSetup, type Setup } from '../src/lib/setup'
+import { REACTIONS, TEAMS } from '../src/lib/lobby'
+import type { Boost, HintKind } from '../src/lib/game'
+import { isSetup, limitsOf, tidy, type Setup } from '../src/lib/setup'
+import { winnerOf } from '../src/lib/standings'
 
 /** The part of Netlify Blobs the lobby needs, so tests can use a store in memory. */
 export interface Store {
@@ -35,6 +39,17 @@ interface Lobby {
   listed?: boolean
   /** Missing in rooms opened before this could be turned off. */
   spectators?: boolean
+  /** Everything below is by the id of a player, and missing until it is needed. */
+  /** Who got the leader's role from the one before. */
+  leader?: string
+  /** Teams that were changed. The others have the one from their seat. */
+  teams?: Record<string, Team>
+  /** The teams of the current round, if it has any. */
+  sides?: Record<string, Team> | null
+  boosts?: Record<string, Boost>
+  /** Games won before the current round. */
+  wins?: Record<string, number>
+  teamWins?: [number, number]
 }
 
 /** Each player is stored under their own key, so players never overwrite each other. */
@@ -48,6 +63,9 @@ interface Seat {
   progress: Progress | null
   /** The round after which the player is ready for the next one. */
   ready?: number | null
+  /** The smaller team when the player came in. */
+  team?: Team
+  reaction?: Reaction | null
 }
 
 interface Taken {
@@ -105,8 +123,41 @@ const present = (taken: Taken[], now: number) =>
     .filter(({ seat }) => now - seat.seen <= GONE_MS)
     .sort((a, b) => a.seat.joinedAt - b.seat.joinedAt || a.slot - b.slot)
 
-const leaderOf = (players: Taken[], now: number): Taken =>
-  players.find(({ seat }) => now - seat.seen <= LEADER_AWAY_MS) ?? players[0]!
+function leaderOf(players: Taken[], lobby: Lobby, now: number): Taken {
+  const here = players.filter(({ seat }) => now - seat.seen <= LEADER_AWAY_MS)
+  return here.find((player) => idOf(player) === lobby.leader) ?? here[0] ?? players[0]!
+}
+
+const teamOf = (player: Taken, lobby: Lobby): Team => lobby.teams?.[idOf(player)] ?? player.seat.team ?? 0
+
+/** For somebody new. */
+function smallerTeam(players: Taken[], lobby: Lobby): Team {
+  const second = players.filter((player) => teamOf(player, lobby) === 1).length
+  return second < players.length - second ? 1 : 0
+}
+
+const progressIn = ({ seat }: Taken, lobby: Lobby): Progress | null =>
+  seat.progress?.round === lobby.round ? seat.progress : null
+
+/** The games won, with the current round once everybody has finished it. */
+function winsOf(lobby: Lobby, taken: Taken[], now: number): { wins: Record<string, number>; teamWins: [number, number] } {
+  const wins = { ...lobby.wins }
+  const teamWins: [number, number] = [...(lobby.teamWins ?? ([0, 0] as const))]
+  const finished = (player: Taken) => (progressIn(player, lobby)?.results.length ?? 0) >= lobby.deck.length
+  const playing = taken.filter(({ seat }) => seat.since < lobby.round)
+  if (!lobby.round || !present(playing, now).every(finished)) return { wins, teamWins }
+  const winner = winnerOf(
+    playing.map((player) => ({
+      id: idOf(player),
+      score: progressIn(player, lobby)?.score ?? 0,
+      finished: finished(player),
+      side: lobby.sides?.[idOf(player)] ?? null,
+    })),
+  )
+  if (winner && 'team' in winner) teamWins[winner.team]++
+  else if (winner) wins[winner.player] = (wins[winner.player] ?? 0) + 1
+  return { wins, teamWins }
+}
 
 /** Private unless it says otherwise, open for watching unless it says otherwise. */
 const optionsOf = ({ listed, spectators }: { listed?: unknown; spectators?: unknown }): RoomOptions => ({
@@ -117,14 +168,17 @@ const optionsOf = ({ listed, spectators }: { listed?: unknown; spectators?: unkn
 /** The room as one of its players sees it, or somebody who only watches. */
 function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], now: number): Room {
   const mine: Taken | null = me && { ...me, seat: { ...me.seat, seen: now } }
-  const players = present(mine ? [...taken.filter(({ slot }) => slot !== mine.slot), mine] : taken, now)
+  const everybody = mine ? [...taken.filter(({ slot }) => slot !== mine.slot), mine] : taken
+  const players = present(everybody, now)
+  const { wins, teamWins } = winsOf(lobby, everybody, now)
   return {
     code,
     players: players.map((player) => {
-      const { name, seen, since, progress, ready } = player.seat
-      const current = progress?.round === lobby.round ? progress : null
+      const { name, seen, since, ready, reaction } = player.seat
+      const current = progressIn(player, lobby)
+      const id = idOf(player)
       return {
-        id: idOf(player),
+        id,
         name,
         away: now - seen > AWAY_MS,
         playing: since < lobby.round,
@@ -136,14 +190,20 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
         // Read by pages that were open before the kinds of hints were sent.
         helped: current?.hints?.map((kinds) => kinds.length > 0) ?? [],
         score: current?.score ?? 0,
+        team: teamOf(player, lobby),
+        side: lobby.sides?.[id] ?? null,
+        boost: lobby.boosts?.[id] ?? null,
+        wins: wins[id] ?? 0,
+        reaction: reaction ?? null,
       }
     }),
     you: mine ? idOf(mine) : '',
-    leader: players.length ? idOf(leaderOf(players, now)) : '',
+    leader: players.length ? idOf(leaderOf(players, lobby, now)) : '',
     next: lobby.next,
     round: lobby.round,
     setup: lobby.setup,
     deck: lobby.deck,
+    teamWins,
     startsIn: Math.max(0, lobby.startsAt - now),
     ...optionsOf(lobby),
   }
@@ -167,8 +227,13 @@ function freeName(name: string, others: Taken[]): string {
 /** Copied field by field, so nothing else from the request is stored. */
 function cleanSetup(value: unknown): Setup | null {
   if (!isSetup(value) || value.rules !== 'versus') return null
-  const { quiz, regions, answer, rules, length } = value
-  return { quiz, regions, answer, rules, length }
+  const { quiz, regions, answer, rules, length } = tidy(value)
+  return { quiz, regions, answer, rules, length, ...limitsOf(value) }
+}
+
+function cleanReaction(value: unknown): Reaction | null {
+  const { kind, n } = (value ?? {}) as Partial<Reaction>
+  return REACTIONS.includes(kind!) && isCount(n, 1_000_000) ? { kind: kind!, n } : null
 }
 
 function isDeck(value: unknown): value is string[] {
@@ -255,6 +320,7 @@ export async function handleLobby(
       since: lobby.round,
       seen: now,
       progress: null,
+      team: smallerTeam(here, lobby),
     }
     for (const slot of SLOTS) {
       if (here.some((player) => player.slot === slot)) continue
@@ -277,7 +343,9 @@ export async function handleLobby(
   if (typeof request.token !== 'string' || !request.token) return fail('invalid')
   const { token } = request
   const me = taken.find(({ seat }) => seat.token === token)
-  if (!lobby || !me) return fail('closed')
+  if (!lobby) return fail('closed')
+  // Removed by the leader, or away for so long that somebody else got the seat.
+  if (!me) return fail('removed')
 
   const others = present(taken, now).filter((player) => player !== me)
   const isLeader = () => roomFor(code, me, lobby, taken, now).leader === idOf(me)
@@ -288,16 +356,34 @@ export async function handleLobby(
     const current = (await store.get(lobbyKey(code)))?.data as Lobby | undefined
     return current ? reply(current) : fail('closed')
   }
+  /** For small changes that can also be made on top of somebody else's. */
+  async function adjust(update: (current: Lobby) => Lobby): Promise<LobbyReply> {
+    for (let tries = 0; tries < 4; tries++) {
+      const found = await store.get(lobbyKey(code))
+      if (!found?.etag) return fail('closed')
+      const next = update(found.data as Lobby)
+      if (await store.set(lobbyKey(code), next, { onlyIfMatch: found.etag })) return reply(next)
+    }
+    return reply(lobby!)
+  }
+  /** Somebody in the room, by the id in a request. */
+  const find = (id: unknown) => present(taken, now).find((player) => idOf(player) === id)
 
   switch (request.action) {
     case 'sync': {
       const progress = cleanProgress(request.progress) ?? me.seat.progress
       const { ready = me.seat.ready ?? null } = request
+      const reaction = cleanReaction(request.reaction) ?? me.seat.reaction ?? null
       if (ready !== null && !isCount(ready, 10_000)) return fail('invalid')
       const changed =
-        ready !== (me.seat.ready ?? null) || JSON.stringify(progress) !== JSON.stringify(me.seat.progress)
-      const seat: Seat = { ...me.seat, progress, ready, seen: now }
-      if (changed || now - me.seat.seen > HEARTBEAT_MS) await store.set(seatKey(code, me.slot), seat)
+        ready !== (me.seat.ready ?? null) ||
+        reaction?.n !== me.seat.reaction?.n ||
+        JSON.stringify(progress) !== JSON.stringify(me.seat.progress)
+      const seat: Seat = { ...me.seat, progress, ready, reaction, seen: now }
+      if (changed || now - me.seat.seen > HEARTBEAT_MS) {
+        // With the condition a player who was removed a moment ago doesn't come back. What is lost comes with the next sync.
+        await store.set(seatKey(code, me.slot), seat, me.etag ? { onlyIfMatch: me.etag } : undefined)
+      }
       return reply(lobby, { ...me, seat })
     }
     case 'choose': {
@@ -307,16 +393,46 @@ export async function handleLobby(
     }
     case 'options':
       return isLeader() ? change({ ...lobby, ...optionsOf(request) }) : reply(lobby)
+    case 'team': {
+      const { player, team } = request
+      if (!TEAMS.includes(team) || !find(player)) return fail('invalid')
+      if (player !== idOf(me) && !isLeader()) return reply(lobby)
+      return adjust((current) => ({ ...current, teams: { ...current.teams, [player]: team } }))
+    }
+    case 'boost': {
+      const { player, boost } = request
+      if (![null, 'hint', 'time'].includes(boost) || !find(player)) return fail('invalid')
+      if (!isLeader()) return reply(lobby)
+      return adjust((current) => {
+        const { [player]: _, ...others } = current.boosts ?? {}
+        return { ...current, boosts: boost ? { ...others, [player]: boost } : others }
+      })
+    }
+    case 'lead':
+      // The other player may have left a moment ago.
+      if (!isLeader() || !find(request.player)) return reply(lobby)
+      return adjust((current) => ({ ...current, leader: request.player }))
+    case 'remove': {
+      const player = find(request.player)
+      if (!isLeader() || !player || player === me) return reply(lobby)
+      await store.delete(seatKey(code, player.slot))
+      return { token, room: roomFor(code, me, lobby, taken.filter((other) => other !== player), now) }
+    }
     case 'start': {
       const setup = cleanSetup(request.setup)
       if (!setup || !isDeck(request.deck)) return fail('invalid')
       if (!others.length || request.round !== lobby.round || !isLeader()) return reply(lobby)
+      const teams = present(taken, now).map((player) => [idOf(player), teamOf(player, lobby)] as const)
+      const sides = limitsOf(setup).teams ? Object.fromEntries(teams) : null
+      if (sides && new Set(Object.values(sides)).size < 2) return reply(lobby)
       const familiar = lobby.round > 0 && setup.quiz === lobby.setup.quiz && setup.answer === lobby.setup.answer
       return change({
         ...lobby,
         next: setup,
         setup,
         round: lobby.round + 1,
+        sides,
+        ...winsOf(lobby, taken, now),
         deck: request.deck,
         startsAt: now + (familiar ? COUNTDOWN_MS : FIRST_COUNTDOWN_MS),
       })

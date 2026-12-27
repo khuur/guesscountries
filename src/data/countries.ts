@@ -1,10 +1,11 @@
-import type { Continent } from '../lib/setup'
+import type { Region } from '../lib/setup'
 import { AFRICA } from './africa'
 import { ASIA } from './asia'
 import { EUROPE } from './europe'
 import { NORTH_AMERICA } from './north-america'
 import { OCEANIA } from './oceania'
 import { SOUTH_AMERICA } from './south-america'
+import { TERRITORIES } from './territories'
 
 export type Lang = 'en' | 'sl'
 export type Localized = Record<Lang, string>
@@ -12,7 +13,8 @@ export type Localized = Record<Lang, string>
 export interface Country {
   /** ISO 3166-1 alpha-2 code in lower case. Also the flag's file name in flag-icons. */
   code: string
-  continent: Continent
+  /** Where it belongs in the game. The territories have a group of their own. */
+  continent: Region
   name: Localized
   capital: Localized
   /** Other spellings to accept. Case, accents and spaces are ignored already. */
@@ -32,6 +34,7 @@ export const COUNTRIES: Country[] = [
   ...NORTH_AMERICA,
   ...SOUTH_AMERICA,
   ...OCEANIA,
+  ...TERRITORIES,
 ]
 
 /** Neighbours that are not countries themselves, but are a hint worth giving. */

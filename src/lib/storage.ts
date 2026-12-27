@@ -1,6 +1,9 @@
 import type { Lang } from '../data/countries'
-import { DEFAULT_SETUP, isSetup, type Answer, type Setup } from './setup'
+import { DEFAULT_SETUP, isSetup, tidy, type Setup } from './setup'
+import { BADGES, type Badge } from './badges'
+import { checkDaily, type Daily } from './daily'
 import { NO_STATS, type Stats } from './stats'
+import type { Theme } from './theme'
 
 export type Bests = Record<string, number>
 
@@ -61,7 +64,7 @@ export const saveStats = (stats: Stats) => write(local, 'stats', stats)
 
 export function loadSetup(): Setup {
   const saved = read(local, 'setup')
-  if (isSetup(saved)) return saved
+  if (isSetup(saved)) return tidy(saved)
   // Until there were more than two continents, only one region could be chosen.
   const region = isObject(saved) ? saved.region : null
   const old = { ...(saved as object), regions: region === 'all' ? ['europe', 'asia'] : [region] }
@@ -69,12 +72,12 @@ export function loadSetup(): Setup {
 }
 export const saveSetup = (setup: Setup) => write(local, 'setup', setup)
 
-/** The ways of answering that were already explained to the player. */
-export function loadKnown(): Answer[] {
+/** The kinds of questions that were already explained to the player: "type", "pin", or a quiz of its own. */
+export function loadKnown(): string[] {
   const saved = read(local, 'known')
-  return Array.isArray(saved) ? (saved as Answer[]) : []
+  return Array.isArray(saved) ? (saved as string[]) : []
 }
-export const saveKnown = (known: Answer[]) => write(local, 'known', known)
+export const saveKnown = (known: string[]) => write(local, 'known', known)
 
 export function loadName(): string {
   const saved = read(local, 'name')
@@ -85,3 +88,19 @@ export const saveName = (name: string) => write(local, 'name', name)
 /** A game with friends survives a reload of the tab. Phones often reload tabs after switching apps. */
 export const loadVersus = <T>(): T | null => read(session, 'versus') as T | null
 export const saveVersus = (value: unknown) => write(session, 'versus', value)
+
+export const loadDaily = (): Daily | null => checkDaily(read(local, 'daily'))
+export const saveDaily = (daily: Daily | null) => write(local, 'daily', daily)
+
+export function loadBadges(): Badge[] | null {
+  const saved = read(local, 'badges')
+  return Array.isArray(saved) ? BADGES.filter((badge) => saved.includes(badge)) : null
+}
+export const saveBadges = (badges: Badge[]) => write(local, 'badges', badges)
+
+/** Null until the player chooses. The page follows the device then. */
+export function loadTheme(): Theme | null {
+  const saved = read(local, 'theme')
+  return saved === 'light' || saved === 'dark' ? saved : null
+}
+export const saveTheme = (theme: Theme) => write(local, 'theme', theme)

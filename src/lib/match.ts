@@ -1,5 +1,7 @@
 import { COUNTRIES, type Country } from '../data/countries'
-import type { Quiz } from './setup'
+
+/** Whether to compare with the names of countries or of their capitals. */
+export type Named = 'flags' | 'capitals'
 
 /** Lower case, without accents, spaces, punctuation or a leading "the". */
 export function normalize(text: string): string {
@@ -41,13 +43,13 @@ function allowedTypos(name: string): number {
   return name.length < 9 ? 1 : 2
 }
 
-export function acceptedNames(country: Country, quiz: Quiz): string[] {
+export function acceptedNames(country: Country, quiz: Named): string[] {
   return quiz === 'flags'
     ? [country.name.en, country.name.sl, ...(country.aliases ?? [])]
     : [country.capital.en, country.capital.sl, ...(country.capitalAliases ?? [])]
 }
 
-const answersFor = (quiz: Quiz) =>
+const answersFor = (quiz: Named) =>
   COUNTRIES.map((country) => ({ country, names: acceptedNames(country, quiz).map(normalize) }))
 const ANSWERS = { flags: answersFor('flags'), capitals: answersFor('capitals') }
 
@@ -61,12 +63,14 @@ export interface Match {
  * Finds the country the player meant by its name, or by its capital in the capitals quiz.
  * Both languages work. Returns null when nothing is close
  * enough, or when a typo is equally close to two countries (e.g. "Slovania").
+ * `expected` are the right answers: two capitals can have the same name, such as Kingston.
  */
-export function identify(text: string, quiz: Quiz): Match | null {
+export function identify(text: string, quiz: Named, expected: readonly Country[] = []): Match | null {
   const input = normalize(text)
   if (!input) return null
 
-  const exact = ANSWERS[quiz].find((a) => a.names.includes(input))
+  const same = ANSWERS[quiz].filter((a) => a.names.includes(input))
+  const exact = same.find((a) => expected.includes(a.country)) ?? same[0]
   if (exact) return { country: exact.country, exact: true }
 
   let best: Country | null = null

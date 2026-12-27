@@ -1,6 +1,6 @@
 // Shared by the browser and the Netlify function in netlify/functions/lobby.mts.
 
-import type { HintKind } from './game'
+import type { Boost, HintKind } from './game'
 import type { Setup } from './setup'
 
 export interface Progress {
@@ -12,6 +12,17 @@ export interface Progress {
   tries: number[]
   hints: HintKind[][]
   score: number
+}
+
+export type Team = 0 | 1
+export const TEAMS: Team[] = [0, 1]
+
+/** Quick reactions, shown to everybody for a few seconds. */
+export const REACTIONS = ['clap', 'laugh', 'wow'] as const
+export interface Reaction {
+  kind: (typeof REACTIONS)[number]
+  /** Counts up, so the same one can be sent again. */
+  n: number
 }
 
 export interface Player {
@@ -29,6 +40,15 @@ export interface Player {
   tries: number[]
   hints: HintKind[][]
   score: number
+  /** The team for the next game. */
+  team: Team
+  /** The team in the current one. Null when it is played without teams. */
+  side: Team | null
+  /** Help from the leader, for the next game. */
+  boost: Boost | null
+  /** Games won in this room without teams. */
+  wins: number
+  reaction: Reaction | null
 }
 
 /** What the leader decides about the room itself. */
@@ -54,6 +74,8 @@ export interface Room extends RoomOptions {
   /** The game of this round. */
   setup: Setup
   deck: string[]
+  /** Games won by each team in this room. */
+  teamWins: [number, number]
   /** Milliseconds until the round starts, by the server's clock. */
   startsIn: number
 }
@@ -62,7 +84,13 @@ export type LobbyRequest =
   | ({ action: 'create'; name: string; setup: Setup } & RoomOptions)
   | { action: 'join'; name: string }
   /** `ready` is the round after which the player is ready for the next one. Left out, it stays as it was. */
-  | { action: 'sync'; token: string; progress: Progress | null; ready?: number | null }
+  | { action: 'sync'; token: string; progress: Progress | null; ready?: number | null; reaction?: Reaction | null }
+  /** Players choose their own team. The leader can also move the others. */
+  | { action: 'team'; token: string; player: string; team: Team }
+  /** Only for the leader: */
+  | { action: 'boost'; token: string; player: string; boost: Boost | null }
+  | { action: 'lead'; token: string; player: string }
+  | { action: 'remove'; token: string; player: string }
   | { action: 'choose'; token: string; setup: Setup }
   | ({ action: 'options'; token: string } & RoomOptions)
   | { action: 'start'; token: string; round: number; setup: Setup; deck: string[] }
@@ -83,7 +111,7 @@ export interface OpenRoom {
   spectators: boolean
 }
 
-export type LobbyError = 'taken' | 'missing' | 'full' | 'closed' | 'unwatched' | 'invalid'
+export type LobbyError = 'taken' | 'missing' | 'full' | 'closed' | 'removed' | 'unwatched' | 'invalid'
 export type LobbyReply = { room: Room; token: string } | { error: LobbyError }
 
 export const MAX_PLAYERS = 8

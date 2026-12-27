@@ -36,7 +36,11 @@ async function ok(request: unknown): Promise<{ room: Room; token: string }> {
   if ('error' in reply) throw new Error(reply.error)
   return reply
 }
-const setup = { quiz: 'flags', regions: ['europe'], answer: 'type', rules: 'versus', length: 10 }
+const setup = {
+  ...{ quiz: 'flags', regions: ['europe'], answer: 'type', rules: 'versus', length: 10 },
+  // Without these the server adds them.
+  ...{ seconds: 30, hints: true, tries: 3, teams: false },
+}
 const create = { action: 'create', name: 'Ana', setup, listed: true }
 const join = { action: 'join', name: 'Bor' }
 const deck = ['si', 'hr', 'it']
@@ -192,7 +196,7 @@ describe('lobby', () => {
     now++
     const guest = await ok(join)
     expect(await send({ action: 'leave', token: host.token })).toEqual({ error: 'closed' })
-    expect(await send(sync(host.token))).toEqual({ error: 'closed' })
+    expect(await send(sync(host.token))).toEqual({ error: 'removed' })
     const { room } = await ok(sync(guest.token))
     expect(names(room)).toEqual(['Bor'])
     expect(room.leader).toBe(room.you)
@@ -264,7 +268,7 @@ describe('lobby', () => {
       expect(await send(bad), JSON.stringify(bad)).toEqual({ error: 'invalid' })
     }
     expect(await send(create, 'a')).toEqual({ error: 'invalid' })
-    expect(await send({ action: 'sync', token: 'guess', progress: null })).toEqual({ error: 'closed' })
+    expect(await send({ action: 'sync', token: 'guess', progress: null })).toEqual({ error: 'removed' })
   })
 
   it('cleans up abandoned lobbies only', async () => {
@@ -282,4 +286,104 @@ describe('lobby', () => {
 it('normalizes codes', () => {
   expect(normalizeCode('  Črni Maček!! ')).toBe('crni-macek')
   expect(normalizeCode('---')).toBe('')
+})
+
+describe('the leader and the players', () => {
+  async function three() {
+    const ana = await ok(create)
+    now++
+    const bor = await ok(join)
+    now++
+    const cene = await ok({ action: 'join', name: 'Cene' })
+    return { ana, bor, cene, id: { ana: ana.room.you, bor: bor.room.you, cene: cene.room.you } }
+  }
+  const done = (round: number, score: number) => ({ round, score, results: [true, true, true] })
+  const leaderIn = (room: Room) => nameOf(room, room.leader)
+
+  it('can hand over the role, and only the leader can', async () => {
+    const { ana, bor, id } = await three()
+    expect(leaderIn((await ok({ action: 'lead', token: bor.token, player: id.bor })).room)).toBe('Ana')
+    expect(leaderIn((await ok({ action: 'lead', token: ana.token, player: id.bor })).room)).toBe('Bor')
+    expect(leaderIn((await ok({ action: 'lead', token: ana.token, player: id.ana })).room)).toBe('Bor')
+    await send({ action: 'leave', token: bor.token })
+    expect(leaderIn((await ok(sync(ana.token))).room)).toBe('Ana')
+  })
+
+  it('can remove a player', async () => {
+    const { ana, bor, id } = await three()
+    expect(names((await ok({ action: 'remove', token: bor.token, player: id.ana })).room)).toHaveLength(3)
+    expect(names((await ok({ action: 'remove', token: ana.token, player: id.ana })).room)).toHaveLength(3)
+    expect(names((await ok({ action: 'remove', token: ana.token, player: id.bor })).room)).toEqual(['Ana', 'Cene'])
+    expect(await send(sync(bor.token))).toEqual({ error: 'removed' })
+    expect(names((await ok(sync(ana.token))).room)).toEqual(['Ana', 'Cene'])
+  })
+
+  it('can give a head start', async () => {
+    const { ana, bor, id } = await three()
+    const boostOf = (room: Room) => room.players.find((player) => player.id === id.bor)!.boost
+    expect(boostOf((await ok({ action: 'boost', token: bor.token, player: id.bor, boost: 'hint' })).room)).toBeNull()
+    await ok({ action: 'boost', token: ana.token, player: id.bor, boost: 'time' })
+    expect(boostOf((await ok(sync(bor.token))).room)).toBe('time')
+    expect(boostOf((await ok({ action: 'boost', token: ana.token, player: id.bor, boost: null })).room)).toBeNull()
+    expect(await send({ action: 'boost', token: ana.token, player: id.bor, boost: 'win' })).toEqual({ error: 'invalid' })
+  })
+
+  it('counts the games everybody won', async () => {
+    const { ana, bor, cene } = await three()
+    const wins = (room: Room) => room.players.map((player) => player.wins)
+    await ok({ ...start, token: ana.token })
+    await ok(sync(ana.token, done(1, 100)))
+    await ok(sync(bor.token, done(1, 300)))
+    expect(wins((await ok(sync(cene.token))).room)).toEqual([0, 0, 0])
+    expect(wins((await ok(sync(cene.token, done(1, 200)))).room)).toEqual([0, 1, 0])
+    expect(wins((await ok({ ...start, round: 1, token: ana.token })).room)).toEqual([0, 1, 0])
+    // Nobody wins a game that was started over, or a draw.
+    await ok({ ...start, round: 2, token: ana.token })
+    await ok(sync(ana.token, done(3, 100)))
+    await ok(sync(bor.token, done(3, 100)))
+    expect(wins((await ok(sync(cene.token, done(3, 50)))).room)).toEqual([0, 1, 0])
+    await ok({ ...start, round: 3, token: ana.token })
+    await ok(sync(ana.token, done(4, 10)))
+    await ok(sync(bor.token, done(4, 20)))
+    expect(wins((await ok(sync(cene.token, done(4, 5)))).room)).toEqual([0, 2, 0])
+  })
+
+  it('plays in teams', async () => {
+    const { ana, bor, cene, id } = await three()
+    const teams = (room: Room) => room.players.map(({ team }) => team)
+    const setupTeams = { ...setup, teams: true }
+    expect(teams(cene.room)).toEqual([0, 1, 0])
+    // Others can only be moved by the leader.
+    expect(teams((await ok({ action: 'team', token: cene.token, player: id.bor, team: 0 })).room)).toEqual([0, 1, 0])
+    expect(teams((await ok({ action: 'team', token: cene.token, player: id.cene, team: 1 })).room)).toEqual([0, 1, 1])
+    await ok({ action: 'team', token: ana.token, player: id.ana, team: 1 })
+    expect((await ok({ ...start, setup: setupTeams, token: ana.token })).room.round).toBe(0)
+    await ok({ action: 'team', token: ana.token, player: id.ana, team: 0 })
+    const { room } = await ok({ ...start, setup: setupTeams, token: ana.token })
+    expect(room.players.map(({ side }) => side)).toEqual([0, 1, 1])
+    await ok(sync(ana.token, done(1, 200)))
+    await ok(sync(bor.token, done(1, 300)))
+    const after = (await ok(sync(cene.token, done(1, 50)))).room
+    expect(after.teamWins).toEqual([1, 0])
+    expect(after.players.map((player) => player.wins)).toEqual([0, 0, 0])
+    // The next game can be without teams.
+    expect((await ok({ ...start, round: 1, token: ana.token })).room.players[0]!.side).toBeNull()
+  })
+
+  it('shows reactions', async () => {
+    const { ana, bor } = await three()
+    await ok({ ...sync(bor.token), reaction: { kind: 'clap', n: 1 } })
+    await ok(sync(bor.token))
+    expect((await ok(sync(ana.token))).room.players[1]!.reaction).toEqual({ kind: 'clap', n: 1 })
+    await ok({ ...sync(bor.token), reaction: { kind: '<b>', n: 2 } })
+    expect((await ok(sync(ana.token))).room.players[1]!.reaction).toEqual({ kind: 'clap', n: 1 })
+  })
+
+  it('takes the rules of a game, but nothing else', async () => {
+    const { ana } = await three()
+    const rules = { seconds: 15, hints: false, tries: 1, teams: false }
+    const { room } = await ok({ action: 'choose', token: ana.token, setup: { ...setup, ...rules, extra: 'x' } })
+    expect(room.next).toEqual({ ...setup, ...rules })
+    expect(await send({ action: 'choose', token: ana.token, setup: { ...setup, seconds: 1 } })).toEqual({ error: 'invalid' })
+  })
 })

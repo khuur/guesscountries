@@ -3,11 +3,16 @@ import { useState } from 'react'
 import { fullName, type Lang } from '../data/countries'
 import { flagUrl } from '../data/flags'
 import { describeRegions, formatNumber, type Strings } from '../i18n'
-import { countriesIn } from '../lib/deck'
-import { CONTINENTS, hasRounds, QUIZZES, setupOf, type Continent, type Quiz, type Setup } from '../lib/setup'
+import { poolOf } from '../lib/deck'
+import { BADGES as ALL_BADGES, type Badge } from '../lib/badges'
+import { questionOf } from '../lib/question'
+import { topicOf } from '../lib/learn'
+import { canPin, CONTINENTS, hasRounds, REGIONS, setupOf, type Region, type Setup } from '../lib/setup'
 import { hardest, tallyOf, totals, type Stats } from '../lib/stats'
 import type { Bests } from '../lib/storage'
+import { BadgeList } from './Badges'
 import { Choice } from './Choice'
+import { useCountryPage } from './CountryPage'
 import { MissedList } from './MissedList'
 
 interface Props {
@@ -15,19 +20,24 @@ interface Props {
   lang: Lang
   stats: Stats
   bests: Bests
+  badges: Badge[]
   /** What the player chose last, shown first. */
   setup: Setup
-  onPractise: (codes: string[], quiz: Quiz) => void
+  onPractise: (codes: string[], quiz: Album) => void
   onReset: () => void
 }
 
 const HARDEST = 6
-const WHERE: ('world' | Continent)[] = ['world', ...CONTINENTS]
+/** What has its own album. */
+type Album = 'flags' | 'capitals' | 'shapes' | 'neighbours'
+const ALBUMS: Album[] = ['flags', 'capitals', 'shapes', 'neighbours']
 
-export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, onReset }: Props) {
-  const [quiz, setQuiz] = useState<Quiz>(chosen.quiz)
-  const [where, setWhere] = useState<'world' | Continent>(chosen.regions.length === 1 ? chosen.regions[0]! : 'world')
-  const regions = where === 'world' ? CONTINENTS : [where]
+export function Statistics({ t, lang, stats, bests, badges, setup: chosen, onPractise, onReset }: Props) {
+  const [quiz, setQuiz] = useState<Album>(ALBUMS.find((album) => album === topicOf(chosen)) ?? 'flags')
+  const [where, setWhere] = useState<'world' | Region>(chosen.regions.length === 1 ? chosen.regions[0]! : 'world')
+  const openCountry = useCountryPage()
+  const places: ('world' | Region)[] = ['world', ...(quiz === 'flags' || quiz === 'capitals' ? REGIONS : CONTINENTS)]
+  const regions = where === 'world' || !places.includes(where) ? CONTINENTS : [where]
   const { right, asked } = totals(stats)
 
   if (asked === 0 && Object.keys(bests).length === 0) {
@@ -39,7 +49,7 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
     )
   }
 
-  const countries = countriesIn(regions).toSorted((a, b) => a.name[lang].localeCompare(b.name[lang], lang))
+  const countries = poolOf({ quiz, regions }).toSorted((a, b) => a.name[lang].localeCompare(b.name[lang], lang))
   const known = countries.filter((c) => tallyOf(stats, quiz, c.code)?.known).length
   const difficult = hardest(stats, quiz, regions, HARDEST)
   const { win, loss, draw } = stats.versus
@@ -49,7 +59,9 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
     .map(([key, score]) => ({ key, score, setup: setupOf(key) }))
     .filter(
       (record): record is { key: string; score: number; setup: Setup } =>
-        record.setup?.quiz === quiz && record.setup.regions.some((region) => regions.includes(region)),
+        record.setup !== null &&
+        topicOf(record.setup) === quiz &&
+        record.setup.regions.some((region) => regions.includes(region)),
     )
     .sort((a, b) => a.setup.regions.length - b.setup.regions.length || a.key.localeCompare(b.key))
 
@@ -89,14 +101,15 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
         <Choice
           label={t.game}
           value={quiz}
-          options={QUIZZES.map((value) => ({ value, label: t.tabs[value] }))}
+          wrap
+          options={ALBUMS.map((value) => ({ value, label: t.quiz[value].name }))}
           onChange={setQuiz}
         />
         <Choice
           label={t.where}
           wrap
-          value={where}
-          options={WHERE.map((value) => ({ value, label: value === 'world' ? t.world : t.region[value] }))}
+          value={places.includes(where) ? where : 'world'}
+          options={places.map((value) => ({ value, label: value === 'world' ? t.world : t.region[value] }))}
           onChange={setWhere}
         />
       </div>
@@ -110,7 +123,9 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
       <div className="meter" aria-hidden="true">
         <i style={{ width: `${(known / countries.length) * 100}%` }} />
       </div>
-      <p className="intro">{t.stats.albumHelp}</p>
+      <p className="intro">
+        {t.stats.albumHelp} {t.stats.tap}
+      </p>
       <ul className="album">
         {countries.map(({ code, name }) => {
           const tally = tallyOf(stats, quiz, code)
@@ -118,7 +133,9 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
           const label = `${fullName(name, lang)}: ${t.stats[state]}${tally ? `, ${t.stats.share(tally.right, tally.right + tally.wrong)}` : ''}`
           return (
             <li key={code} className={state}>
-              <img src={flagUrl(code)} alt={label} title={label} loading="lazy" />
+              <button type="button" className="plain" title={label} onClick={() => openCountry(code)}>
+                <img src={flagUrl(code)} alt={label} loading="lazy" />
+              </button>
             </li>
           )
         })}
@@ -128,11 +145,11 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
         <>
           <h2>{t.stats.hardest}</h2>
           <MissedList
+            t={t}
             lang={lang}
-            quiz={quiz}
-            codes={difficult}
-            detail={(code) => {
-              const tally = tallyOf(stats, quiz, code)!
+            questions={difficult.map((_, i) => questionOf({ ...chosen, quiz, regions, answer: 'type' }, difficult, i))}
+            detail={({ country }) => {
+              const tally = tallyOf(stats, quiz, country.code)!
               return t.stats.share(tally.right, tally.right + tally.wrong)
             }}
           />
@@ -154,8 +171,10 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
                 <th scope="row">
                   <b>{describeRegions(t, setup.regions)}</b>
                   <br />
+                  {setup.quiz !== quiz && `${t.quiz[setup.quiz].name}, `}
                   {t.rules[setup.rules].name}
-                  {hasRounds(setup.rules) && ` (${setup.length === 'all' ? t.all : setup.length})`}, {t.answer[setup.answer].toLowerCase()}
+                  {hasRounds(setup.rules) && ` (${setup.length === 'all' ? t.all : setup.length})`}
+                  {canPin(setup.quiz) && `, ${t.answer[setup.answer].toLowerCase()}`}
                 </th>
                 <td>{formatNumber(score, lang)}</td>
               </tr>
@@ -163,6 +182,11 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
           </tbody>
         </table>
       )}
+
+      <h2>
+        {t.badges.title} <span>{t.badges.earned(badges.length, ALL_BADGES.length)}</span>
+      </h2>
+      <BadgeList t={t} badges={badges} />
 
       <button type="button" className="ghost reset" onClick={onReset}>
         <Trash2 />

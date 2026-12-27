@@ -1,13 +1,13 @@
 import { CircleHelp, Play, Trophy, UserPlus, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
 import { newDeck } from '../lib/deck'
-import { regionKey, RULES, type Setup } from '../lib/setup'
+import { canPin, MORE_QUIZZES, regionKey, RULES, tidy, type Setup } from '../lib/setup'
 import { loadKnown, saveKnown } from '../lib/storage'
 import { HowToDialog } from './Dialogs'
 import { FlagStage } from './FlagStage'
-import { RULE_ICONS } from './Icon'
+import { QUIZ_ICONS, RULE_ICONS } from './Icon'
 import { SetupFields } from './SetupFields'
 
 interface Props {
@@ -16,20 +16,26 @@ interface Props {
   setup: Setup
   best: number | undefined
   notice: string | null
+  /** Under the "More games" tab the player also chooses what to guess. */
+  chooseQuiz: boolean
+  /** The daily challenge and the other ways to play. */
+  children: ReactNode
   onSetup: (setup: Setup) => void
   onStart: () => void
   onRooms: () => void
 }
 
-export function Home({ t, lang, setup, best, notice, onSetup, onStart, onRooms }: Props) {
+export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSetup, onStart, onRooms }: Props) {
   // The flag changes only when the chosen continents do.
-  const example = useMemo(() => newDeck(setup)[0]!, [regionKey(setup.regions)])
+  const example = useMemo(() => newDeck(setup)[0]!, [setup.quiz, regionKey(setup.regions)])
   const [helping, setHelping] = useState(false)
   const friends = setup.rules === 'versus'
 
-  /** Typing and pinning are explained once each. With friends the lobby shows the instructions anyway. */
+  const help = canPin(setup.quiz) ? setup.answer : setup.quiz
+
+  /** Typing, pinning and each of the other games are explained once. With friends the lobby shows the instructions anyway. */
   function start() {
-    if (friends || loadKnown().includes(setup.answer)) onStart()
+    if (friends || loadKnown().includes(help)) onStart()
     else setHelping(true)
   }
 
@@ -50,6 +56,28 @@ export function Home({ t, lang, setup, best, notice, onSetup, onStart, onRooms }
           <p className="notice" role="status">
             {notice}
           </p>
+        )}
+        {chooseQuiz && (
+          <div className="field">
+            <h2>{t.chooseQuiz}</h2>
+            <div className="rules quizzes" role="group" aria-label={t.chooseQuiz}>
+              {MORE_QUIZZES.map((quiz) => {
+                const Icon = QUIZ_ICONS[quiz]
+                return (
+                  <button
+                    key={quiz}
+                    type="button"
+                    aria-pressed={setup.quiz === quiz}
+                    onClick={() => onSetup(tidy({ ...setup, quiz }))}
+                  >
+                    <Icon />
+                    <b>{t.quiz[quiz].name}</b>
+                    <span>{t.quiz[quiz].text}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         )}
         <div className="columns">
           <div className="field">
@@ -98,13 +126,14 @@ export function Home({ t, lang, setup, best, notice, onSetup, onStart, onRooms }
           )}
         </div>
       </section>
+      {children}
       <HowToDialog
         t={t}
         setup={setup}
         open={helping}
         onClose={() => setHelping(false)}
         onStart={() => {
-          saveKnown([...new Set([...loadKnown(), setup.answer])])
+          saveKnown([...new Set([...loadKnown(), help])])
           setHelping(false)
           onStart()
         }}

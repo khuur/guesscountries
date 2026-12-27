@@ -1,30 +1,37 @@
 import NumberFlow from '@number-flow/react'
-import { Dumbbell, LayoutGrid, RotateCcw, Trophy } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CalendarDays, Check, Dumbbell, LayoutGrid, RotateCcw, Share2, Trophy } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
 import { celebrate } from '../lib/celebrate'
+import { squares, type Daily } from '../lib/daily'
 import type { Game } from '../lib/game'
+import { questionOf } from '../lib/question'
 import { MissedList } from './MissedList'
 
 interface Props {
   t: Strings
   lang: Lang
   game: Game
+  /** For the days in a row. */
+  daily: Daily | null
   onAgain: () => void
-  onPractise: (codes: string[]) => void
+  /** Left out where the questions can't be repeated one by one. */
+  onPractise?: (codes: string[]) => void
   onHome: () => void
 }
 
-export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
+export function Results({ t, lang, game, daily, onAgain, onPractise, onHome }: Props) {
   const correct = game.results.filter((r) => r.correct).length
-  const missed = game.results.filter((r) => !r.correct).map((r) => r.code)
+  const questions = useMemo(() => game.results.map((_, i) => questionOf(game.setup, game.deck, i)), [game])
+  const missed = questions.filter((_, i) => !game.results[i]!.correct)
   const share = correct / game.results.length
-  const title = share >= 0.8 ? t.over.good : share >= 0.5 ? t.over.ok : t.over.low
+  // In a learning round everything is right in the end.
+  const learned = game.learning && game.results.at(-1)!.correct
+  const title = learned ? t.learn.done : share >= 0.8 ? t.over.good : share >= 0.5 ? t.over.ok : t.over.low
   const isRecord = game.bestKey !== null && game.score > game.bestBefore
 
-
-  const special = isRecord || share >= 0.8
+  const special = isRecord || learned || share >= 0.8
   useEffect(() => {
     if (special) void celebrate()
   }, [special])
@@ -46,6 +53,11 @@ export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
           </mark>
         )}
       </p>
+      {game.learning && (
+        <p className="intro center">
+          {learned ? t.learn.result(new Set(game.results.map(({ code }) => code)).size) : t.learn.capped}
+        </p>
+      )}
       <dl className="tiles">
         <div>
           <dt>{t.correctCount}</dt>
@@ -71,14 +83,21 @@ export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
           </div>
         )}
       </dl>
+      {game.daily && <DailyResult t={t} lang={lang} game={game} date={game.daily} run={daily?.run ?? 1} />}
 
       <div className="actions">
-        <button type="button" className="primary large" autoFocus onClick={onAgain}>
-          <RotateCcw />
-          {t.again}
-        </button>
-        {missed.length > 0 && (
-          <button type="button" className="secondary large" onClick={() => onPractise(missed)}>
+        {!game.daily && (
+          <button type="button" className="primary large" autoFocus onClick={onAgain}>
+            <RotateCcw />
+            {game.learning ? t.learn.again : t.again}
+          </button>
+        )}
+        {missed.length > 0 && !game.learning && onPractise && (
+          <button
+            type="button"
+            className="secondary large"
+            onClick={() => onPractise([...new Set(missed.map(({ country }) => country.code))])}
+          >
             <Dumbbell />
             {t.practise}
           </button>
@@ -92,9 +111,53 @@ export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
       {missed.length > 0 && (
         <>
           <h2>{t.missedTitle}</h2>
-          <MissedList lang={lang} quiz={game.setup.quiz} codes={missed} />
+          <MissedList t={t} lang={lang} questions={missed} />
         </>
       )}
     </section>
+  )
+}
+
+interface DailyProps {
+  t: Strings
+  lang: Lang
+  game: Game
+  date: string
+  run: number
+}
+
+/** The squares to send to friends. They say how it went, but not what the flags were. */
+function DailyResult({ t, lang, game, date, run }: DailyProps) {
+  const [copied, setCopied] = useState(false)
+  const row = squares(game.results)
+  const right = game.results.filter(({ correct }) => correct).length
+  const day = new Date(`${date}T12:00`).toLocaleDateString(lang === 'sl' ? 'sl' : 'en-GB', { dateStyle: 'long' })
+  const text = `${t.daily.message(day, right, game.deck.length, formatNumber(game.score, lang))}\n${row}\n${location.origin}`
+
+  async function share() {
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text })
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      // Cancelled or not allowed. The text can be selected by hand.
+    }
+  }
+
+  return (
+    <div className="ticket daily">
+      <h2>
+        <CalendarDays /> {t.daily.title}
+      </h2>
+      <p className="share-text">{text}</p>
+      <p className="help">{t.daily.legend}</p>
+      <p>
+        <b>{t.daily.run(run)}.</b> {t.daily.tomorrow}
+      </p>
+      <button type="button" className="primary" onClick={share}>
+        {copied ? <Check /> : <Share2 />}
+        {copied ? t.daily.copied : t.daily.share}
+      </button>
+    </div>
   )
 }

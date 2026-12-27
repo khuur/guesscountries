@@ -1,16 +1,18 @@
 import { Eye, KeyRound, LogIn, Plus, Users } from 'lucide-react'
 import type { Lang } from '../data/countries'
-import { countryByCode } from '../data/countries'
 import { flagUrl } from '../data/flags'
 import { describeSetup, formatNumber, type Strings } from '../i18n'
 import { useRooms, useWatch } from '../lib/api'
 import { MAX_PLAYERS } from '../lib/lobby'
+import { questionOf } from '../lib/question'
 import { isDecided, standingsOf } from '../lib/standings'
 import type { VersusError } from '../lib/useVersus'
 import { Avatar } from './Avatar'
 import { Bunting } from './Bunting'
 import { Names } from './Names'
+import { Series } from './Players'
 import { Review } from './Review'
+import { TeamRanking } from './VersusScreens'
 
 interface Props {
   t: Strings
@@ -119,12 +121,13 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
       )}
       {room && standings.length === 0 && <p className="intro">{t.rooms.notStarted}</p>}
       {room && room.startsIn > 0 && <p className="status">{t.rooms.startsIn(Math.ceil(room.startsIn / 1000))}</p>}
+      {room && <TeamRanking t={t} lang={lang} standings={standings} />}
       {room && standings.length > 0 && (
         <ol className="ranking">
-          {standings.map(({ id, name, place, score, results, finished, away }) => {
-            const now = finished ? null : countryByCode(room.deck[results.length]!)
+          {standings.map(({ id, name, place, score, results, finished, away, side }) => {
+            const now = finished ? null : questionOf(room.setup, room.deck, results.length)
             return (
-              <li key={id}>
+              <li key={id} className={side !== null ? `side side-${side}` : undefined}>
                 <span className="place">{place}</span>
                 <Avatar id={id} name={name} />
                 <div>
@@ -136,9 +139,9 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
                   <p className="now">
                     {now ? (
                       <>
-                        <img src={flagUrl(now.code)} alt="" />
+                        <img src={flagUrl(now.country.code)} alt="" />
                         <span>
-                          <Names country={now} quiz={room.setup.quiz} lang={lang} />
+                          <Names question={now} lang={lang} />
                         </span>
                       </>
                     ) : (
@@ -167,6 +170,7 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
           ))}
         </ul>
       )}
+      {room && <Series t={t} room={room} />}
       <div className="actions">
         {room && !error && room.players.length < MAX_PLAYERS && (
           <button type="button" className="primary" disabled={busy} onClick={onJoin}>
@@ -179,7 +183,7 @@ export function Watch({ t, lang, code, busy, onJoin, onBack }: WatchProps) {
         </button>
       </div>
       {room && standings.length > 0 && !playing && (
-        <Review t={t} lang={lang} quiz={room.setup.quiz} deck={room.deck} standings={standings} />
+        <Review t={t} lang={lang} setup={room.setup} deck={room.deck} standings={standings} />
       )}
     </section>
   )

@@ -1,11 +1,13 @@
 import { Check, X } from 'lucide-react'
-import { countryByCode, type Lang } from '../data/countries'
+import { nameOf, type Lang } from '../data/countries'
 import { flagUrl } from '../data/flags'
 import { formatNumber, type Strings } from '../i18n'
 import type { HintKind } from '../lib/game'
-import type { Quiz } from '../lib/setup'
+import { questionOf } from '../lib/question'
+import type { Setup } from '../lib/setup'
 import type { Standing } from '../lib/standings'
 import { Avatar } from './Avatar'
+import { useCountryPage } from './CountryPage'
 import { HINT_ICONS } from './Icon'
 import { Names } from './Names'
 
@@ -14,14 +16,15 @@ const KINDS = Object.keys(HINT_ICONS) as HintKind[]
 interface Props {
   t: Strings
   lang: Lang
-  quiz: Quiz
+  setup: Setup
   /** The questions, in the order in which everybody got them. */
   deck: string[]
   standings: Standing[]
 }
 
 /** What the pennants stand for: each question, and who knew the answer. */
-export function Review({ t, lang, quiz, deck, standings }: Props) {
+export function Review({ t, lang, setup, deck, standings }: Props) {
+  const openCountry = useCountryPage()
   // The legend explains only the icons that are in the table.
   const used = KINDS.filter((kind) => standings.some(({ hints }) => hints.some((kinds) => kinds.includes(kind))))
   return (
@@ -51,14 +54,21 @@ export function Review({ t, lang, quiz, deck, standings }: Props) {
             </tr>
           </thead>
           <tbody>
-            {deck.map(countryByCode).map((country, i) => (
-              <tr key={country.code}>
+            {deck.map((_, i) => questionOf(setup, deck, i)).map((question, i) => (
+              <tr key={question.country.code}>
                 <th scope="row">
                   <div>
                     <span>{i + 1}</span>
-                    <img src={flagUrl(country.code)} alt="" loading="lazy" />
+                    <button
+                      type="button"
+                      className="plain"
+                      aria-label={t.country.more(nameOf(question.right, lang))}
+                      onClick={() => openCountry(question.right)}
+                    >
+                      <img src={flagUrl(question.right)} alt="" loading="lazy" />
+                    </button>
                     <b>
-                      <Names country={country} quiz={quiz} lang={lang} />
+                      <Names question={question} lang={lang} />
                     </b>
                   </div>
                 </th>

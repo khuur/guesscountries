@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Player, Room } from './lobby'
 import { DEFAULT_SETUP } from './setup'
-import { isDecided, keepLeavers, outcomeOf, standingsOf } from './standings'
+import { isDecided, keepLeavers, outcomeOf, standingsOf, teamScores, winnerOf } from './standings'
 
 const player = (id: string, score: number, answered: number): Player => ({
   id,
@@ -14,6 +14,11 @@ const player = (id: string, score: number, answered: number): Player => ({
   tries: [],
   hints: [],
   score,
+  team: 0,
+  side: null,
+  boost: null,
+  wins: 0,
+  reaction: null,
 })
 const room = (...players: Player[]): Room => ({
   code: 'fox',
@@ -24,6 +29,7 @@ const room = (...players: Player[]): Room => ({
   setup: DEFAULT_SETUP,
   round: 1,
   deck: ['si', 'hr'],
+  teamWins: [0, 0],
   startsIn: 0,
   listed: true,
   spectators: true,
@@ -59,4 +65,17 @@ it('keeps the results of players who leave after the end', () => {
   expect(outcomeOf(standingsOf(room(before[0]!), leavers, null))).toBe('loss')
   expect(keepLeavers(before, 1, { ...room(before[0]!), round: 2 })).toEqual([])
   expect(keepLeavers(leavers, 1, room(...before))).toEqual([])
+})
+
+it('compares the averages of two teams', () => {
+  const teams = room(
+    { ...player('me', 100, 2), side: 0 },
+    { ...player('a', 400, 2), side: 0 },
+    { ...player('b', 300, 2), side: 1 },
+  )
+  const standings = standingsOf(teams, [], null)
+  expect(teamScores(standings).map(({ team, score }) => [team, score])).toEqual([[1, 300], [0, 250]])
+  expect(winnerOf(standings)).toEqual({ team: 1 })
+  expect(outcomeOf(standings)).toBe('loss')
+  expect(teamScores(standingsOf(room(player('me', 1, 2)), [], null))).toEqual([])
 })

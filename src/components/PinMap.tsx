@@ -3,7 +3,7 @@ import { zoom, zoomIdentity, type D3ZoomEvent, type ZoomTransform } from 'd3-zoo
 import { memo, use, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { COUNTRIES, countryByCode, nameOf, type Lang } from '../data/countries'
 import type { Strings } from '../i18n'
-import { regionKey, type Continent } from '../lib/setup'
+import { regionKey, type Region } from '../lib/setup'
 
 export interface Pin {
   code: string
@@ -14,9 +14,10 @@ export interface Pin {
 interface Props {
   t: Strings
   lang: Lang
-  regions: Continent[]
+  regions: Region[]
   pin: Pin | null
-  onPin: (pin: Pin) => void
+  /** Left out when the map only shows where a country is. */
+  onPin?: (pin: Pin) => void
   /** Countries already tried for this flag. */
   wrong: string[]
   /** The right country, once it is revealed. */
@@ -29,6 +30,8 @@ interface Shape {
   d: string
   center: number[]
   size: number
+  /** The country it is a part of when the territories are not in the game. */
+  of?: string
 }
 
 interface MapData {
@@ -55,7 +58,7 @@ const loadWorld = () => import('../data/maps/world.json')
 
 /** One continent has its own map. Other combinations use the world map. */
 const loaded = new Map<string, Promise<{ default: MapData }>>()
-function loadMap(regions: Continent[]): Promise<{ default: MapData }> {
+function loadMap(regions: Region[]): Promise<{ default: MapData }> {
   const load = LOADERS[regionKey(regions) as keyof typeof LOADERS] ?? loadWorld
   const key = load === loadWorld ? 'world' : regionKey(regions)
   if (!loaded.has(key)) loaded.set(key, load())
@@ -125,8 +128,11 @@ export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, mi
   const key = regionKey(regions)
   const { shapes, others, home } = useMemo(() => {
     const inGame = ({ code }: Shape) => regions.includes(countryByCode(code).continent)
-    const chosen = data.countries.filter(inGame)
     const rest = data.countries.filter((shape) => !inGame(shape))
+    const chosen = data.countries.filter(inGame).map((shape) => {
+      const parts = rest.filter(({ of }) => of === shape.code).map(({ d }) => d)
+      return parts.length ? { ...shape, d: shape.d + parts.join('') } : shape
+    })
     return {
       shapes: chosen,
       others: rest.map(({ d }) => d).join(''),
@@ -198,7 +204,7 @@ export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, mi
 
   function place(code: string, [x, y]: [number, number]) {
     if (answer || wrong.includes(code)) return
-    onPin({ code, x, y })
+    onPin?.({ code, x, y })
   }
 
   // Phone browsers move a tap to something clickable nearby, here often the next island. This is where the finger was.

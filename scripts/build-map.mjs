@@ -1,8 +1,8 @@
-// Draws the maps for "Pin on the map" from Natural Earth data (public domain).
+// Draws the maps for "Pin on the map" and the outlines for "Country shapes" from Natural Earth data (public domain).
 // Run `npm run map` after changing this file. The results are committed, so the build doesn't need it.
 import { writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { geoArea, geoAzimuthalEqualArea, geoConicConformal, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoConicConformal, geoContains, geoDistance, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { feature, merge } from 'topojson-client'
 import { presimplify, simplify } from 'topojson-simplify'
 
@@ -47,6 +47,12 @@ const SOUTH_AMERICA = {
 const OCEANIA = {
   '036': 'au', 242: 'fj', 296: 'ki', 584: 'mh', 583: 'fm', 520: 'nr', 554: 'nz', 585: 'pw', 598: 'pg',
   882: 'ws', '090': 'sb', 776: 'to', 798: 'tv', 548: 'vu',
+}
+/** Only on the map of the world. The other maps show them as land outside the game. */
+const TERRITORIES = {
+  304: 'gl', 234: 'fo', 248: 'ax', 292: 'gi', 832: 'je', 831: 'gg', 833: 'im', '060': 'bm', 630: 'pr', 850: 'vi',
+  '092': 'vg', 136: 'ky', 796: 'tc', 660: 'ai', 500: 'ms', 533: 'aw', 531: 'cw', 534: 'sx', 258: 'pf', 184: 'ck',
+  570: 'nu', 316: 'gu', '016': 'as', 580: 'mp', 238: 'fk', 344: 'hk', 446: 'mo', 574: 'nf',
 }
 
 // `fit` lists places at the edges of the map. `detail` is the smallest bump that is kept.
@@ -110,7 +116,7 @@ const MAPS = {
   },
   // Cut in the Bering Strait, so Russia stays in one piece.
   world: {
-    codes: { ...EUROPE, ...ASIA, ...AFRICA, ...NORTH_AMERICA, ...SOUTH_AMERICA, ...OCEANIA },
+    codes: { ...EUROPE, ...ASIA, ...AFRICA, ...NORTH_AMERICA, ...SOUTH_AMERICA, ...OCEANIA, ...TERRITORIES },
     projection: geoNaturalEarth1().rotate([-11, 0]),
     fit: [[-168, 0], [-169.5, 0], [190, 0], [0, 80], [-70, -56]],
     detail: 0.008,
@@ -140,9 +146,11 @@ const PARTS = {
   'Ashmore and Cartier Is.': 'au',
 }
 for (const name of Object.keys(PARTS)) inWorld(name)
+/** True for a part that is drawn with its country, because it isn't in the game under its own code. */
+const isPartOf = ({ id, properties }, code, codes) => PARTS[properties.name] === code && !(codes[id] && TERRITORIES[id])
 
 // Where most people live, for countries whose largest island is somewhere else or not in the data.
-const CENTRES = { ki: [173, 1.4], tv: [179.2, -8.5] }
+const CENTRES = { ki: [173, 1.4], tv: [179.2, -8.5], gi: [-5.35, 36.14] }
 
 const weighted = presimplify(world)
 const round = (n) => Math.round(n * 10) / 10
@@ -164,13 +172,13 @@ for (const [name, { codes, projection, fit, detail, maxZoom, tiny }] of Object.e
   for (const geometry of topology.objects.countries.geometries) {
     const code = codes[geometry.id]
     // Drawn together with the country it belongs to.
-    if (Object.values(codes).includes(PARTS[geometry.properties.name])) continue
+    if (Object.values(codes).some((owner) => isPartOf(geometry, owner, codes))) continue
     if (!code) {
       const d = path(feature(topology, geometry))
       if (d) land.push(d)
       continue
     }
-    const parts = topology.objects.countries.geometries.filter((g) => PARTS[g.properties.name] === code)
+    const parts = topology.objects.countries.geometries.filter((g) => isPartOf(g, code, codes))
     if (code === 'ua') parts.push({ type: 'MultiPolygon', arcs: crimea })
     const d = path(parts.length ? merge(topology, [geometry, ...parts]) : feature(topology, geometry)) ?? ''
 
@@ -182,11 +190,19 @@ for (const [name, { codes, projection, fit, detail, maxZoom, tiny }] of Object.e
       .reduce((a, b) => (geoArea(b) > geoArea(a) ? b : a))
     const [[x0, y0], [x1, y1]] = path.bounds(main)
     const center = CENTRES[code] ? projection(CENTRES[code]) : path.centroid(main)
-    countries.push({ code, d, center: center.map(round), size: round(Math.max(x1 - x0, y1 - y0)) })
+    countries.push({
+      code,
+      d,
+      center: center.map(round),
+      size: round(Math.max(x1 - x0, y1 - y0)),
+      // Without the territories in the game it is drawn as a part of this country.
+      ...(PARTS[geometry.properties.name] && { of: PARTS[geometry.properties.name] }),
+    })
   }
-  // The data leaves out Tuvalu.
-  if (Object.values(codes).includes('tv')) {
-    countries.push({ code: 'tv', d: '', center: projection(CENTRES.tv).map(round), size: 0 })
+  // The data leaves out Tuvalu and Gibraltar.
+  for (const code of ['tv', 'gi']) {
+    if (!Object.values(codes).includes(code)) continue
+    countries.push({ code, d: '', center: projection(CENTRES[code]).map(round), size: 0 })
   }
 
   const missing = Object.values(codes).filter((code) => !countries.some((c) => c.code === code))
@@ -198,3 +214,81 @@ for (const [name, { codes, projection, fit, detail, maxZoom, tiny }] of Object.e
   const dots = countries.filter((c) => c.size < tiny).map((c) => c.code)
   console.log(`${name}: ${countries.length} countries, height ${height}, ${Math.round(json.length / 1024)} kB, dots: ${dots}`)
 }
+
+// The outline of each country on its own, as [width, height, path], in a box of this size.
+const BOX = 500
+/** Enough to look right in half a screen. */
+const MAX_POINTS = 170
+/** Below this the data shows hardly more than a blob. */
+const MIN_POINTS = 24
+const MAX_PIECES = 30
+
+/** Below this share of the box it is only a few dots in the sea. */
+const MIN_AREA = 0.07
+const ALL = { ...MAPS.world.codes }
+const levels = [0, 0.00003, 0.0001, 0.0002, 0.0004, 0.0008, 0.0015, 0.003, 0.006, 0.012, 0.025, 0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3].map((detail) =>
+  detail ? simplify(weighted, detail) : world,
+)
+const polygonsOf = ({ geometry }) =>
+  (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates).map((coordinates) => ({
+    type: 'Polygon',
+    coordinates,
+  }))
+const pointsOf = (polygons) => polygons.reduce((sum, { coordinates }) => sum + coordinates.flat().length, 0)
+
+/** The biggest piece and what lies near it. France without Guiana, the United States without Alaska. */
+function mainland(polygons, code) {
+  const main = polygons.reduce((a, b) => (geoArea(b) > geoArea(a) ? b : a))
+  const middle = geoCentroid(main)
+  const reach = Math.max(...main.coordinates[0].map((point) => geoDistance(point, middle)))
+  return polygons
+    .filter((polygon) => {
+      if (polygon === main) return true
+      const far = geoDistance(geoCentroid(polygon), middle)
+      if (['fr', 'no', 'us'].includes(code)) return far < reach
+      return far < 1.2 * reach + 0.05 || geoArea(polygon) > 0.1 * geoArea(main)
+    })
+    .sort((a, b) => geoArea(b) - geoArea(a))
+    .slice(0, MAX_PIECES)
+}
+
+const outlines = {}
+const without = []
+for (const [id, code] of Object.entries(ALL)) {
+  if (TERRITORIES[id]) continue
+  const find = (topology) =>
+    topology.objects.countries.geometries.find((g) => g.id === id && (TERRITORIES[id] || !PARTS[g.properties.name]))
+  if (!find(world)) {
+    without.push(code)
+    continue
+  }
+  const shapeAt = (topology) => {
+    const parts = topology.objects.countries.geometries.filter((g) => isPartOf(g, code, ALL))
+    if (code === 'ua') parts.push({ type: 'MultiPolygon', arcs: crimea })
+    const whole = parts.length
+      ? { type: 'Feature', geometry: merge(topology, [find(topology), ...parts]) }
+      : feature(topology, find(topology))
+    return mainland(polygonsOf(whole).filter(({ coordinates }) => coordinates[0].length > 3), code)
+  }
+  const full = shapeAt(world)
+  if (pointsOf(full) < MIN_POINTS) {
+    without.push(code)
+    continue
+  }
+  const polygons = levels.map(shapeAt).find((shape) => pointsOf(shape) <= MAX_POINTS + 3 * shape.length)
+  if (!polygons) throw new Error(`Too detailed: ${code}`)
+  const geometry = { type: 'MultiPolygon', coordinates: polygons.map(({ coordinates }) => coordinates) }
+  const [x, y] = geoCentroid(geometry)
+  const projection = geoAzimuthalEqualArea().rotate([-x, -y]).fitExtent([[0, 0], [BOX, BOX]], geometry)
+  const [[left, top], [right, bottom]] = geoPath(projection).bounds(geometry)
+  const [tx, ty] = projection.translate()
+  projection.translate([tx - left, ty - top])
+  if (geoPath(projection).area(geometry) < MIN_AREA * (right - left) * (bottom - top)) {
+    without.push(code)
+    continue
+  }
+  outlines[code] = [Math.round(right - left), Math.round(bottom - top), geoPath(projection).digits(0)(geometry)]
+}
+const json = JSON.stringify(outlines)
+writeFileSync(new URL('../src/data/outlines.json', import.meta.url), json)
+console.log(`outlines: ${Object.keys(outlines).length}, ${Math.round(json.length / 1024)} kB, without: '${without.sort().join(' ')}'`)

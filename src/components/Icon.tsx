@@ -1,5 +1,13 @@
 import {
+  ArrowLeftRight,
   Building2,
+  CopyCheck,
+  Dices,
+  Fence,
+  Puzzle,
+  Scale,
+  SearchCheck,
+  Shapes,
   CaseSensitive,
   Flag,
   Heart,
@@ -14,7 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { HintKind } from '../lib/game'
-import type { Rules } from '../lib/setup'
+import type { Quiz, Rules } from '../lib/setup'
 
 export const RULE_ICONS: Record<Rules, LucideIcon> = {
   classic: Target,
@@ -32,4 +40,17 @@ export const HINT_ICONS: Record<HintKind, LucideIcon> = {
   letters: CaseSensitive,
   options: ListChecks,
   name: Tag,
+  half: CopyCheck,
+  one: Puzzle,
+}
+
+export const QUIZ_ICONS: Record<Quiz, LucideIcon> = {
+  flags: Flag,
+  capitals: Landmark,
+  lookalikes: ArrowLeftRight,
+  pick: SearchCheck,
+  shapes: Shapes,
+  neighbours: Fence,
+  bigger: Scale,
+  mixed: Dices,
 }

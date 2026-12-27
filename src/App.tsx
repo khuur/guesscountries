@@ -1,21 +1,42 @@
+import { RefreshCw } from 'lucide-react'
 import { useEffect, useReducer, useState, type CSSProperties } from 'react'
+import { NewBadges } from './components/Badges'
+import { CountryProvider } from './components/CountryPage'
 import { AskProvider, useAsk } from './components/Dialogs'
+import { Extras } from './components/Extras'
 import { Header, type Tab } from './components/Header'
 import { Home } from './components/Home'
 import { LobbyForm } from './components/LobbyForm'
 import { Play } from './components/Play'
+import { ReactionBubbles, ReactionMenu } from './components/Reactions'
 import { Results } from './components/Results'
 import { Rooms, Watch } from './components/Rooms'
 import { Statistics } from './components/Statistics'
+import { Study } from './components/Study'
 import { Countdown, VersusResults, WaitingRoom } from './components/VersusScreens'
 import { countryByCode, type Lang } from './data/countries'
 import { STRINGS } from './i18n'
+import { DAILY_SETUP, dailyDeck, dayOf, saveDay } from './lib/daily'
 import { newDeck, shuffle } from './lib/deck'
 import { hasClock, reducer, START_MS } from './lib/game'
-import { bestKey, inOrder, type Setup } from './lib/setup'
-import { loadBests, loadLang, loadName, loadSetup, saveBests, saveLang, saveSetup } from './lib/storage'
+import { learnDeck, topicOf } from './lib/learn'
+import { bestKey, inOrder, MORE_QUIZZES, tidy, type Quiz, type Setup } from './lib/setup'
+import {
+  loadBests,
+  loadDaily,
+  loadLang,
+  loadName,
+  loadSetup,
+  saveBests,
+  saveDaily,
+  saveLang,
+  saveSetup,
+} from './lib/storage'
+import { useTheme } from './lib/theme'
+import { useBadges } from './lib/useBadges'
 import { useStats } from './lib/useStats'
 import { restoreVersus, useVersus } from './lib/useVersus'
+import { useNewVersion } from './lib/version'
 
 const savedVersus = restoreVersus()
 
@@ -24,6 +45,8 @@ const invitation = new URLSearchParams(location.search).get('join')
 if (invitation !== null) history.replaceState(null, '', location.pathname)
 
 type LobbyFormState = { mode: 'host' | 'join'; code: string } | null
+
+const tabOf = (quiz: Quiz): Tab => (quiz === 'flags' || quiz === 'capitals' ? quiz : 'more')
 
 export function App() {
   const [lang, setLang] = useState<Lang>(loadLang)
@@ -45,12 +68,20 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   )
   /** The code of the room being watched. */
   const [watching, setWatching] = useState<string | null>(null)
+  const [studying, setStudying] = useState(false)
+  /** What was chosen last under "More games". */
+  const [other, setOther] = useState<Quiz>(MORE_QUIZZES.includes(setup.quiz) ? setup.quiz : MORE_QUIZZES[0]!)
+  const [daily, setDaily] = useState(loadDaily)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [theme, switchTheme] = useTheme()
+  const newVersion = useNewVersion()
   const versus = useVersus(savedVersus, game, dispatch)
   const { stats, addOutcome, reset } = useStats(game)
   const t = STRINGS[lang]
 
-  const quiz = tab === 'stats' || tab === 'rooms' ? setup.quiz : tab
-  const visibleGame = versus.active || (!form && game?.setup.quiz === tab) ? game : null
+  const quiz = tab === 'stats' || tab === 'rooms' ? setup.quiz : tab === 'more' ? other : tab
+  const visibleGame = versus.active || (!form && !studying && game && tabOf(game.setup.quiz) === tab) ? game : null
+  const { badges, fresh, seen, reset: resetBadges } = useBadges(stats, game, daily?.run ?? 0)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -59,10 +90,15 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   }, [lang, t])
   useEffect(() => saveSetup(setup), [setup])
   useEffect(() => saveBests(bests), [bests])
+  useEffect(() => saveDaily(daily), [daily])
+  // After every step, so the one attempt goes on where it stopped.
+  useEffect(() => {
+    if (game?.daily) setDaily((old) => saveDay(old, game))
+  }, [game])
 
   // Each screen starts at the top, wherever the button that opened it was.
   const screenId = [
-    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : `${tab} ${watching}`,
+    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : `${tab} ${watching} ${studying}`,
     versus.startsAt !== null,
     visibleGame && (visibleGame.phase === 'over' ? 'over' : 'play'),
   ].join()
@@ -102,18 +138,58 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     })
   }
 
-  function practise(codes: string[], chosen: Setup) {
+  function practise(codes: string[], chosen: Setup, learning = false) {
     dispatch({
       type: 'start',
       id: String(Date.now()),
       // The map shows only the continents that are needed.
-      setup: { ...chosen, rules: 'classic', regions: inOrder(codes.map((code) => countryByCode(code).continent)) },
+      setup: tidy({
+        ...chosen,
+        rules: 'classic',
+        regions: inOrder(codes.map((code) => countryByCode(code).continent)),
+      }),
       deck: shuffle(codes),
       bestKey: null,
       bestBefore: 0,
+      learning,
     })
+    show(tabOf(chosen.quiz))
+  }
+
+  /** A round with what this player doesn't know yet. */
+  function learn(chosen: Setup) {
+    const codes = learnDeck(stats, chosen)
+    if (codes.length) return practise(codes, chosen, true)
+    dispatch({ type: 'quit' })
+    setNotice(t.learn.none)
+  }
+
+  /** The one game of the day: from the start, from where it stopped, or its result. */
+  function playDaily() {
+    const today = dayOf(new Date())
+    if (daily?.date === today) dispatch({ type: 'resume', game: daily.game })
+    else {
+      dispatch({
+        type: 'start',
+        id: `daily-${today}`,
+        setup: DAILY_SETUP,
+        deck: dailyDeck(today),
+        bestKey: null,
+        bestBefore: 0,
+        daily: today,
+      })
+    }
+    show('flags')
+  }
+
+  /** Goes to a tab and closes whatever was open over it. */
+  function show(next: Tab) {
+    versus.clearError()
+    setNotice(null)
     setForm(null)
-    setTab(chosen.quiz)
+    setWatching(null)
+    setStudying(false)
+    setTab(next)
   }
 
   /** Returns false when the player decides to stay in the lobby. */
@@ -129,9 +205,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   async function goHome() {
     if (!(await leaveVersus())) return
     dispatch({ type: 'quit' })
-    setForm(null)
-    setWatching(null)
-    setTab('flags')
+    show('flags')
     window.scrollTo(0, 0)
   }
 
@@ -176,7 +250,11 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
         />
       )
     }
-    return <Play t={t} lang={lang} game={game} dispatch={dispatch} onQuit={leaveVersus} standings={versus.standings} />
+    return (
+      <Play t={t} lang={lang} game={game} dispatch={dispatch} onQuit={leaveVersus} standings={versus.standings}>
+        <ReactionMenu t={t} onReact={versus.react} />
+      </Play>
+    )
   }
 
   function screen() {
@@ -189,7 +267,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           lang={lang}
           mode={form.mode}
           code={form.code}
-          setup={{ ...setup, rules: 'versus' }}
+          setup={tidy({ ...setup, rules: 'versus' })}
           versus={versus}
           onEntered={() => {
             setForm(null)
@@ -197,6 +275,17 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           }}
           onWatch={watch}
           onBack={() => setForm(null)}
+        />
+      )
+    }
+    if (studying) {
+      return (
+        <Study
+          t={t}
+          lang={lang}
+          region={setup.regions[0]!}
+          side={quiz === 'capitals' ? 'capitals' : 'flags'}
+          onBack={() => setStudying(false)}
         />
       )
     }
@@ -232,27 +321,35 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           lang={lang}
           stats={stats}
           bests={bests}
+          badges={badges}
           setup={setup}
           onPractise={(codes, chosenQuiz) => practise(codes, { ...setup, quiz: chosenQuiz })}
           onReset={async () => {
             if (!(await ask(t.stats.confirmReset, t.stats.delete))) return
             reset()
+            resetBadges()
             setBests({})
+            setDaily((old) => old && { ...old, run: 0 })
           }}
         />
       )
     }
     if (!visibleGame) {
-      const chosen: Setup = { ...setup, quiz }
+      const chosen = tidy({ ...setup, quiz })
+      const today = daily?.date === dayOf(new Date()) ? daily : null
+      const topic = topicOf(chosen)
       return (
         <Home
           t={t}
           lang={lang}
           setup={chosen}
           best={bests[bestKey(chosen)]}
-          notice={versus.error && t.versus.errors[versus.error]}
+          notice={versus.error ? t.versus.errors[versus.error] : notice}
+          chooseQuiz={tab === 'more'}
           onSetup={(next) => {
             versus.clearError()
+            setNotice(null)
+            if (tab === 'more') setOther(next.quiz)
             setSetup(next)
           }}
           onStart={() => {
@@ -261,11 +358,19 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
             if (setup.rules === 'versus') setForm({ mode: 'host', code: '' })
             else start(chosen)
           }}
-          onRooms={() => {
-            versus.clearError()
-            setTab('rooms')
-          }}
-        />
+          onRooms={() => show('rooms')}
+        >
+          <Extras
+            t={t}
+            daily={today}
+            onDaily={playDaily}
+            onLearn={topic && topic !== 'bigger' ? () => learn(chosen) : undefined}
+            onStudy={() => {
+              setNotice(null)
+              setStudying(true)
+            }}
+          />
+        </Home>
       )
     }
     if (visibleGame.phase === 'over') {
@@ -274,10 +379,19 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           t={t}
           lang={lang}
           game={visibleGame}
+          daily={daily}
           onAgain={() =>
-            visibleGame.bestKey ? start(visibleGame.setup) : practise(visibleGame.deck, visibleGame.setup)
+            visibleGame.learning
+              ? learn(tidy({ ...setup, quiz: visibleGame.setup.quiz }))
+              : visibleGame.bestKey
+                ? start(visibleGame.setup)
+                : practise(visibleGame.deck, visibleGame.setup)
           }
-          onPractise={(codes) => practise(codes, visibleGame.setup)}
+          onPractise={
+            ['bigger', 'mixed'].includes(visibleGame.setup.quiz)
+              ? undefined
+              : (codes) => practise(codes, visibleGame.setup)
+          }
           onHome={() => dispatch({ type: 'quit' })}
         />
       )
@@ -287,39 +401,56 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
 
   // On phones the game takes the whole space above the keyboard, see "The game on phones" in styles.css.
   const playing = visibleGame !== null && visibleGame.phase !== 'over' && versus.startsAt === null
-  const rules = versus.active || form || tab === 'rooms' ? 'versus' : visibleGame ? visibleGame.setup.rules : tab !== 'stats' && setup.rules
+  const rules =
+    versus.active || form || tab === 'rooms'
+      ? 'versus'
+      : visibleGame
+        ? visibleGame.setup.rules
+        : tab !== 'stats' && setup.rules
   // In time attack the sky turns to sunset as the clock runs down.
   const dusk = visibleGame?.setup.rules === 'time' ? 1 - Math.min(1, visibleGame.timeLeft / START_MS) : 0
 
   return (
-    <div
-      className="app"
-      data-rules={rules || undefined}
-      data-playing={playing || undefined}
-      style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}
-    >
-      <Header
-        t={t}
-        lang={lang}
-        tab={form || versus.active ? null : tab}
-        hideTabs={versus.active}
-        onLang={setLang}
-        onHome={goHome}
-        onTab={(next) => {
-          versus.clearError()
-          setForm(null)
-          setWatching(null)
-          setTab(next)
-        }}
-      />
-      <main>
-        {versus.active && versus.offline && versus.room && (
-          <p className="offline" role="status">
-            {t.versus.offline}
-          </p>
-        )}
-        {screen()}
-      </main>
-    </div>
+    <CountryProvider t={t} lang={lang} stats={stats}>
+      <div
+        className="app"
+        data-rules={rules || undefined}
+        data-playing={playing || undefined}
+        style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}
+      >
+        <Header
+          t={t}
+          lang={lang}
+          tab={form || versus.active ? null : tab}
+          hideTabs={versus.active}
+          theme={theme}
+          onTheme={switchTheme}
+          onLang={setLang}
+          onHome={goHome}
+          onTab={show}
+        />
+        <main>
+          {/* Never in the middle of a question. In a room the reload keeps the player's seat. */}
+          {newVersion && !playing && versus.startsAt === null && (
+            <p className="new-version" role="status">
+              <span>{t.newVersion}</span>
+              <button type="button" className="primary" onClick={() => location.reload()}>
+                <RefreshCw />
+                {t.refresh}
+              </button>
+            </p>
+          )}
+          {versus.active && versus.offline && versus.room && (
+            <p className="offline" role="status">
+              {t.versus.offline}
+            </p>
+          )}
+          {screen()}
+        </main>
+        {versus.active && versus.room && <ReactionBubbles t={t} players={versus.room.players} />}
+        {/* After the game, so nothing covers a question. */}
+        <NewBadges t={t} badges={playing ? [] : fresh} onSeen={seen} />
+      </div>
+    </CountryProvider>
   )
 }

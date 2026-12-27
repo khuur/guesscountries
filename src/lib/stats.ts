@@ -1,6 +1,7 @@
 import { countriesIn } from './deck'
 import type { Result } from './game'
-import type { Continent, Quiz } from './setup'
+import type { Topic } from './question'
+import type { Region } from './setup'
 
 export interface Tally {
   right: number
@@ -15,19 +16,20 @@ export interface Stats {
   games: number
   bestStreak: number
   versus: Record<Outcome, number>
-  /** By quiz and country, e.g. "flags:si". */
+  /** By topic and country, e.g. "flags:si". */
   tallies: Record<string, Tally>
 }
 
 export const NO_STATS: Stats = { games: 0, bestStreak: 0, versus: { win: 0, loss: 0, draw: 0 }, tallies: {} }
 
-export const tallyOf = (stats: Stats, quiz: Quiz, code: string): Tally | undefined => stats.tallies[`${quiz}:${code}`]
+export const tallyOf = (stats: Stats, topic: Topic, code: string): Tally | undefined => stats.tallies[`${topic}:${code}`]
 
-export function addResults(stats: Stats, quiz: Quiz, results: Result[], bestStreak: number): Stats {
+/** Mixed games ask about several topics, so each result comes with its own. */
+export function addResults(stats: Stats, results: (Result & { topic: Topic })[], bestStreak: number): Stats {
   const tallies = { ...stats.tallies }
-  for (const { code, correct } of results) {
-    const old = tallies[`${quiz}:${code}`] ?? { right: 0, wrong: 0, known: false }
-    tallies[`${quiz}:${code}`] = {
+  for (const { topic, code, correct } of results) {
+    const old = tallies[`${topic}:${code}`] ?? { right: 0, wrong: 0, known: false }
+    tallies[`${topic}:${code}`] = {
       right: old.right + (correct ? 1 : 0),
       wrong: old.wrong + (correct ? 0 : 1),
       known: correct,
@@ -47,9 +49,9 @@ export function totals(stats: Stats): { right: number; asked: number } {
 }
 
 /** Countries missed at least once, the lowest share of right answers first. */
-export function hardest(stats: Stats, quiz: Quiz, regions: readonly Continent[], count: number): string[] {
+export function hardest(stats: Stats, topic: Topic, regions: readonly Region[], count: number): string[] {
   return countriesIn(regions)
-    .map(({ code }) => ({ code, tally: tallyOf(stats, quiz, code) }))
+    .map(({ code }) => ({ code, tally: tallyOf(stats, topic, code) }))
     .filter((item): item is { code: string; tally: Tally } => (item.tally?.wrong ?? 0) > 0)
     .sort((a, b) => {
       const share = ({ tally }: { tally: Tally }) => tally.right / (tally.right + tally.wrong)

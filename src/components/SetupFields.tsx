@@ -1,27 +1,52 @@
+import { Lightbulb, LightbulbOff, UserRound, Users } from 'lucide-react'
 import type { Strings } from '../i18n'
-import { ANSWERS, CONTINENTS, hasRounds, isWorld, LENGTHS, QUIZZES, toggleRegion, type Answer, type Length, type Quiz, type Setup } from '../lib/setup'
+import {
+  ANSWERS,
+  canPin,
+  hasRounds,
+  isWorld,
+  LENGTHS,
+  limitsOf,
+  QUIZZES,
+  regionsFor,
+  SECONDS,
+  tidy,
+  toggleRegion,
+  TRY_COUNTS,
+  wholeWorld,
+  type Answer,
+  type Length,
+  type Quiz,
+  type Seconds,
+  type Setup,
+  type Tries,
+} from '../lib/setup'
 import { Choice } from './Choice'
 
 interface Props {
   t: Strings
   setup: Setup
-  /** In a lobby there are no tabs to choose flags or capitals. */
-  withQuiz?: boolean
+  /** In a room there are no tabs to choose what to guess, and the leader also decides about the rules. */
+  inRoom?: boolean
   /** Left out for those who may only look. */
   onSetup?: (setup: Setup) => void
 }
 
-export function SetupFields({ t, setup, withQuiz, onSetup }: Props) {
-  const { regions } = setup
+export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
+  const { quiz, regions } = setup
+  const { seconds, hints, tries, teams } = limitsOf(setup)
   const world = isWorld(regions)
+  const change = onSetup && ((part: Partial<Setup>) => onSetup(tidy({ ...setup, ...part })))
+  const tapping = quiz === 'pick' || quiz === 'bigger'
   return (
     <>
-      {withQuiz && (
+      {inRoom && (
         <Choice<Quiz>
           label={t.game}
-          value={setup.quiz}
-          options={QUIZZES.map((value) => ({ value, label: t.tabs[value] }))}
-          onChange={onSetup && ((quiz) => onSetup({ ...setup, quiz }))}
+          wrap
+          value={quiz}
+          options={QUIZZES.map((value) => ({ value, label: t.quiz[value].name }))}
+          onChange={change && ((next) => change({ quiz: next }))}
         />
       )}
       <div className="field">
@@ -32,37 +57,77 @@ export function SetupFields({ t, setup, withQuiz, onSetup }: Props) {
           <button
             type="button"
             aria-pressed={world}
-            disabled={!onSetup}
-            onClick={() => onSetup?.({ ...setup, regions: CONTINENTS })}
+            disabled={!change}
+            onClick={() => change?.({ regions: wholeWorld(regions) })}
           >
             {t.world}
           </button>
-          {CONTINENTS.map((region) => (
+          {regionsFor(quiz).map((region) => (
             <button
               key={region}
               type="button"
-              aria-pressed={!world && regions.includes(region)}
-              disabled={!onSetup}
-              onClick={() => onSetup?.({ ...setup, regions: toggleRegion(regions, region) })}
+              aria-pressed={(!world || region === 'territories') && regions.includes(region)}
+              disabled={!change}
+              onClick={() => change?.({ regions: toggleRegion(regions, region) })}
             >
               {t.region[region]}
             </button>
           ))}
         </div>
       </div>
-      <Choice<Answer>
-        label={t.how}
-        value={setup.answer}
-        options={ANSWERS.map((value) => ({ value, label: t.answer[value] }))}
-        onChange={onSetup && ((answer) => onSetup({ ...setup, answer }))}
-      />
+      {canPin(quiz) && (
+        <Choice<Answer>
+          label={t.how}
+          value={setup.answer}
+          options={ANSWERS.map((value) => ({ value, label: t.answer[value] }))}
+          onChange={change && ((answer) => change({ answer }))}
+        />
+      )}
       {hasRounds(setup.rules) && (
         <Choice<Length>
           label={t.length}
           value={setup.length}
           options={LENGTHS.map((value) => ({ value, label: value === 'all' ? t.all : String(value) }))}
-          onChange={onSetup && ((length) => onSetup({ ...setup, length }))}
+          onChange={change && ((length) => change({ length }))}
         />
+      )}
+      {inRoom && (
+        <>
+          <Choice<Seconds>
+            label={t.limits.seconds}
+            value={seconds}
+            options={SECONDS.map((value) => ({ value, label: String(value) }))}
+            onChange={change && ((value) => change({ seconds: value }))}
+          />
+          {!tapping && (
+            <Choice<Tries>
+              label={t.limits.tries}
+              value={tries}
+              options={TRY_COUNTS.map((value) => ({ value, label: value === 1 ? t.limits.oneTry : t.limits.threeTries }))}
+              onChange={change && ((value) => change({ tries: value }))}
+            />
+          )}
+          {quiz !== 'bigger' && (
+            <Choice
+              label={t.limits.hints}
+              value={hints ? 'on' : 'off'}
+              options={[
+                { value: 'on', label: t.limits.on, icon: <Lightbulb /> },
+                { value: 'off', label: t.limits.off, icon: <LightbulbOff /> },
+              ]}
+              onChange={change && ((value) => change({ hints: value === 'on' }))}
+            />
+          )}
+          <Choice
+            label={t.limits.teams}
+            value={teams ? 'two' : 'solo'}
+            options={[
+              { value: 'solo', label: t.limits.solo, icon: <UserRound /> },
+              { value: 'two', label: t.limits.two, icon: <Users /> },
+            ]}
+            onChange={change && ((value) => change({ teams: value === 'two' }))}
+          />
+        </>
       )}
     </>
   )

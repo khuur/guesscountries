@@ -1,17 +1,44 @@
 import type { Lang } from './data/countries'
+import type { Badge } from './lib/badges'
 import type { HintKind } from './lib/game'
-import type { LobbyError } from './lib/lobby'
-import { isWorld, type Answer, type Continent, type Quiz, type Rules, type Setup } from './lib/setup'
+import type { LobbyError, Reaction } from './lib/lobby'
+import type { Measure, Topic } from './lib/question'
+import { canPin, isWorld, limitsOf, type Answer, type Quiz, type Region, type Rules, type Setup } from './lib/setup'
 
 const en = {
   title: 'Guess the country',
   toHome: 'Guess the country, first page',
-  tabs: { flags: 'Flags', capitals: 'Capitals', rooms: 'Rooms', stats: 'Statistics' },
+  tabs: { flags: 'Flags', capitals: 'Capitals', more: 'More games', rooms: 'Rooms', stats: 'Statistics' },
   language: 'Language',
   cancel: 'Cancel',
   close: 'Close',
 
-  homeTitle: { flags: 'Whose flag is this?', capitals: 'What is its capital?' } satisfies Record<Quiz, string>,
+  dark: 'Dark colours',
+  light: 'Light colours',
+  newVersion: 'There is a new version of the game.',
+  refresh: 'Refresh',
+
+  homeTitle: {
+    flags: 'Whose flag is this?',
+    capitals: 'What is its capital?',
+    lookalikes: 'Chad or Romania?',
+    pick: 'Which flag is it?',
+    shapes: 'Whose outline is this?',
+    neighbours: 'Who lives next door?',
+    bigger: 'Which is bigger?',
+    mixed: 'A bit of everything',
+  } satisfies Record<Quiz, string>,
+  quiz: {
+    flags: { name: 'Flags', text: 'See a flag, name the country.' },
+    capitals: { name: 'Capitals', text: 'See a country, name its capital.' },
+    lookalikes: { name: 'Look-alike flags', text: 'Only the ones that are easy to mix up.' },
+    pick: { name: 'Pick the flag', text: 'See the name, find its flag among six.' },
+    shapes: { name: 'Country shapes', text: 'Only the outline, without a map.' },
+    neighbours: { name: 'Neighbours', text: 'Name every country across the border.' },
+    bigger: { name: 'Which is bigger?', text: 'Two countries: more people, or more land?' },
+    mixed: { name: 'Mixed', text: 'Flags, capitals, shapes and the map in turn.' },
+  } satisfies Record<Quiz, { name: string; text: string }>,
+  chooseQuiz: 'What to guess',
   where: 'Where',
   whereHelp: 'one or several',
   world: 'World',
@@ -22,7 +49,8 @@ const en = {
     northAmerica: 'North America',
     southAmerica: 'South America',
     oceania: 'Oceania',
-  } satisfies Record<Continent, string>,
+    territories: 'Territories',
+  } satisfies Record<Region, string>,
   how: 'How you answer',
   answer: { type: 'Type it', pin: 'Pin on the map' } satisfies Record<Answer, string>,
   game: 'Game',
@@ -52,8 +80,8 @@ const en = {
   ask: {
     flags: { type: 'Which country is this?', pin: 'Find this country on the map' },
     capitals: { type: 'What is the capital of this country?', pin: 'Which country has this capital?' },
-  } satisfies Record<Quiz, Record<Answer, string>>,
-  placeholder: { flags: 'Country name', capitals: 'Capital city' } satisfies Record<Quiz, string>,
+  } satisfies Record<'flags' | 'capitals', Record<Answer, string>>,
+  placeholder: { flags: 'Country name', capitals: 'Capital city' } satisfies Record<'flags' | 'capitals', string>,
   check: 'Check',
   go: 'Go',
   mapLabel: 'Map',
@@ -69,6 +97,22 @@ const en = {
     (multiplier ? `, × ${multiplier} for your streak` : '') +
     (speed ? `, + ${speed} for speed` : ''),
 
+  ask2: {
+    pick: 'Which flag belongs to',
+    shapes: 'Which country has this outline?',
+    neighbours: 'Which countries border',
+    bigger: { people: 'Which country has more people?', land: 'Which country has more land?' } satisfies Record<Measure, string>,
+  },
+  outlineAlt: 'The outline of the country you have to guess',
+  neighbourPlaceholder: 'A neighbour',
+  foundNeighbours: (found: number, all: number) => `Found ${found} of ${all}`,
+  foundOne: (name: string, left: number) => `${name}, yes! ${left} to go.`,
+  wrongShape: (name: string) => `It isn’t ${name}.`,
+  wrongNeighbour: (name: string) => `${name} is not a neighbour.`,
+  pickFlag: (n: number) => `Flag ${n}`,
+  people: (number: string) => `${number} people`,
+  land: (number: string) => `${number} km²`,
+
   oneTry: 'Only one try!',
   hints: 'Hints',
   hint: {
@@ -80,6 +124,8 @@ const en = {
     letters: 'Letters',
     options: 'Five options',
     name: 'Country name',
+    half: 'Half the flags',
+    one: 'One of them',
   } satisfies Record<HintKind, string>,
   noNeighbours: 'None. It is surrounded by the sea.',
   capitalBlocked: 'The capital would give away the answer',
@@ -95,13 +141,78 @@ const en = {
   unknown: {
     flags: 'No country found. Check the spelling, this try doesn’t count.',
     capitals: 'No capital found. Check the spelling, this try doesn’t count.',
-  } satisfies Record<Quiz, string>,
+  } satisfies Record<'flags' | 'capitals', string>,
   correct: 'Correct!',
   correctTypo: 'Correct, but watch the spelling.',
   missed: 'The answer is',
+  missedNeighbours: 'The neighbours are',
   capitalIs: 'Capital',
   countryIs: 'Country',
   points: (points: number) => `+${points}`,
+
+  daily: {
+    title: 'Daily challenge',
+    text: 'Ten flags, the same for everybody.',
+    start: 'Play today’s flags',
+    resume: 'Go on with today’s flags',
+    done: (right: number, all: number) => `Today: ${right} of ${all}`,
+    pause: 'Leave, go on later',
+    run: (days: number) => (days === 1 ? '1 day in a row' : `${days} days in a row`),
+    share: 'Share the result',
+    copied: 'Result copied',
+    tomorrow: 'New flags come tomorrow.',
+    legend: 'Green: at once. Yellow: with a hint or more tries. Red: missed.',
+    message: (date: string, right: number, all: number, points: string) =>
+      `Guess the country, ${date}: ${right}/${all}, ${points} points`,
+  },
+  learn: {
+    title: 'Learn the weak ones',
+    text: 'What you missed comes back until you know it.',
+    none: 'You always get these right. Choose more continents, or another game.',
+    done: 'Learned!',
+    result: (count: number) => `Countries in this round: ${count}. You now got each one right without help.`,
+    capped: 'That was a long round. The rest can wait for the next one.',
+    again: 'Learn more',
+  },
+  study: {
+    title: 'Flash cards',
+    text: 'No points and no clock.',
+    back: 'Back',
+    show: 'Show the answer',
+    next: 'Next card',
+    previous: 'Previous card',
+    shuffle: 'Shuffle',
+    what: 'On the card',
+  },
+  country: {
+    capital: 'Capital',
+    neighbours: 'Neighbours',
+    noNeighbours: 'None, it is surrounded by the sea.',
+    people: 'People',
+    land: 'Area',
+    fact: 'Good to know',
+    yours: 'Your answers',
+    more: (name: string) => `More about ${name}`,
+  },
+  badges: {
+    title: 'Badges',
+    earned: (count: number, all: number) => `${count} of ${all}`,
+    fresh: 'New badge!',
+    perfect: (place: string) => ({ name: place, text: `All flags or capitals of this group without a mistake (${place}, length “All”).` }),
+    list: {
+      streak10: { name: '10 in a row', text: 'Ten correct answers in a row.' },
+      streak25: { name: '25 in a row', text: 'Twenty-five correct answers in a row.' },
+      known50: { name: '50 flags', text: 'Know 50 flags.' },
+      known100: { name: '100 flags', text: 'Know 100 flags.' },
+      knownAll: { name: 'All flags', text: 'Know every flag in the world.' },
+      survivor: { name: 'Survivor', text: '25 correct answers in Three lives.' },
+      sprinter: { name: 'Sprinter', text: '20 correct answers in Time attack.' },
+      win: { name: 'First win', text: 'Win a game with friends.' },
+      wins10: { name: 'Champion', text: 'Win 10 games with friends.' },
+      daily: { name: 'Today’s flags', text: 'Finish a daily challenge.' },
+      daily7: { name: 'A whole week', text: 'Finish the daily challenge 7 days in a row.' },
+    } satisfies Record<Exclude<Badge, Region>, { name: string; text: string }>,
+  },
 
   howTo: {
     title: 'How to play',
@@ -115,14 +226,27 @@ const en = {
         type: 'You see a country. Type the name of its capital city.',
         pin: 'You see a capital city. Tap its country on the map, then press Go.',
       },
-    } satisfies Record<Quiz, Record<Answer, string>>,
+    } satisfies Record<'flags' | 'capitals', Record<Answer, string>>,
+    tasks: {
+      pick: 'You see the name of a country. Tap its flag.',
+      shapes: 'You see the outline of a country. Type its name.',
+      neighbours: 'You see a country. Name all countries it shares a border with, one after another.',
+      bigger: 'You see two countries. Tap the one with more people or more land, whichever the question asks.',
+      mixed: 'Each question is different: name a country by its flag or outline, name a capital, pick a flag, or find a country on the map.',
+    } satisfies Record<Exclude<Quiz, 'flags' | 'capitals' | 'lookalikes'>, string>,
+    oneTap: 'You get one tap for each question, so think first.',
+    neighbourPoints: 'The points grow with every neighbour, also when you don’t find them all.',
+    noHints: 'There are no hints in this game.',
+    teams: 'Two teams play. The average of a team’s players counts, so the teams don’t have to be equal.',
+    boost: { hint: 'The first hint in each question is free for you.', time: 'You have 10 seconds more for each question.' },
     spelling: 'English and Slovene names both count. Small typos and missing accents are fine.',
     rules: {
       classic: 'You have three tries for each question, and no clock.',
       time: 'You start with 60 seconds. A correct answer without a hint adds 4 seconds, skipping takes 5.',
       survival: 'You have three lives. A wrong answer or a skip takes one.',
-      versus: 'Everybody gets the same questions. You have 30 seconds and three tries for each, and you don’t wait for the others.',
-    } satisfies Record<Rules, string>,
+    } satisfies Record<Exclude<Rules, 'versus'>, string>,
+    versus: (seconds: number, tries: number) =>
+      `Everybody gets the same questions. You have ${seconds} seconds and ${tries === 1 ? 'one try' : 'three tries'} for each, and you don’t wait for the others.`,
     points: 'Up to 100 points for a correct answer, and more when you get several in a row.',
     speed: 'Up to 160 points for a correct answer: the faster, the more. A hint costs you the points for speed. Several in a row earn extra.',
     hints: 'Stuck? Use a hint, each costs the points on its button. Or press Skip.',
@@ -200,11 +324,50 @@ const en = {
       missing: 'There is no open room with this code.',
       full: 'This room is full. It has 8 players.',
       closed: 'The room is closed.',
+      removed: 'You are no longer in this room. The host removed you, or you were away for too long.',
       unwatched: 'The host doesn’t allow watching in this room.',
       invalid: 'That didn’t work. Check the name and the code, then reload the page if it happens again.',
       network: 'No connection to the game server. Try again.',
     } satisfies Record<LobbyError | 'network', string>,
   },
+
+  limits: {
+    seconds: 'Seconds for each question',
+    hints: 'Hints',
+    on: 'On',
+    off: 'Off',
+    tries: 'Tries',
+    oneTry: 'One',
+    threeTries: 'Three',
+    teams: 'Teams',
+    solo: 'Everybody for themselves',
+    two: 'Two teams',
+    short: { seconds: (n: number) => `${n} s`, noHints: 'no hints', oneTry: 'one try', teams: 'teams' },
+  },
+  player: {
+    options: (name: string) => `Options for ${name}`,
+    boost: 'Head start',
+    boostHelp: 'For players who know fewer countries. It counts from the next game.',
+    none: 'None',
+    hint: 'Free hint',
+    time: '+10 seconds',
+    lead: 'Hand over the host role',
+    confirmLead: (name: string) => `Let ${name} choose and start the games?`,
+    remove: 'Remove from the room',
+    confirmRemove: (name: string) => `Remove ${name} from the room?`,
+  },
+  teams: {
+    names: ['Blue team', 'Orange team'],
+    join: 'Join this team',
+    move: (team: string) => `Move to: ${team}`,
+    empty: 'Nobody yet',
+    needBoth: 'Each team needs at least one player.',
+    average: 'average',
+    won: (team: string) => `${team} won!`,
+  },
+  series: 'Games won in this room',
+  react: 'Send a reaction',
+  reactions: { clap: 'Bravo', laugh: 'Funny', wow: 'Wow' } satisfies Record<Reaction['kind'], string>,
 
   roomOptions: {
     title: 'Room',
@@ -243,7 +406,13 @@ const en = {
     accuracy: 'Correct answers',
     versus: 'Wins with friends',
     versusValue: (win: number, played: number) => `${win} of ${played}`,
-    album: { flags: 'Flags you know', capitals: 'Capitals you know' } satisfies Record<Quiz, string>,
+    album: {
+      flags: 'Flags you know',
+      capitals: 'Capitals you know',
+      shapes: 'Outlines you know',
+      neighbours: 'Neighbours you know',
+    } satisfies Partial<Record<Topic, string>>,
+    tap: 'Tap a flag to read more about the country.',
     albumHelp: 'In colour when your last answer was right, with a red frame when it was wrong, and grey when you haven’t had it yet.',
     known: 'known',
     unknown: 'missed last time',
@@ -263,12 +432,37 @@ export type Strings = typeof en
 const sl: Strings = {
   title: 'Ugani državo',
   toHome: 'Ugani državo, prva stran',
-  tabs: { flags: 'Zastave', capitals: 'Glavna mesta', rooms: 'Sobe', stats: 'Statistika' },
+  tabs: { flags: 'Zastave', capitals: 'Glavna mesta', more: 'Več iger', rooms: 'Sobe', stats: 'Statistika' },
   language: 'Jezik',
   cancel: 'Prekliči',
   close: 'Zapri',
 
-  homeTitle: { flags: 'Čigava je ta zastava?', capitals: 'Katero je glavno mesto?' },
+  dark: 'Temne barve',
+  light: 'Svetle barve',
+  newVersion: 'Na voljo je nova različica igre.',
+  refresh: 'Osveži',
+
+  homeTitle: {
+    flags: 'Čigava je ta zastava?',
+    capitals: 'Katero je glavno mesto?',
+    lookalikes: 'Čad ali Romunija?',
+    pick: 'Katera zastava je prava?',
+    shapes: 'Čigav je ta obris?',
+    neighbours: 'Kdo živi za mejo?',
+    bigger: 'Katera je večja?',
+    mixed: 'Vsakega po malo',
+  },
+  quiz: {
+    flags: { name: 'Zastave', text: 'Vidiš zastavo, ugani državo.' },
+    capitals: { name: 'Glavna mesta', text: 'Vidiš državo, ugani glavno mesto.' },
+    lookalikes: { name: 'Podobne zastave', text: 'Samo tiste, ki jih je lahko zamenjati.' },
+    pick: { name: 'Izberi zastavo', text: 'Vidiš ime, med šestimi poišči zastavo.' },
+    shapes: { name: 'Obrisi držav', text: 'Samo obris, brez zemljevida.' },
+    neighbours: { name: 'Sosede', text: 'Naštej vse države na drugi strani meje.' },
+    bigger: { name: 'Katera je večja?', text: 'Dve državi: več ljudi ali več ozemlja?' },
+    mixed: { name: 'Mešano', text: 'Izmenično zastave, glavna mesta, obrisi in zemljevid.' },
+  },
+  chooseQuiz: 'Kaj ugibaš',
   where: 'Kje',
   whereHelp: 'ena ali več celin',
   world: 'Ves svet',
@@ -279,6 +473,7 @@ const sl: Strings = {
     northAmerica: 'Severna Amerika',
     southAmerica: 'Južna Amerika',
     oceania: 'Oceanija',
+    territories: 'Ozemlja',
   },
   how: 'Kako odgovarjaš',
   answer: { type: 'S tipkanjem', pin: 'Na zemljevidu' },
@@ -324,6 +519,22 @@ const sl: Strings = {
   worth: (points, multiplier, speed) =>
     `Možne točke: ${points}` + (multiplier ? `, × ${multiplier} za niz` : '') + (speed ? `, + ${speed} za hitrost` : ''),
 
+  ask2: {
+    pick: 'Katera zastava pripada državi',
+    shapes: 'Katera država ima ta obris?',
+    neighbours: 'Na katere države meji',
+    bigger: { people: 'Katera država ima več prebivalcev?', land: 'Katera država ima večje ozemlje?' },
+  },
+  outlineAlt: 'Obris države, ki jo moraš uganiti',
+  neighbourPlaceholder: 'Soseda',
+  foundNeighbours: (found, all) => `Najdeno: ${found} od ${all}`,
+  foundOne: (name, left) => `${name}, tako je! Manjka še: ${left}.`,
+  wrongShape: (name) => `To ni ${name}.`,
+  wrongNeighbour: (name) => `${name} ni soseda.`,
+  pickFlag: (n) => `Zastava ${n}`,
+  people: (number) => `${number} prebivalcev`,
+  land: (number) => `${number} km²`,
+
   oneTry: 'Samo en poskus!',
   hints: 'Namigi',
   hint: {
@@ -335,6 +546,8 @@ const sl: Strings = {
     letters: 'Črke',
     options: 'Pet možnosti',
     name: 'Ime države',
+    half: 'Pol manj',
+    one: 'Ena od njih',
   },
   noNeighbours: 'Nima jih. Obdaja jo morje.',
   capitalBlocked: 'Glavno mesto bi izdalo odgovor',
@@ -356,9 +569,73 @@ const sl: Strings = {
   correct: 'Pravilno!',
   correctTypo: 'Pravilno, le na črkovanje pazi.',
   missed: 'Pravilen odgovor je',
+  missedNeighbours: 'Sosede so',
   capitalIs: 'Glavno mesto',
   countryIs: 'Država',
   points: (points) => `+${points}`,
+
+  daily: {
+    title: 'Dnevni izziv',
+    text: 'Deset zastav, za vse enakih.',
+    start: 'Igraj današnje zastave',
+    resume: 'Nadaljuj današnje zastave',
+    done: (right, all) => `Danes: ${right} od ${all}`,
+    pause: 'Odidi, nadaljuj pozneje',
+    run: (days) => `${days}. dan zapored`,
+    share: 'Deli rezultat',
+    copied: 'Rezultat kopiran',
+    tomorrow: 'Nove zastave pridejo jutri.',
+    legend: 'Zeleno: takoj. Rumeno: z namigom ali več poskusi. Rdeče: zgrešeno.',
+    message: (date, right, all, points) => `Ugani državo, ${date}: ${right}/${all}, točke: ${points}`,
+  },
+  learn: {
+    title: 'Vadi, kar ti ne gre',
+    text: 'Kar zgrešiš, se vrača, dokler ne znaš.',
+    none: 'Te imaš vedno prav. Izberi več celin ali drugo igro.',
+    done: 'Naučeno!',
+    result: (count) => `Držav v tem krogu: ${count}. Zdaj znaš vsako brez pomoči.`,
+    capped: 'To je bil dolg krog. Ostalo počaka na naslednjega.',
+    again: 'Vadi naprej',
+  },
+  study: {
+    title: 'Učne kartice',
+    text: 'Brez točk in brez ure.',
+    back: 'Nazaj',
+    show: 'Pokaži odgovor',
+    next: 'Naslednja kartica',
+    previous: 'Prejšnja kartica',
+    shuffle: 'Premešaj',
+    what: 'Na kartici',
+  },
+  country: {
+    capital: 'Glavno mesto',
+    neighbours: 'Sosede',
+    noNeighbours: 'Nima jih, obdaja jo morje.',
+    people: 'Prebivalci',
+    land: 'Površina',
+    fact: 'Dobro je vedeti',
+    yours: 'Tvoji odgovori',
+    more: (name) => `Več o: ${name}`,
+  },
+  badges: {
+    title: 'Značke',
+    earned: (count, all) => `${count} od ${all}`,
+    fresh: 'Nova značka!',
+    perfect: (place) => ({ name: place, text: `Vse zastave ali glavna mesta te skupine brez napake (${place}, dolžina »Vse«).` }),
+    list: {
+      streak10: { name: '10 zapored', text: 'Deset pravilnih odgovorov zapored.' },
+      streak25: { name: '25 zapored', text: 'Petindvajset pravilnih odgovorov zapored.' },
+      known50: { name: '50 zastav', text: 'Poznaš 50 zastav.' },
+      known100: { name: '100 zastav', text: 'Poznaš 100 zastav.' },
+      knownAll: { name: 'Vse zastave', text: 'Poznaš vse zastave sveta.' },
+      survivor: { name: 'Vztrajnost', text: '25 pravilnih odgovorov v igri Tri življenja.' },
+      sprinter: { name: 'Šprint', text: '20 pravilnih odgovorov v igri na čas.' },
+      win: { name: 'Prva zmaga', text: 'Zmagaj v igri s prijatelji.' },
+      wins10: { name: 'Prvak', text: 'Zmagaj v 10 igrah s prijatelji.' },
+      daily: { name: 'Današnje zastave', text: 'Dokončaj dnevni izziv.' },
+      daily7: { name: 'Ves teden', text: 'Dokončaj dnevni izziv 7 dni zapored.' },
+    },
+  },
 
   howTo: {
     title: 'Kako se igra',
@@ -373,13 +650,26 @@ const sl: Strings = {
         pin: 'Prikaže se glavno mesto. Na zemljevidu tapni njegovo državo in pritisni Potrdi.',
       },
     },
+    tasks: {
+      pick: 'Vidiš ime države. Tapni njeno zastavo.',
+      shapes: 'Vidiš obris države. Napiši njeno ime.',
+      neighbours: 'Vidiš državo. Naštej vse države, s katerimi meji, eno za drugo.',
+      bigger: 'Vidiš dve državi. Tapni tisto, ki ima več prebivalcev ali večje ozemlje, kakor sprašuje vprašanje.',
+      mixed: 'Vsako vprašanje je drugačno: državo ugani po zastavi ali obrisu, napiši glavno mesto, izberi zastavo ali poišči državo na zemljevidu.',
+    },
+    oneTap: 'Pri vsakem vprašanju lahko tapneš samo enkrat, zato prej premisli.',
+    neighbourPoints: 'Točke rastejo z vsako sosedo, tudi če ne najdeš vseh.',
+    noHints: 'V tej igri ni namigov.',
+    teams: 'Igrata dve ekipi. Šteje povprečje igralcev v ekipi, zato ni treba, da sta enako veliki.',
+    boost: { hint: 'Prvi namig pri vsakem vprašanju je zate zastonj.', time: 'Za vsako vprašanje imaš 10 sekund več.' },
     spelling: 'Veljajo slovenska in angleška imena. Manjše tipkarske napake in manjkajoče strešice ne motijo.',
     rules: {
       classic: 'Za vsako vprašanje imaš tri poskuse, ure ni.',
       time: 'Začneš s 60 sekundami. Pravilen odgovor brez namiga doda 4 sekunde, preskok vzame 5.',
       survival: 'Imaš tri življenja. Napačen odgovor ali preskok vzame enega.',
-      versus: 'Vsi dobite ista vprašanja. Za vsako imaš 30 sekund in tri poskuse, na druge pa ne čakaš.',
     },
+    versus: (seconds, tries) =>
+      `Vsi dobite ista vprašanja. Za vsako imaš ${seconds} sekund in ${tries === 1 ? 'en poskus' : 'tri poskuse'}, na druge pa ne čakaš.`,
     points: 'Pravilen odgovor prinese do 100 točk, več zaporednih pa še dodatek.',
     speed: 'Pravilen odgovor prinese do 160 točk: hitrejši je, več jih dobiš. Z namigom ni točk za hitrost. Več zaporednih prinese dodatek.',
     hints: 'Se je ustavilo? Vzemi namig, stane toliko točk, kolikor piše na gumbu. Ali pritisni Preskoči.',
@@ -457,11 +747,50 @@ const sl: Strings = {
       missing: 'Odprte sobe s to kodo ni.',
       full: 'Soba je polna. V njej je 8 igralcev.',
       closed: 'Soba je zaprta.',
+      removed: 'Nisi več v tej sobi. Odstranil te je vodja ali pa te predolgo ni bilo.',
       unwatched: 'V tej sobi gledanje ni dovoljeno.',
       invalid: 'Ni uspelo. Preveri ime in kodo, če se ponovi, pa znova naloži stran.',
       network: 'Ni povezave s strežnikom igre. Poskusi znova.',
     },
   },
+
+  limits: {
+    seconds: 'Sekund za vsako vprašanje',
+    hints: 'Namigi',
+    on: 'Dovoljeni',
+    off: 'Brez',
+    tries: 'Poskusi',
+    oneTry: 'En',
+    threeTries: 'Trije',
+    teams: 'Ekipe',
+    solo: 'Vsak zase',
+    two: 'Dve ekipi',
+    short: { seconds: (n) => `${n} s`, noHints: 'brez namigov', oneTry: 'en poskus', teams: 'ekipe' },
+  },
+  player: {
+    options: (name) => `Možnosti: ${name}`,
+    boost: 'Prednost',
+    boostHelp: 'Za tiste, ki poznajo manj držav. Velja od naslednje igre.',
+    none: 'Brez',
+    hint: 'Namig zastonj',
+    time: '+10 sekund',
+    lead: 'Predaj vodenje sobe',
+    confirmLead: (name) => `Naj igre izbira in začenja ${name}?`,
+    remove: 'Odstrani iz sobe',
+    confirmRemove: (name) => `Odstranim iz sobe: ${name}?`,
+  },
+  teams: {
+    names: ['Modra ekipa', 'Oranžna ekipa'],
+    join: 'Pridruži se tej ekipi',
+    move: (team) => `Premakni v: ${team}`,
+    empty: 'Še nikogar',
+    needBoth: 'V vsaki ekipi mora biti vsaj en igralec.',
+    average: 'povprečje',
+    won: (team) => `Zmaga: ${team}!`,
+  },
+  series: 'Zmage v tej sobi',
+  react: 'Pošlji odziv',
+  reactions: { clap: 'Bravo', laugh: 'Smešno', wow: 'Uau' },
 
   roomOptions: {
     title: 'Soba',
@@ -500,7 +829,13 @@ const sl: Strings = {
     accuracy: 'Pravilni odgovori',
     versus: 'Zmage s prijatelji',
     versusValue: (win, played) => `${win} od ${played}`,
-    album: { flags: 'Zastave, ki jih poznaš', capitals: 'Glavna mesta, ki jih poznaš' },
+    album: {
+      flags: 'Zastave, ki jih poznaš',
+      capitals: 'Glavna mesta, ki jih poznaš',
+      shapes: 'Obrisi, ki jih poznaš',
+      neighbours: 'Države, katerih sosede poznaš',
+    },
+    tap: 'Tapni zastavo in preberi več o državi.',
     albumHelp: 'V barvah je zastava, pri kateri je bil zadnji odgovor pravilen, z rdečim okvirjem tista, pri kateri je bil napačen, siva pa še ni bila na vrsti.',
     known: 'znano',
     unknown: 'nazadnje napačno',
@@ -517,19 +852,46 @@ const sl: Strings = {
 
 export const STRINGS: Record<Lang, Strings> = { en, sl }
 
-/** For example "World" or "Europe + Asia". */
-export function describeRegions(t: Strings, regions: Continent[]): string {
-  return isWorld(regions) ? t.world : regions.map((region) => t.region[region]).join(' + ')
+/** For example "World", "Europe + Asia" or "World + Territories". */
+export function describeRegions(t: Strings, regions: Region[]): string {
+  const names = isWorld(regions) ? [t.world, ...(regions.includes('territories') ? [t.region.territories] : [])] : null
+  return (names ?? regions.map((region) => t.region[region])).join(' + ')
 }
 
-/** For example "Flags · Europe + Asia · Type it · 10". */
-export function describeSetup(t: Strings, { quiz, regions, answer, length }: Setup): string {
+/** For example "Flags · Europe + Asia · Type it · 10", in games with friends with the rules that are not the usual ones. */
+export function describeSetup(t: Strings, setup: Setup): string {
+  const { quiz, regions, answer, length, rules } = setup
+  const { seconds, hints, tries, teams } = limitsOf(setup)
+  const { short } = t.limits
   return [
-    t.tabs[quiz],
+    t.quiz[quiz].name,
     describeRegions(t, regions),
-    t.answer[answer],
+    canPin(quiz) && t.answer[answer],
     length === 'all' ? t.all : length,
-  ].join(' · ')
+    ...(rules === 'versus'
+      ? [seconds !== 30 && short.seconds(seconds), !hints && short.noHints, tries === 1 && short.oneTry, teams && short.teams]
+      : []),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** For example "2.1 million people" or "20,273 km²". */
+export function describeNumber(t: Strings, lang: Lang, value: number, measure: Measure): string {
+  if (measure === 'land') {
+    const digits = value < 10 ? 2 : 0
+    return t.land(new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(value))
+  }
+  return t.people(
+    value < 1_000_000
+      ? new Intl.NumberFormat(lang).format(value)
+      : new Intl.NumberFormat(lang, {
+          notation: 'compact',
+          // The long Slovene words would have to follow the number: 2 milijona, 5 milijonov.
+          compactDisplay: lang === 'sl' ? 'short' : 'long',
+          maximumSignificantDigits: 3,
+        }).format(value),
+  )
 }
 
 /** "1.3" in English, "1,3" in Slovene. */

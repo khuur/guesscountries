@@ -4,6 +4,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -11,28 +12,33 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react'
-import { fullName, nameOf, type Lang } from '../data/countries'
-import { flagUrl } from '../data/flags'
-import { formatNumber, type Strings } from '../i18n'
+import { countryByCode, fullName, nameOf, type Lang } from '../data/countries'
+import { flagUrl, similarTo } from '../data/flags'
+import { describeNumber, formatNumber, type Strings } from '../i18n'
+import { neighboursOf } from '../lib/deck'
 import {
   capitalGivesItAway,
   choices,
-  currentCountry,
+  currentQuestion,
   hintKinds,
   HINT_COST,
   isLastQuestion,
   letterPattern,
   LIVES,
   multiplier,
-  QUESTION_MS,
+  optionsLeft,
+  questionLimit,
   speedBonus,
+  toFind,
+  triesFor,
   TRIES,
   worth,
   type Action,
   type Game,
   type HintKind,
 } from '../lib/game'
-import { hasRounds } from '../lib/setup'
+import { numberOf } from '../lib/question'
+import { limitsOf } from '../lib/setup'
 import type { Standing } from '../lib/standings'
 import { Bunting } from './Bunting'
 import { FlagStage } from './FlagStage'
@@ -43,6 +49,7 @@ import { StandingsLine } from './VersusScreens'
 
 // The maps are bigger than the rest of the app, so they load only when they are needed.
 const PinMap = lazy(() => import('./PinMap'))
+const Outline = lazy(() => import('./Outline'))
 
 interface Props {
   t: Strings
@@ -52,25 +59,38 @@ interface Props {
   onQuit: () => void
   /** Everybody in a game with friends. */
   standings?: Standing[]
+  /** More buttons next to the one that ends the game. */
+  children?: ReactNode
 }
 
 // Keeps the phone keyboard open when a button is tapped.
 const keepFocus = (event: MouseEvent) => event.preventDefault()
 
-export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
+export function Play({ t, lang, game, dispatch, onQuit, standings, children }: Props) {
   const [text, setText] = useState('')
   const [pin, setPin] = useState<Pin | null>(null)
   const input = useRef<HTMLInputElement>(null)
-  const { quiz, answer, rules, regions } = game.setup
-  const country = currentCountry(game)
+  const nextButton = useRef<HTMLButtonElement>(null)
+  const { rules, regions } = game.setup
+  const { deck, index } = game
+  // Only a new question changes it. A learning round adds countries at the end.
+  const question = useMemo(() => currentQuestion(game), [game.id, index])
+  const { topic, answer, country, measure } = question
   const onMap = answer === 'pin'
+  const picking = answer === 'pick'
+  const typing = answer === 'type'
   const revealed = game.phase === 'revealed'
   const result = revealed ? game.results.at(-1) : undefined
-  const upcoming = game.deck[game.index + 1]
+  const upcoming = deck[index + 1]
   // The capital is the question here, and the flag would give the country away.
-  const flagHidden = quiz === 'capitals' && onMap && !revealed
+  const flagHidden = topic === 'capitals' && onMap && !revealed
 
-  useEffect(() => input.current?.focus({ preventScroll: true }), [])
+  // Also when a mixed game comes back to a question with typing.
+  useEffect(() => input.current?.focus({ preventScroll: true }), [index, typing])
+  // Without an answer box there is nothing else for the Enter key.
+  useEffect(() => {
+    if (revealed && picking) nextButton.current?.focus({ preventScroll: true })
+  }, [revealed, picking])
 
   useEffect(() => {
     if (upcoming) new Image().src = flagUrl(upcoming)
@@ -80,10 +100,11 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
   useEffect(() => {
     setText('')
     setPin(null)
-  }, [game.index, revealed])
+  }, [index, revealed])
 
   // With a clock the game moves on by itself, with longer to read an answer the player didn't know.
-  const autoNext = (rules === 'time' || rules === 'versus') && result ? (result.correct ? 1100 : 2600) : null
+  const longRead = topic === 'bigger' || topic === 'neighbours'
+  const autoNext = (rules === 'time' || rules === 'versus') && result ? (result.correct && !longRead ? 1100 : 2600) : null
   useEffect(() => {
     if (autoNext === null) return
     const id = setTimeout(() => dispatch({ type: 'next' }), autoNext)
@@ -94,6 +115,8 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
     event.preventDefault()
     if (revealed) {
       dispatch({ type: 'next' })
+    } else if (picking) {
+      return
     } else if (onMap) {
       if (!pin) return
       dispatch({ type: 'pin', code: pin.code })
@@ -109,6 +132,8 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
     dispatch({ type: 'skip' })
     input.current?.focus({ preventScroll: true })
   }
+
+  const askedForCapital = topic === 'capitals' && !onMap
 
   function hintContent(kind: HintKind): ReactNode {
     switch (kind) {
@@ -126,18 +151,23 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
         return fullName(country.name, lang)
       case 'flag':
         return <img className="hint-flag" src={flagUrl(country.code)} alt={t.hint.flag} />
-      case 'letters':
-        return letterPattern(quiz === 'flags' ? country.name[lang] : country.capital[lang]).join('  ')
+      case 'letters': {
+        const pattern = (name: string) => letterPattern(name).join('  ')
+        if (topic === 'neighbours') return toFind(game, question).map((code) => pattern(nameOf(code, lang))).join('   ·   ')
+        return pattern(askedForCapital ? country.capital[lang] : country.name[lang])
+      }
       case 'options':
-        // They take the place of the hint buttons.
+      case 'half':
+      case 'one':
+        // They can be seen where the answers are.
         return null
     }
   }
 
   /** Tapping one is quicker than typing it, above all on phones. */
   function optionButtons(): ReactNode {
-    return choices(country)
-      .map((option) => (quiz === 'flags' ? option.name[lang] : option.capital[lang]))
+    return choices(country, game.setup.quiz === 'lookalikes' ? similarTo(country.code) : undefined)
+      .map((option) => (askedForCapital ? option.capital[lang] : option.name[lang]))
       .sort((a, b) => a.localeCompare(b, lang))
       .map((name) => (
         <button
@@ -156,7 +186,9 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
   function wrongText(): ReactNode {
     if (game.feedback?.kind !== 'wrong') return null
     const { name, capital, code } = game.feedback.country
-    if (quiz === 'capitals') return t.wrongCapital(capital[lang], name[lang])
+    if (topic === 'capitals') return t.wrongCapital(capital[lang], name[lang])
+    if (topic === 'neighbours') return t.wrongNeighbour(name[lang])
+    if (topic === 'shapes') return t.wrongShape(name[lang])
     return (
       <>
         {t.wrongFlag(name[lang])}
@@ -166,21 +198,65 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
   }
 
   const other: Lang = lang === 'en' ? 'sl' : 'en'
-  const askedForCapital = quiz === 'capitals' && !onMap
-  const solution = askedForCapital ? country.capital : country.name
-  const solutionDetails = [
-    solution[other] !== solution[lang] && solution[other],
-    askedForCapital ? `${t.countryIs}: ${fullName(country.name, lang)}` : `${t.capitalIs}: ${fullName(country.capital, lang)}`,
-  ].filter(Boolean)
+  const solution = topic === 'bigger' ? countryByCode(question.right).name : askedForCapital ? country.capital : country.name
+  const solutionDetails =
+    topic === 'neighbours' || topic === 'bigger'
+      ? []
+      : [
+          solution[other] !== solution[lang] && solution[other],
+          askedForCapital
+            ? `${t.countryIs}: ${fullName(country.name, lang)}`
+            : `${t.capitalIs}: ${fullName(country.capital, lang)}`,
+        ].filter(Boolean)
 
   const factor = multiplier(game.streak)
-  const seconds = Math.max(0, Math.ceil((rules === 'versus' ? QUESTION_MS - game.questionMs : game.timeLeft) / 1000))
-  const shownHints = game.hints.filter((kind) => kind !== 'options').toReversed()
+  const seconds = Math.max(0, Math.ceil((rules === 'versus' ? questionLimit(game, question) - game.questionMs : game.timeLeft) / 1000))
+  const shownHints = game.hints.filter((kind) => !['options', 'half', 'one'].includes(kind)).toReversed()
   const withOptions = game.hints.includes('options')
-  const triesLeft = withOptions ? (result && !result.correct ? 0 : 1) : TRIES - game.wrongGuesses.length
+  const tries = triesFor(game, question)
+  const triesLeft = tries === null ? null : result && !result.correct ? 0 : withOptions ? 1 : tries - game.wrongGuesses.length
+  // Three circles as long as three tries are possible, so the row doesn't jump when the options open.
+  const allTries = rules === 'versus' ? limitsOf(game.setup).tries : TRIES
+  const kinds = hintKinds(question, game.setup)
+  const missing = topic === 'neighbours' ? toFind(game, question).length : 0
+
+  const named = topic === 'capitals' ? 'capitals' : 'flags'
+  const gain = result && result.points > 0 && (
+    <span className="gain" aria-hidden="true">
+      {t.points(result.points)}
+    </span>
+  )
+
+  /** Six flags, or two countries. */
+  function pickButtons(): ReactNode {
+    const left = optionsLeft(game, question)
+    return (
+      <div className={topic === 'bigger' ? 'picks two' : 'picks'} role="group" aria-label={topic === 'bigger' ? t.ask2.bigger[measure!] : t.ask2.pick}>
+        {question.options.map((code, i) => {
+          const state = !revealed ? '' : code === question.right ? 'is-right' : game.wrongGuesses.includes(code) ? 'is-wrong' : 'other'
+          return (
+            <button
+              key={code}
+              type="button"
+              className={state}
+              disabled={revealed || !left.includes(code)}
+              onClick={() => dispatch({ type: 'pin', code })}
+            >
+              <img src={flagUrl(code)} alt={topic === 'pick' && !revealed ? t.pickFlag(i + 1) : ''} draggable={false} />
+              {/* The space for the name is there from the start, so the flags don't move. */}
+              <b>{topic === 'bigger' || revealed ? nameOf(code, lang) : '\u00a0'}</b>
+              {topic === 'bigger' && (
+                <span>{revealed ? describeNumber(t, lang, numberOf(code, measure!), measure!) : '\u00a0'}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
 
   return (
-    <div className={['play', onMap && 'on-map', revealed && 'revealed'].filter(Boolean).join(' ')}>
+    <div className={['play', onMap && 'on-map', picking && 'picking', revealed && 'revealed'].filter(Boolean).join(' ')}>
       <div className="hud">
         <dl>
           <div>
@@ -215,11 +291,11 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
               </dd>
             </div>
           )}
-          {hasRounds(rules) && (
+          {triesLeft !== null && !(picking && rules === 'survival') && (
             <div>
               <dt>{t.tries}</dt>
               <dd aria-label={String(triesLeft)}>
-                <Pips left={triesLeft} total={TRIES} />
+                <Pips left={triesLeft} total={picking ? 1 : allTries} />
               </dd>
             </div>
           )}
@@ -231,17 +307,27 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
             </dd>
           </div>
         </dl>
-        <button type="button" className="ghost" onClick={onQuit}>
-          <X />
-          {standings ? t.versus.leave : t.quit}
-        </button>
+        <div className="hud-buttons">
+          {children}
+          <button type="button" className="ghost" onClick={onQuit}>
+            <X />
+            {standings ? t.versus.leave : game.daily ? t.daily.pause : t.quit}
+          </button>
+        </div>
       </div>
 
       <Bunting length={game.deck.length} results={game.results.map((r) => r.correct)} current />
       {standings && <StandingsLine t={t} lang={lang} standings={standings} length={game.deck.length} />}
 
       <div className="board">
-        {flagHidden ? (
+        {picking ? null : topic === 'shapes' ? (
+          <div className="stage">
+            <Suspense fallback={null}>
+              <Outline key={country.code} code={country.code} alt={revealed ? country.name[lang] : t.outlineAlt} />
+            </Suspense>
+            {gain}
+          </div>
+        ) : flagHidden ? (
           <div className="stage-text">
             <p>{t.ask.capitals.pin}</p>
             <h1>
@@ -251,25 +337,37 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
         ) : (
           <FlagStage
             code={country.code}
-            alt={revealed || quiz === 'capitals' ? country.name[lang] : t.flagAlt}
+            alt={revealed || topic !== 'flags' ? country.name[lang] : t.flagAlt}
           >
-            {result?.correct && (
-              <span className="gain" aria-hidden="true">
-                {t.points(result.points)}
-              </span>
-            )}
+            {gain}
           </FlagStage>
         )}
 
         <section className="panel">
-          {askedForCapital && (
+          {topic === 'bigger' && (
             <div className="ask">
-              <p>{t.ask.capitals.type}</p>
+              <h1>{t.ask2.bigger[measure!]}</h1>
+              {gain}
+            </div>
+          )}
+          {(askedForCapital || topic === 'pick' || topic === 'neighbours') && (
+            <div className="ask">
+              <p>{topic === 'pick' ? t.ask2.pick : topic === 'neighbours' ? t.ask2.neighbours : t.ask.capitals.type}</p>
               <h1>
                 {country.name[lang]} <International name={country.name} lang={lang} />
               </h1>
+              {picking && gain}
             </div>
           )}
+          {topic === 'neighbours' && !revealed && (
+            <p className="found">
+              <b>{t.foundNeighbours(game.found.length, game.found.length + missing)}</b>
+              {game.found.map((code) => (
+                <span key={code}>{nameOf(code, lang)}</span>
+              ))}
+            </p>
+          )}
+          {picking && pickButtons()}
           {onMap && (
             <Suspense fallback={<p className="map-loading">{t.mapLoading}</p>}>
               <PinMap
@@ -285,7 +383,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
             </Suspense>
           )}
           <form className="answer" onSubmit={submit}>
-            {onMap ? (
+            {picking ? null : onMap ? (
               <p className="pin-status" aria-live="polite">
                 {revealed ? '' : pin ? t.pinPlaced : t.pinEmpty}
               </p>
@@ -295,8 +393,10 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
                 type="text"
                 value={text}
                 onChange={(event) => !revealed && setText(event.target.value)}
-                aria-label={t.ask[quiz].type}
-                placeholder={revealed ? '' : t.placeholder[quiz]}
+                aria-label={
+                  topic === 'neighbours' ? t.neighbourPlaceholder : topic === 'shapes' ? t.ask2.shapes : t.ask[named].type
+                }
+                placeholder={revealed ? '' : topic === 'neighbours' ? t.neighbourPlaceholder : t.placeholder[named]}
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="words"
@@ -305,8 +405,10 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
               />
             )}
             <button
+              ref={nextButton}
               type="submit"
               className="primary"
+              disabled={picking && !revealed}
               aria-disabled={onMap && !revealed && !pin}
               onMouseDown={keepFocus}
             >
@@ -325,7 +427,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
               aria-label={withOptions ? t.hint.options : t.hints}
             >
               {withOptions && optionButtons()}
-              {!withOptions && hintKinds(game.setup).map((kind) => {
+              {!withOptions && kinds.map((kind) => {
                 const blocked = kind === 'capital' && capitalGivesItAway(country)
                 const Icon = HINT_ICONS[kind]
                 return (
@@ -353,9 +455,16 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
                   <div className={result.correct ? 'answer-card hit' : 'answer-card miss'}>
                     <p>
                       {result.correct ? <Check /> : <X />}
-                      {result.correct ? (result.exact ? t.correct : t.correctTypo) : t.missed}
+                      {result.correct ? (result.exact ? t.correct : t.correctTypo) : topic === 'neighbours' ? t.missedNeighbours : t.missed}
                     </p>
-                    <p className="answer-name">{solution[lang]}</p>
+                    <p className={topic === 'neighbours' ? 'answer-name long' : 'answer-name'}>
+                      {topic === 'shapes' && <img src={flagUrl(country.code)} alt="" />}{' '}
+                      {topic === 'neighbours'
+                        ? neighboursOf(country)
+                            .map((code) => nameOf(code, lang))
+                            .join(', ')
+                        : solution[lang]}
+                    </p>
                     <p>{solutionDetails.join('. ')}</p>
                   </div>
                 )}
@@ -368,13 +477,18 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
                   <p>{t.repeat((askedForCapital ? game.feedback.country.capital : game.feedback.country.name)[lang])}</p>
                 )}
                 {game.feedback?.kind === 'twin' && <p>{t.twin(game.feedback.country.name[lang])}</p>}
-                {game.feedback?.kind === 'unknown' && <p>{t.unknown[quiz]}</p>}
+                {game.feedback?.kind === 'found' && (
+                  <p className="found-one">
+                    <Check /> {t.foundOne(game.feedback.country.name[lang], game.feedback.left)}
+                  </p>
+                )}
+                {game.feedback?.kind === 'unknown' && <p>{t.unknown[named]}</p>}
               </div>
               {/* Outside the live region: with a clock it changes all the time. */}
               {!revealed && !game.feedback && (
                 <p className="worth">
-                  {withOptions && <b>{t.oneTry} </b>}
-                  {t.worth(worth(game), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game))}
+                  {tries === 1 && <b>{t.oneTry} </b>}
+                  {t.worth(worth(game), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game, question))}
                 </p>
               )}
               {!revealed && shownHints.length > 0 && (
