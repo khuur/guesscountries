@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { COLUMNS, openingOrder, PIECES, ROWS } from '../lib/veil'
+import { flagUrl, isCutOut, ratioOf } from '../data/flags'
+import { gridOf, openingOrder } from '../lib/veil'
 
 /** How long one square takes to go. */
 const SQUARE_MS = 320
@@ -19,7 +20,8 @@ interface Props {
 /** The squares over a flag. Drawn on a canvas, so hundreds of them also move smoothly on a phone. */
 export function Veil({ code, pieces, revealed }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const turns = useMemo(() => openingOrder(code), [code])
+  const turns = useMemo(() => openingOrder(code, ratioOf(code)), [code])
+  const { columns, rows } = useMemo(() => gridOf(ratioOf(code)), [code])
   /** When each square starts to go. After a reload the ones from before are gone already. */
   const starts = useRef<number[]>([])
   const last = useRef({ pieces: 0, revealed, at: 0, shineAt: Infinity })
@@ -44,17 +46,17 @@ export function Veil({ code, pieces, revealed }: Props) {
       const line = Math.max(1, Math.round(width / 500))
       let moving = false
       context.clearRect(0, 0, width, height)
-      for (let place = 0; place < PIECES; place++) {
+      for (let place = 0; place < turns.length; place++) {
         const start = starts.current[place] ?? Infinity
         const part = Math.max(0, (now - start) / SQUARE_MS)
         if (part >= 1 || (still && start < Infinity)) continue
         if (start < Infinity) moving = true
-        const column = place % COLUMNS
-        const row = Math.floor(place / COLUMNS)
-        const left = Math.round((column * width) / COLUMNS)
-        const top = Math.round((row * height) / ROWS)
-        const w = Math.round(((column + 1) * width) / COLUMNS) - left
-        const h = Math.round(((row + 1) * height) / ROWS) - top
+        const column = place % columns
+        const row = Math.floor(place / columns)
+        const left = Math.round((column * width) / columns)
+        const top = Math.round((row * height) / rows)
+        const w = Math.round(((column + 1) * width) / columns) - left
+        const h = Math.round(((row + 1) * height) / rows) - top
         // It fades and gets a little smaller.
         const eased = part * part * (3 - 2 * part)
         const dx = Math.round(w * eased * 0.2)
@@ -104,7 +106,7 @@ export function Veil({ code, pieces, revealed }: Props) {
       cancelAnimationFrame(frame)
       frame = 0
     }
-  }, [turns])
+  }, [turns, columns, rows])
 
   useLayoutEffect(() => {
     const now = performance.now()
@@ -115,9 +117,9 @@ export function Veil({ code, pieces, revealed }: Props) {
     if (fresh) {
       starts.current = turns.map((turn) => (turn < pieces ? -Infinity : Infinity))
     } else if (revealed) {
-      const from = turns.indexOf(Math.max(0, before.pieces - 1))
+      const from = turns.indexOf(Math.max(...turns.filter((turn) => turn < Math.max(1, before.pieces))))
       const distances = turns.map((_, place) =>
-        Math.hypot((place % COLUMNS) - (from % COLUMNS), Math.floor(place / COLUMNS) - Math.floor(from / COLUMNS)),
+        Math.hypot((place % columns) - (from % columns), Math.floor(place / columns) - Math.floor(from / columns)),
       )
       const farthest = Math.max(...distances)
       turns.forEach((turn, place) => {
@@ -134,7 +136,9 @@ export function Veil({ code, pieces, revealed }: Props) {
     const shineAt = answered ? now + (count > 0 ? WAVE_MS + SQUARE_MS * 0.3 : 0) : before.shineAt
     last.current = { pieces, revealed, at: now, shineAt }
     redraw.current()
-  }, [pieces, revealed, turns])
+  }, [pieces, revealed, turns, columns])
 
-  return <canvas ref={canvas} className="veil" aria-hidden="true" />
+  // Only over the flag, not over the empty corner next to Nepal's.
+  const maskImage = isCutOut(code) ? `url("${flagUrl(code)}")` : undefined
+  return <canvas ref={canvas} className="veil" style={{ maskImage }} aria-hidden="true" />
 }

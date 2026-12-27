@@ -1,3 +1,5 @@
+import nepal from '../flags/np.svg?url&no-inline'
+
 // Only the URLs end up in the bundle. The browser downloads a flag when it is shown.
 const wide = import.meta.glob<string>('/node_modules/flag-icons/flags/4x3/*.svg', {
   query: '?url&no-inline',
@@ -10,8 +12,15 @@ const square = import.meta.glob<string>('/node_modules/flag-icons/flags/1x1/{ch,
   eager: true,
 })
 
-/** Switzerland and Vatican City have square flags, all others are drawn 4:3. */
+/** Width by height. Switzerland and Vatican City have square flags, all others are drawn 4:3. */
+export const ratioOf = (code: string): number => (code === 'np' ? 394 / 480 : code === 'ch' || code === 'va' ? 1 : 4 / 3)
+
+/** Nepal's flag is not a rectangle, so its frame has to follow its edge. */
+export const isCutOut = (code: string): boolean => code === 'np'
+
+/** Nepal's is the one of flag-icons without the empty space next to it. */
 export function flagUrl(code: string): string {
+  if (code === 'np') return nepal
   const url =
     square[`/node_modules/flag-icons/flags/1x1/${code}.svg`] ??
     wide[`/node_modules/flag-icons/flags/4x3/${code}.svg`]

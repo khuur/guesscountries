@@ -1,4 +1,4 @@
-import { flagUrl } from '../data/flags'
+import { flagUrl, isCutOut, ratioOf } from '../data/flags'
 import { Veil } from './Veil'
 
 interface Props {
@@ -12,8 +12,7 @@ interface Props {
 
 /** The flag on its pole, as big as its place allows. A new code hoists a new flag. */
 export function FlagStage({ code, alt, pieces, revealed = false }: Props) {
-  // Nepal's flag is not a rectangle, so it can't have a frame.
-  const shape = code === 'np' ? 'flag cut-out' : 'flag'
+  const shape = isCutOut(code) ? 'flag cut-out' : 'flag'
   const url = flagUrl(code)
   return (
     <div className="stage">
@@ -21,7 +20,7 @@ export function FlagStage({ code, alt, pieces, revealed = false }: Props) {
       {pieces === undefined ? (
         <img key={code} className={shape} src={url} alt={alt} draggable={false} />
       ) : (
-        <div key={code} className={revealed ? 'flag veiled open' : 'flag veiled'}>
+        <div key={code} className={`${shape} veiled${revealed ? ' open' : ''}`} style={{ aspectRatio: ratioOf(code) }}>
           <img src={url} alt={alt} draggable={false} />
           <Veil code={code} pieces={pieces} revealed={revealed} />
         </div>

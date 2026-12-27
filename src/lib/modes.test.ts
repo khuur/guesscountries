@@ -18,7 +18,7 @@ import { areNeighbours, wayBetween } from './route'
 import { DEFAULT_SETUP, withQuiz, type Setup } from './setup'
 import { NO_STATS } from './stats'
 import { merge } from './transfer'
-import { openingOrder, PIECES } from './veil'
+import { gridOf, openingOrder, PIECES } from './veil'
 
 function play(setup: Partial<Setup>, deck: string[], actions: Action[] = []): Game {
   const chosen: Setup = { ...DEFAULT_SETUP, ...setup }
@@ -38,6 +38,15 @@ describe('a flag bit by bit', () => {
     const turns = openingOrder('si')
     expect(turns.toSorted((a, b) => a - b)).toEqual([...Array(PIECES).keys()])
     expect(openingOrder('si')).toEqual(turns)
+    // A square flag has a few squares less, and still opens from the first step to the last.
+    expect(gridOf(4 / 3)).toEqual({ columns: 20, rows: 15 })
+    expect(gridOf(1)).toEqual({ columns: 17, rows: 17 })
+    for (const ratio of [1, 394 / 480]) {
+      const steps = openingOrder('ch', ratio)
+      expect(Math.min(...steps)).toBe(0)
+      expect(Math.max(...steps)).toBeLessThan(PIECES)
+      expect(Math.max(...steps)).toBeGreaterThan(PIECES * 0.97)
+    }
     expect(openingOrder('sk')).not.toEqual(turns)
   })
 
