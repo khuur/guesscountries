@@ -7,6 +7,7 @@ import {
   type LobbyError,
   type LobbyReply,
   type LobbyRequest,
+  type OpenRoom,
   type Progress,
   type Room,
 } from '../src/lib/lobby'
@@ -28,6 +29,8 @@ interface Lobby {
   deck: string[]
   startsAt: number
   createdAt: number
+  /** Whether strangers see it in the list of open rooms. */
+  listed?: boolean
 }
 
 /** Each player is stored under their own key, so players never overwrite each other. */
@@ -99,9 +102,10 @@ const present = (taken: Taken[], now: number) =>
 const leaderOf = (players: Taken[], now: number): Taken =>
   players.find(({ seat }) => now - seat.seen <= LEADER_AWAY_MS) ?? players[0]!
 
-function roomFor(code: string, me: Taken, lobby: Lobby, taken: Taken[], now: number): Room {
-  const mine: Taken = { ...me, seat: { ...me.seat, seen: now } }
-  const players = present([...taken.filter(({ slot }) => slot !== me.slot), mine], now)
+/** The room as one of its players sees it, or somebody who only watches. */
+function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], now: number): Room {
+  const mine: Taken | null = me && { ...me, seat: { ...me.seat, seen: now } }
+  const players = present(mine ? [...taken.filter(({ slot }) => slot !== mine.slot), mine] : taken, now)
   return {
     code,
     players: players.map((player) => {
@@ -116,8 +120,8 @@ function roomFor(code: string, me: Taken, lobby: Lobby, taken: Taken[], now: num
         score: current?.score ?? 0,
       }
     }),
-    you: idOf(mine),
-    leader: idOf(leaderOf(players, now)),
+    you: mine ? idOf(mine) : '',
+    leader: players.length ? idOf(leaderOf(players, now)) : '',
     next: lobby.next,
     round: lobby.round,
     setup: lobby.setup,
@@ -185,7 +189,7 @@ export async function handleLobby(
       if (!isAbandoned(old, now)) return fail('taken')
       await remove(store, code)
     }
-    const lobby: Lobby = { next: setup, setup, round: 0, deck: [], startsAt: 0, createdAt: now }
+    const lobby: Lobby = { next: setup, setup, round: 0, deck: [], startsAt: 0, createdAt: now, listed: request.listed === true }
     if (!(await store.set(lobbyKey(code), lobby, { onlyIfNew: true }))) return fail('taken')
     const seat: Seat = { token: newToken(), name, joinedAt: now, since: 0, seen: now, progress: null }
     await store.set(seatKey(code, 0), seat)
@@ -218,6 +222,11 @@ export async function handleLobby(
       }
     }
     return fail('full')
+  }
+
+  if (request.action === 'watch') {
+    if (!lobby || !present(taken, now).length) return fail('missing')
+    return { token: '', room: roomFor(code, null, lobby, taken, now) }
   }
 
   if (typeof request.token !== 'string' || !request.token) return fail('invalid')
@@ -269,6 +278,38 @@ export async function handleLobby(
     default:
       return fail('invalid')
   }
+}
+
+const MAX_LISTED = 30
+
+/** The rooms somebody is in right now, the newest first. */
+export async function openRooms(store: Store, now: number): Promise<OpenRoom[]> {
+  const codes = (await store.list()).filter((key) => key.endsWith('/lobby')).map((key) => key.slice(0, -'/lobby'.length))
+  const found = await Promise.all(
+    codes.map(async (code) => {
+      const lobby = (await store.get(lobbyKey(code)))?.data as Lobby | undefined
+      if (!lobby?.listed) return null
+      const { taken } = await load(store, code)
+      const room = roomFor(code, null, lobby, taken, now)
+      if (!room.players.some(({ away }) => !away)) return null
+      const playing = room.players.filter((player) => player.playing && !player.away)
+      const on = playing.some(({ results }) => results.length < room.deck.length)
+      const open: OpenRoom = {
+        code,
+        leader: room.players.find(({ id }) => id === room.leader)!.name,
+        players: room.players.length,
+        setup: on ? room.setup : room.next,
+        question: on ? Math.min(room.deck.length, 1 + Math.max(...playing.map(({ results }) => results.length))) : null,
+        length: room.deck.length,
+      }
+      return { open, createdAt: lobby.createdAt }
+    }),
+  )
+  return found
+    .filter((room) => room !== null)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, MAX_LISTED)
+    .map(({ open }) => open)
 }
 
 /** Deletes lobbies nobody is in any more, together with the players' names. */

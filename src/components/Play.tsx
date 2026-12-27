@@ -1,3 +1,5 @@
+import NumberFlow from '@number-flow/react'
+import { Check, ChevronRight, Clock, Flame, SkipForward, X } from 'lucide-react'
 import {
   lazy,
   Suspense,
@@ -34,6 +36,7 @@ import { hasRounds } from '../lib/setup'
 import type { Standing } from '../lib/standings'
 import { Bunting } from './Bunting'
 import { FlagStage } from './FlagStage'
+import { HINT_ICONS } from './Icon'
 import type { Pin } from './PinMap'
 import { StandingsLine } from './VersusScreens'
 
@@ -173,18 +176,26 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
         <dl>
           <div>
             <dt>{t.score}</dt>
-            <dd>{formatNumber(game.score, lang)}</dd>
+            <dd>
+              <NumberFlow value={game.score} locales={lang} />
+            </dd>
           </div>
           {rules !== 'versus' && (
             <div>
               <dt>{t.streak}</dt>
-              <dd>{game.streak}</dd>
+              <dd>
+                <Flame className={game.streak >= 3 ? 'hot' : undefined} />
+                {game.streak}
+              </dd>
             </div>
           )}
           {(rules === 'time' || rules === 'versus') && (
             <div className={seconds <= 10 ? 'clock urgent' : 'clock'}>
               <dt>{t.time}</dt>
-              <dd>{seconds}</dd>
+              <dd>
+                <Clock />
+                {seconds}
+              </dd>
             </div>
           )}
           {rules === 'survival' && (
@@ -211,7 +222,8 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
             </dd>
           </div>
         </dl>
-        <button type="button" className="quiet" onClick={onQuit}>
+        <button type="button" className="ghost" onClick={onQuit}>
+          <X />
           {standings ? t.versus.leave : t.quit}
         </button>
       </div>
@@ -227,8 +239,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
           </div>
         ) : (
           <FlagStage
-            size={onMap ? 'small' : quiz === 'capitals' ? 'medium' : 'large'}
-            code={country.code}
+              code={country.code}
             alt={revealed || quiz === 'capitals' ? country.name[lang] : t.flagAlt}
           >
             {result?.correct && (
@@ -286,16 +297,17 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
               aria-disabled={onMap && !revealed && !pin}
               onMouseDown={keepFocus}
             >
-              {revealed ? (isLastQuestion(game) ? t.finish : t.next) : onMap ? t.go : t.check}
+                {revealed ? (isLastQuestion(game) ? t.finish : t.next) : onMap ? t.go : t.check}
+              {revealed ? <ChevronRight /> : <Check />}
             </button>
           </form>
 
           <div className="below">
             {/* Hidden, not removed, so the flag keeps its size on phones when the answer appears. */}
             <div className="hints" role="group" aria-label={t.hints}>
-              <span className="hints-title">{t.hints}</span>
               {hintKinds(game.setup).map((kind) => {
                 const blocked = kind === 'capital' && capitalGivesItAway(country)
+                const Icon = HINT_ICONS[kind]
                 return (
                   <button
                     key={kind}
@@ -305,19 +317,24 @@ export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
                     onMouseDown={keepFocus}
                     onClick={() => dispatch({ type: 'hint', kind })}
                   >
-                    {t.hint[kind]} <small>−{HINT_COST[kind]}</small>
+                    <Icon />
+                    <span>{t.hint[kind]}</span> <small>−{HINT_COST[kind]}</small>
                   </button>
                 )
               })}
-              <button type="button" className="quiet skip" disabled={revealed} onMouseDown={keepFocus} onClick={skip}>
-                {t.skip[rules]}
+              <button type="button" className="skip" disabled={revealed} onMouseDown={keepFocus} onClick={skip}>
+                <SkipForward />
+                <span>{t.skip[rules]}</span>
               </button>
             </div>
             <div className="info">
               <div className="feedback" aria-live="polite">
                 {result && (
                   <div className={result.correct ? 'answer-card hit' : 'answer-card miss'}>
-                    <p>{result.correct ? (result.exact ? t.correct : t.correctTypo) : t.missed}</p>
+                    <p>
+                      {result.correct ? <Check /> : <X />}
+                      {result.correct ? (result.exact ? t.correct : t.correctTypo) : t.missed}
+                    </p>
                     <p className="answer-name">{solution[lang]}</p>
                     <p>{solutionDetails.join('. ')}</p>
                   </div>

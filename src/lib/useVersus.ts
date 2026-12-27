@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from 'react'
-import { COUNTRIES } from '../data/countries'
+import { send } from './api'
 import { newDeck } from './deck'
 import type { Action, Game } from './game'
-import { normalizeCode, type LobbyError, type LobbyReply, type LobbyRequest, type Player, type Progress, type Room } from './lobby'
+import { normalizeCode, type LobbyError, type LobbyRequest, type Player, type Progress, type Room } from './lobby'
 import { isSetup, type Setup } from './setup'
 import { keepLeavers, standingsOf, type Standing } from './standings'
 import { loadVersus, saveVersus } from './storage'
@@ -39,8 +39,9 @@ export interface Versus {
   busy: boolean
   error: VersusError | null
   clearError: () => void
-  create: (code: string, name: string, setup: Setup) => Promise<boolean>
-  join: (code: string, name: string) => Promise<boolean>
+  /** Resolves to null when it worked. */
+  create: (code: string, name: string, setup: Setup, listed: boolean) => Promise<VersusError | null>
+  join: (code: string, name: string) => Promise<VersusError | null>
   /** Shows everybody what will be played next. */
   choose: (setup: Setup) => void
   start: () => void
@@ -48,33 +49,11 @@ export interface Versus {
   leave: () => void
 }
 
-const CODES = new Set(COUNTRIES.map((c) => c.code))
-
 export function restoreVersus(): SavedVersus | null {
   const saved = loadVersus<SavedVersus>()
   if (!saved?.session?.token) return null
   // A game saved by an older version of the page can't go on, but the lobby can.
   return saved.game && !isSetup(saved.game.setup) ? { ...saved, game: null } : saved
-}
-
-async function send(code: string, request: LobbyRequest): Promise<LobbyReply | { error: 'network' }> {
-  try {
-    const response = await fetch(`/api/lobby/${encodeURIComponent(code)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      signal: AbortSignal.timeout(10_000),
-      // A player who closes the page while leaving should still leave.
-      keepalive: request.action === 'leave',
-    })
-    const reply = (await response.json()) as LobbyReply
-    if ('error' in reply) return reply
-    // The other players may have a newer version of the page with more countries.
-    const { setup, next, deck } = reply.room
-    return isSetup(setup) && isSetup(next) && deck.every((c) => CODES.has(c)) ? reply : { error: 'invalid' }
-  } catch {
-    return { error: 'network' }
-  }
 }
 
 export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch: Dispatch<Action>): Versus {
@@ -191,14 +170,14 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     saveVersus(session && { session, round, game: mine })
   }, [session, round, position])
 
-  async function enter(code: string, request: LobbyRequest): Promise<boolean> {
+  async function enter(code: string, request: LobbyRequest): Promise<VersusError | null> {
     setBusy(true)
     setError(null)
     const reply = await send(code, request)
     setBusy(false)
     if ('error' in reply) {
       setError(reply.error)
-      return false
+      return reply.error
     }
     dispatch({ type: 'quit' })
     newest.current = { round: 0, room: null }
@@ -208,7 +187,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     // A game that is already on goes on without the new player, who plays the next one.
     accept(reply.room, true)
     setSession({ code: reply.room.code, token: reply.token })
-    return true
+    return null
   }
 
   async function act(request: LobbyRequest) {
@@ -243,7 +222,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     busy,
     error,
     clearError: () => setError(null),
-    create: (code, name, setup) => enter(normalizeCode(code), { action: 'create', name, setup }),
+    create: (code, name, setup, listed) =>
+      enter(normalizeCode(code), { action: 'create', name, setup, listed }),
     join: (code, name) => enter(normalizeCode(code), { action: 'join', name }),
     choose: setChoice,
     start: async () => {

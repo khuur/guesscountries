@@ -23,11 +23,11 @@ export function SetupFields({ t, setup, withQuiz, onSetup }: Props) {
           onChange={(quiz) => onSetup({ ...setup, quiz })}
         />
       )}
-      <div className="choice">
-        <span>
+      <div className="field">
+        <h2>
           {t.where} <small>{t.whereHelp}</small>
-        </span>
-        <div className="regions" role="group" aria-label={t.where}>
+        </h2>
+        <div className="chips" role="group" aria-label={t.where}>
           <button type="button" aria-pressed={world} onClick={() => onSetup({ ...setup, regions: CONTINENTS })}>
             {t.world}
           </button>

@@ -40,12 +40,26 @@ export interface Room {
 }
 
 export type LobbyRequest =
-  | { action: 'create'; name: string; setup: Setup }
+  | { action: 'create'; name: string; setup: Setup; listed: boolean }
   | { action: 'join'; name: string }
   | { action: 'sync'; token: string; progress: Progress | null }
   | { action: 'choose'; token: string; setup: Setup }
   | { action: 'start'; token: string; round: number; setup: Setup; deck: string[] }
   | { action: 'leave'; token: string }
+  /** Looks on without taking a seat. The answer has no token and nobody in it is "you". */
+  | { action: 'watch' }
+
+/** A room in the list of open rooms. */
+export interface OpenRoom {
+  code: string
+  leader: string
+  players: number
+  /** What is being played, or what comes next. */
+  setup: Setup
+  /** How far the fastest player is. Null between games. */
+  question: number | null
+  length: number
+}
 
 export type LobbyError = 'taken' | 'missing' | 'full' | 'closed' | 'invalid'
 export type LobbyReply = { room: Room; token: string } | { error: LobbyError }

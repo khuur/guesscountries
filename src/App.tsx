@@ -1,9 +1,11 @@
 import { useEffect, useReducer, useState, type CSSProperties } from 'react'
+import { AskProvider, useAsk } from './components/Dialogs'
 import { Header, type Tab } from './components/Header'
 import { Home } from './components/Home'
 import { LobbyForm } from './components/LobbyForm'
 import { Play } from './components/Play'
 import { Results } from './components/Results'
+import { Rooms, Watch } from './components/Rooms'
 import { Statistics } from './components/Statistics'
 import { Countdown, VersusResults, WaitingRoom } from './components/VersusScreens'
 import { countryByCode, type Lang } from './data/countries'
@@ -11,13 +13,13 @@ import { STRINGS } from './i18n'
 import { newDeck, shuffle } from './lib/deck'
 import { hasClock, reducer, START_MS } from './lib/game'
 import { bestKey, inOrder, type Setup } from './lib/setup'
-import { loadBests, loadLang, loadSetup, saveBests, saveLang, saveSetup } from './lib/storage'
+import { loadBests, loadLang, loadName, loadSetup, saveBests, saveLang, saveSetup } from './lib/storage'
 import { useStats } from './lib/useStats'
 import { restoreVersus, useVersus } from './lib/useVersus'
 
 const savedVersus = restoreVersus()
 
-// An invitation link looks like /?join=fox-moon-27.
+// An invitation link looks like /?join=fox.
 const invitation = new URLSearchParams(location.search).get('join')
 if (invitation !== null) history.replaceState(null, '', location.pathname)
 
@@ -25,6 +27,15 @@ type LobbyFormState = { mode: 'host' | 'join'; code: string } | null
 
 export function App() {
   const [lang, setLang] = useState<Lang>(loadLang)
+  return (
+    <AskProvider t={STRINGS[lang]}>
+      <Game lang={lang} setLang={setLang} />
+    </AskProvider>
+  )
+}
+
+function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) {
+  const ask = useAsk()
   const [tab, setTab] = useState<Tab>('flags')
   const [setup, setSetup] = useState(loadSetup)
   const [bests, setBests] = useState(loadBests)
@@ -32,11 +43,13 @@ export function App() {
   const [form, setForm] = useState<LobbyFormState>(
     invitation && !savedVersus ? { mode: 'join', code: invitation } : null,
   )
+  /** The code of the room being watched. */
+  const [watching, setWatching] = useState<string | null>(null)
   const versus = useVersus(savedVersus, game, dispatch)
   const { stats, addOutcome, reset } = useStats(game)
   const t = STRINGS[lang]
 
-  const quiz = tab === 'stats' ? setup.quiz : tab
+  const quiz = tab === 'stats' || tab === 'rooms' ? setup.quiz : tab
   const visibleGame = versus.active || (!form && game?.setup.quiz === tab) ? game : null
 
   useEffect(() => {
@@ -49,7 +62,7 @@ export function App() {
 
   // Each screen starts at the top, wherever the button that opened it was.
   const screenId = [
-    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : tab,
+    versus.active ? `versus ${versus.room?.round}` : form ? `form ${form.mode}` : `${tab} ${watching}`,
     versus.startsAt !== null,
     visibleGame && (visibleGame.phase === 'over' ? 'over' : 'play'),
   ].join()
@@ -104,21 +117,36 @@ export function App() {
   }
 
   /** Returns false when the player decides to stay in the lobby. */
-  function leaveVersus(): boolean {
+  async function leaveVersus(): Promise<boolean> {
     if (versus.active) {
       const others = (versus.room?.players.length ?? 0) > 1
-      if (others && !window.confirm(t.versus.confirmLeave)) return false
+      if (others && !(await ask(t.versus.confirmLeave, t.versus.leave))) return false
       versus.leave()
     }
     return true
   }
 
-  function goHome() {
-    if (!leaveVersus()) return
+  async function goHome() {
+    if (!(await leaveVersus())) return
     dispatch({ type: 'quit' })
     setForm(null)
+    setWatching(null)
     setTab('flags')
     window.scrollTo(0, 0)
+  }
+
+  function openForm(mode: 'host' | 'join') {
+    versus.clearError()
+    setForm({ mode, code: '' })
+  }
+
+  /** Straight into the room when the name is known, otherwise through the form. */
+  async function joinRoom(code: string) {
+    const name = loadName()
+    if (!name) return setForm({ mode: 'join', code })
+    // If it didn't work, the list of rooms says why.
+    await versus.join(code, name)
+    setWatching(null)
   }
 
   function versusScreen() {
@@ -156,9 +184,39 @@ export function App() {
           code={form.code}
           setup={{ ...setup, rules: 'versus' }}
           versus={versus}
-          onMode={(mode) => setForm({ mode, code: '' })}
-          onEntered={() => setForm(null)}
+          onEntered={() => {
+            setForm(null)
+            setWatching(null)
+          }}
           onBack={() => setForm(null)}
+        />
+      )
+    }
+    if (tab === 'rooms') {
+      if (watching) {
+        return (
+          <Watch
+            t={t}
+            lang={lang}
+            code={watching}
+            busy={versus.busy}
+            onJoin={() => void joinRoom(watching)}
+            onBack={() => setWatching(null)}
+          />
+        )
+      }
+      return (
+        <Rooms
+          t={t}
+          error={versus.error}
+          busy={versus.busy}
+          onOpen={() => openForm('host')}
+          onCode={() => openForm('join')}
+          onJoin={(code) => void joinRoom(code)}
+          onWatch={(code) => {
+            versus.clearError()
+            setWatching(code)
+          }}
         />
       )
     }
@@ -171,8 +229,8 @@ export function App() {
           bests={bests}
           setup={setup}
           onPractise={(codes, chosenQuiz) => practise(codes, { ...setup, quiz: chosenQuiz })}
-          onReset={() => {
-            if (!window.confirm(t.stats.confirmReset)) return
+          onReset={async () => {
+            if (!(await ask(t.stats.confirmReset, t.stats.delete))) return
             reset()
             setBests({})
           }}
@@ -187,7 +245,6 @@ export function App() {
           lang={lang}
           setup={chosen}
           best={bests[bestKey(chosen)]}
-          isNew={stats.games === 0}
           notice={versus.error && t.versus.errors[versus.error]}
           onSetup={(next) => {
             versus.clearError()
@@ -199,9 +256,9 @@ export function App() {
             if (setup.rules === 'versus') setForm({ mode: 'host', code: '' })
             else start(chosen)
           }}
-          onJoin={() => {
+          onRooms={() => {
             versus.clearError()
-            setForm({ mode: 'join', code: '' })
+            setTab('rooms')
           }}
         />
       )
@@ -225,7 +282,7 @@ export function App() {
 
   // On phones the game takes the whole space above the keyboard, see "The game on phones" in styles.css.
   const playing = visibleGame !== null && visibleGame.phase !== 'over' && versus.startsAt === null
-  const rules = versus.active || form ? 'versus' : visibleGame ? visibleGame.setup.rules : tab !== 'stats' && setup.rules
+  const rules = versus.active || form || tab === 'rooms' ? 'versus' : visibleGame ? visibleGame.setup.rules : tab !== 'stats' && setup.rules
   // In time attack the sky turns to sunset as the clock runs down.
   const dusk = visibleGame?.setup.rules === 'time' ? 1 - Math.min(1, visibleGame.timeLeft / START_MS) : 0
 
@@ -244,7 +301,9 @@ export function App() {
         onLang={setLang}
         onHome={goHome}
         onTab={(next) => {
+          versus.clearError()
           setForm(null)
+          setWatching(null)
           setTab(next)
         }}
       />

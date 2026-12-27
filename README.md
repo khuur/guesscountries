@@ -1,13 +1,13 @@
 # Guess the country / Ugani državo
 
-A quiz about the flags and capital cities of 197 countries, in English and Slovene. Answers are typed or pinned on a map, alone or with up to seven friends.
+A quiz about the flags and capital cities of 197 countries, in English and Slovene. Answers are typed or pinned on a map, alone or with up to seven friends. Anybody can also watch the rooms that are open.
 
 React, TypeScript and Vite. Netlify deploys the `main` branch.
 
 ```sh
 npm install
-npm run dev     # local development, including the lobby server
-npm test        # answers, scoring, statistics, lobbies and country data
+npm run dev     # local development, including the server for rooms
+npm test        # answers, scoring, statistics, rooms and country data
 npm run build   # type check and production build in dist/
 npm run map     # redraw src/data/maps/, only needed after changing the script
 ```
@@ -15,7 +15,9 @@ npm run map     # redraw src/data/maps/, only needed after changing the script
 ## How it fits together
 
 - `src/lib/setup.ts` describes a game: quiz, continents, way of answering, rules and length. `src/lib/game.ts` holds the rules and scoring.
-- Games with friends use a Netlify Function (`netlify/functions/lobby.mts`, rules in `netlify/lobby.ts`) and Netlify Blobs. A lobby has up to 8 players and stays open for any number of games. The player who came first chooses and starts them. Browsers ask for news every 1.5 seconds. A daily function deletes abandoned lobbies.
+- Games with friends use a Netlify Function (`netlify/functions/lobby.mts`, rules in `netlify/lobby.ts`) and Netlify Blobs. The code calls a room a lobby. It has up to 8 players and stays open for any number of games. The player who came first chooses and starts them. Browsers ask for news every 1.5 seconds. A daily function deletes abandoned rooms.
+- A room's code is one short word from `src/lib/words.ts`. `netlify/functions/rooms.mts` lists the open rooms, except those whose host chose to hide them. People who watch take no seat.
+- The interface uses Lucide icons, Radix dialogs, NumberFlow for the score and canvas-confetti.
 - On phones the game fills the space above the keyboard: `src/lib/viewport.ts` measures it, and the last part of `src/styles.css` lays it out.
 - Statistics, best scores and settings stay in the player's browser.
 

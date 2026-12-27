@@ -191,8 +191,8 @@ export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, mi
     .filter(({ size }) => size / px < 24)
     .map((shape) => ({ ...shape, r: Math.max(2 * px, Math.min(5 * px, shape.nearest * 0.42)) }))
 
-  function pointOf(event: MouseEvent): [number, number] {
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
+  function pointOf(at: { clientX: number; clientY: number }): [number, number] {
+    const point = new DOMPoint(at.clientX, at.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
     return view.invert([point.x, point.y])
   }
 
@@ -201,9 +201,12 @@ export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, mi
     onPin({ code, x, y })
   }
 
+  // Phone browsers move a tap to something clickable nearby, here often the next island. This is where the finger was.
+  const touched = useRef<{ clientX: number; clientY: number } | null>(null)
+
   /** The areas around the circles can overlap, so the nearest circle counts, not the topmost. */
   function placeOnDot(event: MouseEvent) {
-    const [x, y] = pointOf(event)
+    const [x, y] = pointOf(touched.current ?? event)
     const far = ({ center }: Shape) => Math.hypot(center[0]! - x, center[1]! - y)
     const nearest = dots.reduce((a, b) => (far(b) < far(a) ? b : a))
     place(nearest.code, [nearest.center[0]!, nearest.center[1]!])
@@ -229,7 +232,13 @@ export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, mi
 
   return (
     <div className="map">
-      <svg ref={svg} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={t.mapLabel}>
+      <svg
+        ref={svg}
+        viewBox={`0 0 ${width} ${height}`}
+        role="group"
+        aria-label={t.mapLabel}
+        onPointerDownCapture={({ clientX, clientY }) => (touched.current = { clientX, clientY })}
+      >
         <g transform={view.toString()}>
           <path className="land" d={land} />
           {others && <path className="land" d={others} />}

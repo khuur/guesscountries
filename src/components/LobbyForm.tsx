@@ -1,3 +1,4 @@
+import { Shuffle } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
@@ -15,26 +16,38 @@ interface Props {
   code: string
   setup: Setup
   versus: Versus
-  onMode: (mode: 'host' | 'join') => void
   onEntered: () => void
   onBack: () => void
 }
 
-export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onMode, onEntered, onBack }: Props) {
+export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEntered, onBack }: Props) {
   const [name, setName] = useState(loadName)
   const [code, setCode] = useState(() => invited || (mode === 'host' ? randomCode(lang) : ''))
+  /** Whether the player wrote the code. If not, another word will do as well. */
+  const [chosen, setChosen] = useState(false)
+  const [listed, setListed] = useState(true)
   const hosting = mode === 'host'
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     saveName(name.trim())
     const player = name.trim() || t.versus.defaultName
-    const entered = hosting ? await versus.create(code, player, setup) : await versus.join(code, player)
-    if (entered) onEntered()
+    if (!hosting) {
+      if ((await versus.join(code, player)) === null) onEntered()
+      return
+    }
+    let word = code
+    for (let tries = 0; tries < 5; tries++) {
+      const error = await versus.create(word, player, setup, listed)
+      if (error === null) return onEntered()
+      if (error !== 'taken' || chosen) return
+      word = randomCode(lang, word)
+      setCode(word)
+    }
   }
 
   return (
-    <section className="panel lobby">
+    <section className="panel narrow lobby">
       <h1>{hosting ? t.versus.hostTitle : t.versus.joinTitle}</h1>
       <p>{hosting ? t.versus.hostText : t.versus.joinText}</p>
       <form onSubmit={submit}>
@@ -63,17 +76,32 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onMode,
             aria-describedby={hosting ? 'code-help' : undefined}
             onChange={(event) => {
               versus.clearError()
+              setChosen(true)
               setCode(event.target.value)
             }}
           />
         </label>
         {hosting && (
-          <p id="code-help" className="help">
-            {t.versus.codeHelp}{' '}
-            <button type="button" className="quiet" onClick={() => setCode(randomCode(lang))}>
+          <>
+            <p id="code-help" className="help">
+              {t.versus.codeHelp}
+            </p>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                setChosen(false)
+                setCode((old) => randomCode(lang, old))
+              }}
+            >
+              <Shuffle />
               {t.versus.newCode}
             </button>
-          </p>
+            <label className="check">
+              <input type="checkbox" checked={listed} onChange={(event) => setListed(event.target.checked)} />
+              {t.versus.listed}
+            </label>
+          </>
         )}
         {versus.error && (
           <p className="notice" role="alert">
@@ -90,17 +118,7 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onMode,
           </button>
           <button
             type="button"
-            className="quiet"
-            onClick={() => {
-              versus.clearError()
-              onMode(hosting ? 'join' : 'host')
-            }}
-          >
-            {hosting ? t.versus.toJoin : t.versus.toHost}
-          </button>
-          <button
-            type="button"
-            className="quiet"
+            className="secondary large"
             onClick={() => {
               versus.clearError()
               onBack()

@@ -1,3 +1,4 @@
+import { Dumbbell, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { Lang } from '../data/countries'
 import { flagUrl } from '../data/flags'
@@ -31,7 +32,7 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
 
   if (asked === 0 && Object.keys(bests).length === 0) {
     return (
-      <section className="panel stats">
+      <section className="panel narrow stats">
         <h1>{t.stats.title}</h1>
         <p className="intro">{t.stats.empty}</p>
       </section>
@@ -53,11 +54,11 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
     .sort((a, b) => a.setup.regions.length - b.setup.regions.length || a.key.localeCompare(b.key))
 
   return (
-    <section className="panel stats">
+    <section className="panel narrow stats">
       <h1>{t.stats.title}</h1>
       <p className="intro">{t.stats.onlyHere}</p>
 
-      <dl className="summary">
+      <dl className="tiles">
         <div>
           <dt>{t.stats.games}</dt>
           <dd>{formatNumber(stats.games, lang)}</dd>
@@ -136,6 +137,7 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
             }}
           />
           <button type="button" className="secondary" onClick={() => onPractise(difficult, quiz)}>
+            <Dumbbell />
             {t.practise}
           </button>
         </>
@@ -162,7 +164,8 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
         </table>
       )}
 
-      <button type="button" className="quiet reset" onClick={onReset}>
+      <button type="button" className="ghost reset" onClick={onReset}>
+        <Trash2 />
         {t.stats.reset}
       </button>
     </section>

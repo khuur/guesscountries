@@ -12,7 +12,7 @@ export function followViewport(): void {
     style.setProperty('--view-height', `${view.height}px`)
     style.setProperty('--view-top', `${view.offsetTop}px`)
     // Little room, almost always because the keyboard is open: the flag moves next to the hints.
-    dataset.short = view.height < 230 ? 'very' : view.height < 512 ? 'yes' : ''
+    dataset.short = view.height < 230 ? 'very' : view.height < 290 ? 'more' : view.height < 512 ? 'yes' : ''
   }
   view.addEventListener('resize', update)
   view.addEventListener('scroll', update)

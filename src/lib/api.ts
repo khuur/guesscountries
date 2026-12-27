@@ -1,0 +1,104 @@
+import { useEffect, useRef, useState } from 'react'
+import { COUNTRIES } from '../data/countries'
+import type { LobbyError, LobbyReply, LobbyRequest, OpenRoom, Room } from './lobby'
+import { isSetup } from './setup'
+
+const CODES = new Set(COUNTRIES.map((c) => c.code))
+const ROOMS_MS = 4_000
+const WATCH_MS = 1_500
+/** Nobody looks at a page this long without touching it. */
+const IDLE_MS = 15 * 60_000
+
+export async function send(code: string, request: LobbyRequest): Promise<LobbyReply | { error: 'network' }> {
+  try {
+    const response = await fetch(`/api/lobby/${encodeURIComponent(code)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(10_000),
+      // A player who closes the page while leaving should still leave.
+      keepalive: request.action === 'leave',
+    })
+    const reply = (await response.json()) as LobbyReply
+    if ('error' in reply) return reply
+    // The other players may have a newer version of the page with more countries.
+    const { setup, next, deck } = reply.room
+    return isSetup(setup) && isSetup(next) && deck.every((c) => CODES.has(c)) ? reply : { error: 'invalid' }
+  } catch {
+    return { error: 'network' }
+  }
+}
+
+/** Calls `load` again and again while the page is visible and in use. Stops when it returns false. */
+function usePolling(load: () => Promise<boolean>, every: number, key: string) {
+  const newest = useRef(load)
+  newest.current = load
+  useEffect(() => {
+    let stopped = false
+    let busy = false
+    let timer = 0
+    let touched = Date.now()
+    async function poll() {
+      clearTimeout(timer)
+      if (busy || stopped || document.hidden || Date.now() - touched > IDLE_MS) return
+      busy = true
+      const more = await newest.current()
+      busy = false
+      if (more && !stopped) timer = window.setTimeout(poll, every)
+      else stopped = true
+    }
+    function wake() {
+      const slept = Date.now() - touched > IDLE_MS
+      touched = Date.now()
+      if (slept) void poll()
+    }
+    void poll()
+    document.addEventListener('visibilitychange', poll)
+    window.addEventListener('pointerdown', wake)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', poll)
+      window.removeEventListener('pointerdown', wake)
+    }
+  }, [every, key])
+}
+
+/** The rooms that are open right now. Null until the first answer. */
+export function useRooms(): { rooms: OpenRoom[] | null; offline: boolean } {
+  const [rooms, setRooms] = useState<OpenRoom[] | null>(null)
+  const [offline, setOffline] = useState(false)
+  usePolling(
+    async () => {
+      try {
+        const response = await fetch('/api/rooms', { signal: AbortSignal.timeout(10_000) })
+        const list = (await response.json()) as OpenRoom[]
+        setRooms(list.filter(({ setup }) => isSetup(setup)))
+        setOffline(false)
+      } catch {
+        setOffline(true)
+      }
+      return true
+    },
+    ROOMS_MS,
+    'rooms',
+  )
+  return { rooms, offline }
+}
+
+/** A room as somebody sees it who only watches. */
+export function useWatch(code: string): { room: Room | null; error: LobbyError | 'network' | null } {
+  const [room, setRoom] = useState<Room | null>(null)
+  const [error, setError] = useState<LobbyError | 'network' | null>(null)
+  usePolling(
+    async () => {
+      const reply = await send(code, { action: 'watch' })
+      if ('room' in reply) setRoom(reply.room)
+      setError('error' in reply ? reply.error : null)
+      return 'room' in reply || reply.error === 'network'
+    },
+    WATCH_MS,
+    code,
+  )
+  return { room, error }
+}

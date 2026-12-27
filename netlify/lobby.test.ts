@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LobbyRequest, Room } from '../src/lib/lobby'
 import { normalizeCode } from '../src/lib/lobby'
-import { ABANDONED_MS, cleanUp, GONE_MS, handleLobby, type Store } from './lobby'
+import { ABANDONED_MS, cleanUp, GONE_MS, handleLobby, openRooms, type Store } from './lobby'
 
 function memoryStore(): Store {
   const items = new Map<string, { json: string; etag: string }>()
@@ -37,7 +37,7 @@ async function ok(request: unknown): Promise<{ room: Room; token: string }> {
   return reply
 }
 const setup = { quiz: 'flags', regions: ['europe'], answer: 'type', rules: 'versus', length: 10 }
-const create = { action: 'create', name: 'Ana', setup }
+const create = { action: 'create', name: 'Ana', setup, listed: true }
 const join = { action: 'join', name: 'Bor' }
 const deck = ['si', 'hr', 'it']
 const start = { action: 'start', round: 0, setup, deck }
@@ -169,6 +169,36 @@ describe('lobby', () => {
     expect(room.leader).toBe(room.you)
     await send({ action: 'leave', token: guest.token })
     expect(await store.list()).toEqual([])
+  })
+
+  it('can be watched without taking a seat', async () => {
+    expect(await send({ action: 'watch' })).toEqual({ error: 'missing' })
+    const host = await ok(create)
+    now++
+    await ok(join)
+    await ok({ ...start, token: host.token })
+    await ok(sync(host.token, { round: 1, results: [true], score: 150 }))
+    const { room, token } = await ok({ action: 'watch' })
+    expect(token).toBe('')
+    expect(room).toMatchObject({ you: '', round: 1, deck })
+    expect(room.players.map(({ name, score }) => [name, score])).toEqual([['Ana', 150], ['Bor', 0]])
+    now += GONE_MS + 1
+    expect(await send({ action: 'watch' })).toEqual({ error: 'missing' })
+  })
+
+  it('shows open rooms, but not private or empty ones', async () => {
+    const host = await ok(create)
+    await send({ ...create, listed: false }, 'secret')
+    await send({ ...create, name: 'Eva' }, 'empty')
+    now += 30_000
+    await ok(sync(host.token))
+    await ok(join)
+    const waiting = { code: 'fox-moon-12', leader: 'Ana', players: 2, setup, question: null, length: 0 }
+    expect(await openRooms(store, now)).toEqual([waiting])
+
+    await ok({ ...start, token: host.token })
+    await ok(sync(host.token, { round: 1, results: [true], score: 150 }))
+    expect(await openRooms(store, now)).toEqual([{ ...waiting, question: 2, length: 3 }])
   })
 
   it('rejects bad requests', async () => {

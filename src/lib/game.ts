@@ -23,6 +23,8 @@ export const TRIES = 3
 export const LIVES = 3
 export const START_MS = 60_000
 export const CORRECT_MS = 4_000
+/** Typing one of these does the same as the button. */
+const SKIP_WORDS = ['skip', 'preskoči'].map(normalize)
 export const SKIP_MS = 5_000
 /** Points for each second left if every question is answered before the time is up. */
 export const SECOND_BONUS = 10
@@ -248,6 +250,7 @@ export function reducer(game: Game | null, action: Action): Game | null {
   if (game.phase !== 'asking') return game
   switch (action.type) {
     case 'guess': {
+      if (SKIP_WORDS.includes(normalize(action.text))) return reducer(game, { type: 'skip' })
       const match = identify(action.text, game.setup.quiz)
       // Unrecognised text is most likely a spelling problem, so it costs nothing.
       return match ? answer(game, match.country, match.exact) : { ...game, feedback: { kind: 'unknown' } }

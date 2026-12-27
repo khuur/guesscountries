@@ -1,5 +1,9 @@
+import NumberFlow from '@number-flow/react'
+import { Dumbbell, LayoutGrid, RotateCcw, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
+import { celebrate } from '../lib/celebrate'
 import type { Game } from '../lib/game'
 import { MissedList } from './MissedList'
 
@@ -19,14 +23,30 @@ export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
   const title = share >= 0.8 ? t.over.good : share >= 0.5 ? t.over.ok : t.over.low
   const isRecord = game.bestKey !== null && game.score > game.bestBefore
 
+
+  const special = isRecord || share >= 0.8
+  useEffect(() => {
+    if (special) void celebrate()
+  }, [special])
+
+  // Counts up from zero.
+  const [score, setScore] = useState(0)
+  useEffect(() => setScore(game.score), [game.score])
+
   return (
-    <section className="panel results">
+    <section className="panel narrow results">
       <h1>{title}</h1>
       <p className="final">
-        <b>{formatNumber(game.score, lang)}</b> <span>{t.score}</span>
-        {isRecord && <mark>{t.newBest}</mark>}
+        <NumberFlow value={score} locales={lang} />
+        <span>{t.score}</span>
+        {isRecord && (
+          <mark>
+            <Trophy />
+            {t.newBest}
+          </mark>
+        )}
       </p>
-      <dl className="summary">
+      <dl className="tiles">
         <div>
           <dt>{t.correctCount}</dt>
           <dd>
@@ -53,15 +73,18 @@ export function Results({ t, lang, game, onAgain, onPractise, onHome }: Props) {
       </dl>
 
       <div className="actions">
-        <button type="button" className="primary" autoFocus onClick={onAgain}>
+        <button type="button" className="primary large" autoFocus onClick={onAgain}>
+          <RotateCcw />
           {t.again}
         </button>
         {missed.length > 0 && (
-          <button type="button" className="secondary" onClick={() => onPractise(missed)}>
+          <button type="button" className="secondary large" onClick={() => onPractise(missed)}>
+            <Dumbbell />
             {t.practise}
           </button>
         )}
-        <button type="button" className="quiet" onClick={onHome}>
+        <button type="button" className="secondary large" onClick={onHome}>
+          <LayoutGrid />
           {t.home}
         </button>
       </div>

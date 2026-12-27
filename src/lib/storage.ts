@@ -1,5 +1,5 @@
 import type { Lang } from '../data/countries'
-import { DEFAULT_SETUP, isSetup, type Setup } from './setup'
+import { DEFAULT_SETUP, isSetup, type Answer, type Setup } from './setup'
 import { NO_STATS, type Stats } from './stats'
 
 export type Bests = Record<string, number>
@@ -68,6 +68,13 @@ export function loadSetup(): Setup {
   return isSetup(old) ? old : DEFAULT_SETUP
 }
 export const saveSetup = (setup: Setup) => write(local, 'setup', setup)
+
+/** The ways of answering that were already explained to the player. */
+export function loadKnown(): Answer[] {
+  const saved = read(local, 'known')
+  return Array.isArray(saved) ? (saved as Answer[]) : []
+}
+export const saveKnown = (known: Answer[]) => write(local, 'known', known)
 
 export function loadName(): string {
   const saved = read(local, 'name')

@@ -81,6 +81,12 @@ describe('points', () => {
     expect(play({ quiz: 'capitals' }, ['ro'], [guess("N'Djamena")]).wrongGuesses).toEqual(['td'])
   })
 
+  it('skips when the player types it', () => {
+    for (const text of ['skip', ' Skip ', 'preskoči', 'PRESKOCI']) {
+      expect(play({}, ['si', 'hr'], [guess(text)])).toMatchObject({ phase: 'revealed', results: [{ correct: false }] })
+    }
+  })
+
   it('ends after the last question', () => {
     expect(play({}, ['si'], [guess('Slovenia'), next]).phase).toBe('over')
   })

@@ -1,9 +1,15 @@
+import { ChartColumn, Flag, Landmark, Users, type LucideIcon } from 'lucide-react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import type { Quiz } from '../lib/setup'
 
-export type Tab = Quiz | 'stats'
-const TABS: Tab[] = ['flags', 'capitals', 'stats']
+export type Tab = Quiz | 'rooms' | 'stats'
+const TABS: [Tab, LucideIcon][] = [
+  ['flags', Flag],
+  ['capitals', Landmark],
+  ['rooms', Users],
+  ['stats', ChartColumn],
+]
 
 interface Props {
   t: Strings
@@ -29,8 +35,9 @@ export function Header({ t, lang, tab, hideTabs, onLang, onHome, onTab }: Props)
       </button>
       {!hideTabs && (
         <nav className="tabs">
-          {TABS.map((id) => (
+          {TABS.map(([id, Icon]) => (
             <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => onTab(id)}>
+              <Icon />
               {t.tabs[id]}
             </button>
           ))}
