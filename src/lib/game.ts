@@ -5,6 +5,7 @@ import { neighboursOf } from './deck'
 import { halfOf, inRightOrder, questionOf, type Question } from './question'
 import { areNeighbours, wayBetween } from './route'
 import { hasRounds, isTogether, limitsOf, type Setup } from './setup'
+import { PIECES } from './veil'
 
 export type HintKind =
   | 'fact'
@@ -57,10 +58,13 @@ export type Bet = (typeof BETS)[number]
 /** Time to decide. Nothing is bet after it. */
 export const BET_MS = 8_000
 
-/** A veiled flag has this many pieces. Each one that is shown costs points. */
-export const PIECES = 12
-const PIECE_COST = 5
-const PIECE_MS = 2_000
+/** A veiled flag is all there after this long, or after this part of the time for a question with friends. */
+const REVEAL_MS = 24_000
+const REVEAL_PART = 0.7
+/** More than 1: the first squares come slowly, when each of them counts, and the last ones quickly. */
+const REVEAL_CURVE = 1.3
+/** What seeing the whole of it costs. */
+const REVEAL_COST = 55
 /** Looking for a hidden country takes many guesses, whatever the rules. */
 export const DISTANCE_TRIES = 8
 /** Each country more than necessary on a trip. */
@@ -222,11 +226,12 @@ export const isBetting = ({ setup, phase, bet, betMs }: Game): boolean =>
 /** Where a trip has come to. */
 export const placeOnWay = (game: Pick<Game, 'found'>, { country }: Question): string => game.found.at(-1) ?? country.code
 
-/** How much of a veiled flag is shown. The whole flag is there well before the time is up. */
+/** How many squares of a veiled flag are open. The whole flag is there well before the time is up. */
 export function piecesShown(game: Pick<Game, 'setup' | 'questionMs' | 'boost'>, question: Question): number {
   if (!question.veiled) return PIECES
-  const step = game.setup.rules === 'versus' ? (questionLimit(game, question) * 0.7) / PIECES : PIECE_MS
-  return Math.min(PIECES, 1 + Math.floor(game.questionMs / step))
+  const total = game.setup.rules === 'versus' ? questionLimit(game, question) * REVEAL_PART : REVEAL_MS
+  const part = Math.min(1, game.questionMs / total)
+  return 1 + Math.floor((PIECES - 1) * part ** REVEAL_CURVE)
 }
 
 /** How many wrong answers end a question, or null when only lives or time count. */
@@ -252,7 +257,7 @@ const paidHints = ({ hints, boost }: Pick<Game, 'hints' | 'boost'>): HintKind[] 
 /** Points for the current question before the streak multiplier. */
 export function worth(game: Game, question: Question): number {
   const hintCost = paidHints(game).reduce((sum, kind) => sum + HINT_COST[kind], 0)
-  const seen = question.veiled ? (piecesShown(game, question) - 1) * PIECE_COST : 0
+  const seen = question.veiled ? Math.round(((piecesShown(game, question) - 1) / (PIECES - 1)) * REVEAL_COST) : 0
   const detour = question.target
     ? Math.max(0, game.found.length - wayBetween(question.country.code, question.target).length) * DETOUR_COST
     : 0

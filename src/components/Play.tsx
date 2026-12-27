@@ -29,7 +29,6 @@ import {
   isLastQuestion,
   letterPattern,
   LIVES,
-  PIECES,
   multiplier,
   optionsLeft,
   piecesShown,
@@ -49,6 +48,7 @@ import { wayBetween } from '../lib/route'
 import { isTogether, limitsOf } from '../lib/setup'
 import { feel, play } from '../lib/sound'
 import type { Standing } from '../lib/standings'
+import { PIECES } from '../lib/veil'
 import { Bunting } from './Bunting'
 import { FlagStage } from './FlagStage'
 import { International } from './Names'

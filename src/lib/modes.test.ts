@@ -7,7 +7,6 @@ import {
   BET_MS,
   DISTANCE_TRIES,
   isBetting,
-  PIECES,
   piecesShown,
   reducer,
   worth,
@@ -19,6 +18,7 @@ import { areNeighbours, wayBetween } from './route'
 import { DEFAULT_SETUP, withQuiz, type Setup } from './setup'
 import { NO_STATS } from './stats'
 import { merge } from './transfer'
+import { openingOrder, PIECES } from './veil'
 
 function play(setup: Partial<Setup>, deck: string[], actions: Action[] = []): Game {
   const chosen: Setup = { ...DEFAULT_SETUP, ...setup }
@@ -34,18 +34,29 @@ const friends = { rules: 'versus' } as const
 describe('a flag bit by bit', () => {
   const question = questionOf({ ...DEFAULT_SETUP, quiz: 'reveal' }, ['si'], 0)
 
-  it('shows more pieces and is worth less as time goes by', () => {
+  it('opens every square once, in the same order for everybody', () => {
+    const turns = openingOrder('si')
+    expect(turns.toSorted((a, b) => a - b)).toEqual([...Array(PIECES).keys()])
+    expect(openingOrder('si')).toEqual(turns)
+    expect(openingOrder('sk')).not.toEqual(turns)
+  })
+
+  it('opens more squares and is worth less as time goes by', () => {
     const game = play({ quiz: 'reveal' }, ['si'])
     expect(piecesShown(game, question)).toBe(1)
     expect(worth(game, question)).toBe(100)
-    const later = more(game, tick(4_000))
-    expect(piecesShown(later, question)).toBe(3)
-    expect(worth(later, question)).toBe(90)
-    expect(more(later, guess('Slovenia')).score).toBe(90)
+    const soon = more(game, tick(4_000))
+    const later = more(soon, tick(8_000))
+    // Half of the time, but less than half of the flag.
+    expect(piecesShown(later, question)).toBe(122)
+    expect(piecesShown(soon, question)).toBeLessThan(122 / 3)
+    expect(worth(later, question)).toBe(78)
+    expect(more(later, guess('Slovenia')).score).toBe(78)
     // Alone there is no hurry: the whole flag stays.
     const end = more(game, tick(600_000))
     expect(end.phase).toBe('asking')
     expect(piecesShown(end, question)).toBe(PIECES)
+    expect(worth(end, question)).toBe(45)
   })
 })
 

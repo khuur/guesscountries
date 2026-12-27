@@ -27,6 +27,7 @@ npm run map     # redraw src/data/maps/ and outlines.json, only needed after cha
 - A room's code is one short word from `src/lib/words.ts`. `netlify/functions/rooms.mts` lists the open rooms. The host can make a room private, so that people need the code, and can forbid watching. People who watch take no seat. Everybody but the host can say they are ready, and the host is warned when starting without them.
 - The interface uses Lucide icons, Radix dialogs, NumberFlow for the score and canvas-confetti.
 - On phones the game fills the space above the keyboard: `src/lib/viewport.ts` measures it, and the last part of `src/styles.css` lays it out.
+- In "Bit by bit" `src/lib/veil.ts` decides in which order the 300 squares open, the same for everybody, and `src/components/Veil.tsx` draws them on a canvas.
 - `src/lib/daily.ts` picks the ten flags of the day from the date, without a server.
 - `src/lib/version.ts` looks every five minutes whether a newer version is online, and the page then offers to refresh, but never during a game.
 - Only two functions can have a `rateLimit`: Netlify's free plan allows no more.

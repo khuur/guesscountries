@@ -1,12 +1,12 @@
-import { useMemo, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { flagUrl } from '../data/flags'
-import { PIECES } from '../lib/game'
-import { seeded, shuffle } from '../lib/random'
+import { PIECES } from '../lib/veil'
+import { Veil } from './Veil'
 
 interface Props {
   code: string
   alt: string
-  /** How many of the pieces that cover the flag are already gone. Left out for a flag that is all there. */
+  /** How many of the squares that cover the flag are already gone. Left out for a flag that is all there. */
   pieces?: number
   children?: ReactNode
 }
@@ -22,24 +22,12 @@ export function FlagStage({ code, alt, pieces, children }: Props) {
       {pieces === undefined ? (
         <img key={code} className={shape} src={url} alt={alt} draggable={false} />
       ) : (
-        <div key={code} className="flag veiled">
+        <div key={code} className={pieces === PIECES ? 'flag veiled open' : 'flag veiled'}>
           <img src={url} alt={alt} draggable={false} />
           <Veil code={code} pieces={pieces} />
         </div>
       )}
       {children}
-    </div>
-  )
-}
-
-/** The same pieces go first for everybody. */
-function Veil({ code, pieces }: { code: string; pieces: number }) {
-  const turns = useMemo(() => shuffle([...Array(PIECES).keys()], seeded(`veil ${code}`)), [code])
-  return (
-    <div className="veil" aria-hidden="true">
-      {turns.map((turn, place) => (
-        <i key={place} className={turn < pieces ? 'gone' : undefined} />
-      ))}
     </div>
   )
 }
