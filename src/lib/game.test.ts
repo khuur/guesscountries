@@ -66,6 +66,12 @@ describe('scoring', () => {
     expect(play({}, ['si'], [options, guess('Slovenia')]).results).toMatchObject([{ correct: true }])
   })
 
+  it('remembers the tries and the hints', () => {
+    const fact: Action = { type: 'hint', kind: 'fact' }
+    const game = play({}, ['si', 'hr', 'it'], [guess('Slovakia'), guess('Slovenia'), next, fact, skip, next, guess('Italy')])
+    expect(game.results.map(({ tries, helped }) => [tries, helped])).toEqual([[2, false], [0, true], [1, false]])
+  })
+
   it('never goes below the minimum', () => {
     const hints = hintKinds(DEFAULT_SETUP).map((kind): Action => ({ type: 'hint', kind }))
     expect(play({}, ['si'], [...hints, guess('Slovenia')]).score).toBe(10)

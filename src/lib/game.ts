@@ -45,6 +45,10 @@ export interface Result {
   points: number
   /** False when a typo was forgiven. */
   exact: boolean
+  /** The answers tried, with the right one. */
+  tries: number
+  /** Whether a hint was used. */
+  helped: boolean
 }
 
 export interface Game {
@@ -142,7 +146,17 @@ function reveal(game: Game, correct: boolean, points: number, exact: boolean): G
     ...game,
     phase: 'revealed',
     feedback: null,
-    results: [...game.results, { code: game.deck[game.index]!, correct, points, exact }],
+    results: [
+      ...game.results,
+      {
+        code: game.deck[game.index]!,
+        correct,
+        points,
+        exact,
+        tries: game.wrongGuesses.length + Number(correct),
+        helped: game.hints.length > 0,
+      },
+    ],
   }
 }
 

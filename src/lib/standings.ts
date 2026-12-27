@@ -26,8 +26,8 @@ export function standingsOf(room: Room, leavers: Player[], mine: Progress | null
     .map((player) => {
       const me = player.id === room.you
       // The server hears about a move a moment later than the player sees it.
-      const latest = me && mine?.round === room.round ? { results: mine.results, score: mine.score } : {}
-      const current = { ...player, ...latest, me }
+      const { round, ...progress } = mine ?? { round: null }
+      const current = { ...player, ...(me && round === room.round && progress), me }
       return { ...current, finished: current.results.length >= room.deck.length }
     })
     .sort((a, b) => b.score - a.score)

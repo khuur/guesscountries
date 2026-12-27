@@ -1,12 +1,13 @@
-import { Shuffle } from 'lucide-react'
+import { Eye, Shuffle } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
-import { MAX_CODE, MAX_NAME, MIN_CODE, normalizeCode } from '../lib/lobby'
+import { MAX_CODE, MAX_NAME, MIN_CODE, normalizeCode, type RoomOptions } from '../lib/lobby'
 import type { Setup } from '../lib/setup'
 import { loadName, saveName } from '../lib/storage'
 import type { Versus } from '../lib/useVersus'
 import { randomCode } from '../lib/words'
+import { RoomFields } from './RoomFields'
 
 interface Props {
   t: Strings
@@ -17,15 +18,16 @@ interface Props {
   setup: Setup
   versus: Versus
   onEntered: () => void
+  onWatch: (code: string) => void
   onBack: () => void
 }
 
-export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEntered, onBack }: Props) {
+export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEntered, onWatch, onBack }: Props) {
   const [name, setName] = useState(loadName)
   const [code, setCode] = useState(() => invited || (mode === 'host' ? randomCode(lang) : ''))
   /** Whether the player wrote the code. If not, another word will do as well. */
   const [chosen, setChosen] = useState(false)
-  const [listed, setListed] = useState(true)
+  const [options, setOptions] = useState<RoomOptions>({ listed: true, spectators: true })
   const hosting = mode === 'host'
 
   async function submit(event: FormEvent) {
@@ -38,7 +40,7 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEnter
     }
     let word = code
     for (let tries = 0; tries < 5; tries++) {
-      const error = await versus.create(word, player, setup, listed)
+      const error = await versus.create(word, player, setup, options)
       if (error === null) return onEntered()
       if (error !== 'taken' || chosen) return
       word = randomCode(lang, word)
@@ -97,10 +99,9 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEnter
               <Shuffle />
               {t.versus.newCode}
             </button>
-            <label className="check">
-              <input type="checkbox" checked={listed} onChange={(event) => setListed(event.target.checked)} />
-              {t.versus.listed}
-            </label>
+            <div className="fields">
+              <RoomFields t={t} options={options} onOptions={setOptions} />
+            </div>
           </>
         )}
         {versus.error && (
@@ -116,6 +117,17 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEnter
           >
             {hosting ? t.versus.create : t.versus.join}
           </button>
+          {!hosting && (
+            <button
+              type="button"
+              className="secondary large"
+              disabled={normalizeCode(code).length < MIN_CODE}
+              onClick={() => onWatch(normalizeCode(code))}
+            >
+              <Eye />
+              {t.rooms.watch}
+            </button>
+          )}
           <button
             type="button"
             className="secondary large"

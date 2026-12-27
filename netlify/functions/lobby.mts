@@ -3,7 +3,7 @@ import type { LobbyError } from '../../src/lib/lobby'
 import { blobStore } from '../blob-store'
 import { handleLobby } from '../lobby'
 
-const STATUS: Record<LobbyError, number> = { invalid: 400, missing: 404, taken: 409, full: 409, closed: 410 }
+const STATUS: Record<LobbyError, number> = { invalid: 400, missing: 404, taken: 409, full: 409, closed: 410, unwatched: 403 }
 
 export default async (req: Request) => {
   let code = ''

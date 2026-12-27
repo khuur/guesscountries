@@ -71,6 +71,13 @@ describe('lobby', () => {
     expect(seats).toHaveLength(8)
   })
 
+  it('passes on the points, tries and hints, also without them from an older page', async () => {
+    const host = await ok(create)
+    const mine = async (progress: object) => (await ok(sync(host.token, { round: 0, results: [true, false], score: 1, ...progress }))).room.players[0]
+    expect(await mine({})).toMatchObject({ results: [true, false], points: [], tries: [], helped: [] })
+    expect(await mine({ points: [90, -1], tries: [2, 'x'], helped: [true, 0] })).toMatchObject({ points: [90, 0], tries: [2, 0], helped: [true, false] })
+  })
+
   it('shows who is ready, until the next game starts', async () => {
     const host = await ok(create)
     now++
@@ -211,12 +218,28 @@ describe('lobby', () => {
     now += 30_000
     await ok(sync(host.token))
     await ok(join)
-    const waiting = { code: 'fox-moon-12', leader: 'Ana', players: 2, setup, question: null, length: 0 }
+    const waiting = { code: 'fox-moon-12', leader: 'Ana', players: 2, setup, question: null, length: 0, spectators: true }
     expect(await openRooms(store, now)).toEqual([waiting])
 
     await ok({ ...start, token: host.token })
     await ok(sync(host.token, { round: 1, results: [true], score: 150 }))
     expect(await openRooms(store, now)).toEqual([{ ...waiting, question: 2, length: 3 }])
+  })
+
+  it('lets the leader make the room private and forbid watching', async () => {
+    const host = await ok(create)
+    now++
+    const guest = await ok(join)
+    expect(guest.room).toMatchObject({ listed: true, spectators: true })
+    const closed = { action: 'options', listed: false, spectators: false }
+    expect((await ok({ ...closed, token: guest.token })).room).toMatchObject({ listed: true, spectators: true })
+    expect((await ok({ ...closed, token: host.token })).room).toMatchObject({ listed: false, spectators: false })
+    expect(await openRooms(store, now)).toEqual([])
+    expect(await send({ action: 'watch' })).toEqual({ error: 'unwatched' })
+    expect(names((await ok({ ...join, name: 'Eva' })).room)).toHaveLength(3)
+
+    await ok({ ...closed, spectators: true, token: host.token })
+    expect((await ok({ action: 'watch' })).room.listed).toBe(false)
   })
 
   it('rejects bad requests', async () => {

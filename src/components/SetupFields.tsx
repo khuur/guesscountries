@@ -1,5 +1,5 @@
 import type { Strings } from '../i18n'
-import { ANSWERS, CONTINENTS, hasRounds, isWorld, LENGTHS, QUIZZES, toggleRegion, type Setup } from '../lib/setup'
+import { ANSWERS, CONTINENTS, hasRounds, isWorld, LENGTHS, QUIZZES, toggleRegion, type Answer, type Length, type Quiz, type Setup } from '../lib/setup'
 import { Choice } from './Choice'
 
 interface Props {
@@ -7,7 +7,8 @@ interface Props {
   setup: Setup
   /** In a lobby there are no tabs to choose flags or capitals. */
   withQuiz?: boolean
-  onSetup: (setup: Setup) => void
+  /** Left out for those who may only look. */
+  onSetup?: (setup: Setup) => void
 }
 
 export function SetupFields({ t, setup, withQuiz, onSetup }: Props) {
@@ -16,19 +17,24 @@ export function SetupFields({ t, setup, withQuiz, onSetup }: Props) {
   return (
     <>
       {withQuiz && (
-        <Choice
+        <Choice<Quiz>
           label={t.game}
           value={setup.quiz}
           options={QUIZZES.map((value) => ({ value, label: t.tabs[value] }))}
-          onChange={(quiz) => onSetup({ ...setup, quiz })}
+          onChange={onSetup && ((quiz) => onSetup({ ...setup, quiz }))}
         />
       )}
       <div className="field">
         <h2>
-          {t.where} <small>{t.whereHelp}</small>
+          {t.where} {onSetup && <small>{t.whereHelp}</small>}
         </h2>
         <div className="chips" role="group" aria-label={t.where}>
-          <button type="button" aria-pressed={world} onClick={() => onSetup({ ...setup, regions: CONTINENTS })}>
+          <button
+            type="button"
+            aria-pressed={world}
+            disabled={!onSetup}
+            onClick={() => onSetup?.({ ...setup, regions: CONTINENTS })}
+          >
             {t.world}
           </button>
           {CONTINENTS.map((region) => (
@@ -36,25 +42,26 @@ export function SetupFields({ t, setup, withQuiz, onSetup }: Props) {
               key={region}
               type="button"
               aria-pressed={!world && regions.includes(region)}
-              onClick={() => onSetup({ ...setup, regions: toggleRegion(regions, region) })}
+              disabled={!onSetup}
+              onClick={() => onSetup?.({ ...setup, regions: toggleRegion(regions, region) })}
             >
               {t.region[region]}
             </button>
           ))}
         </div>
       </div>
-      <Choice
+      <Choice<Answer>
         label={t.how}
         value={setup.answer}
         options={ANSWERS.map((value) => ({ value, label: t.answer[value] }))}
-        onChange={(answer) => onSetup({ ...setup, answer })}
+        onChange={onSetup && ((answer) => onSetup({ ...setup, answer }))}
       />
       {hasRounds(setup.rules) && (
-        <Choice
+        <Choice<Length>
           label={t.length}
           value={setup.length}
           options={LENGTHS.map((value) => ({ value, label: value === 'all' ? t.all : String(value) }))}
-          onChange={(length) => onSetup({ ...setup, length })}
+          onChange={onSetup && ((length) => onSetup({ ...setup, length }))}
         />
       )}
     </>

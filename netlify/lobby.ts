@@ -10,6 +10,7 @@ import {
   type OpenRoom,
   type Progress,
   type Room,
+  type RoomOptions,
 } from '../src/lib/lobby'
 import { isSetup, type Setup } from '../src/lib/setup'
 
@@ -31,6 +32,8 @@ interface Lobby {
   createdAt: number
   /** Whether strangers see it in the list of open rooms. */
   listed?: boolean
+  /** Missing in rooms opened before this could be turned off. */
+  spectators?: boolean
 }
 
 /** Each player is stored under their own key, so players never overwrite each other. */
@@ -104,6 +107,12 @@ const present = (taken: Taken[], now: number) =>
 const leaderOf = (players: Taken[], now: number): Taken =>
   players.find(({ seat }) => now - seat.seen <= LEADER_AWAY_MS) ?? players[0]!
 
+/** Private unless it says otherwise, open for watching unless it says otherwise. */
+const optionsOf = ({ listed, spectators }: { listed?: unknown; spectators?: unknown }): RoomOptions => ({
+  listed: listed === true,
+  spectators: spectators !== false,
+})
+
 /** The room as one of its players sees it, or somebody who only watches. */
 function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], now: number): Room {
   const mine: Taken | null = me && { ...me, seat: { ...me.seat, seen: now } }
@@ -120,6 +129,9 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
         playing: since < lobby.round,
         ready: ready === lobby.round,
         results: current?.results ?? [],
+        points: current?.points ?? [],
+        tries: current?.tries ?? [],
+        helped: current?.helped ?? [],
         score: current?.score ?? 0,
       }
     }),
@@ -130,6 +142,7 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
     setup: lobby.setup,
     deck: lobby.deck,
     startsIn: Math.max(0, lobby.startsAt - now),
+    ...optionsOf(lobby),
   }
 }
 
@@ -168,7 +181,18 @@ function isDeck(value: unknown): value is string[] {
 function cleanProgress(value: Partial<Progress> | null | undefined): Progress | null {
   if (!value || !isCount(value.round, 10_000) || !isCount(value.score, 1_000_000)) return null
   if (!Array.isArray(value.results) || value.results.length > MAX_DECK) return null
-  return { round: value.round, score: value.score, results: value.results.map(Boolean) }
+  const { round, score, results, points, tries, helped } = value
+  const counts = (list: unknown, max: number) =>
+    Array.isArray(list) ? list.slice(0, MAX_DECK).map((n) => (isCount(n, max) ? n : 0)) : []
+  return {
+    round,
+    score,
+    results: results.map(Boolean),
+    // Older versions of the page don't send these.
+    points: counts(points, 10_000),
+    tries: counts(tries, 300),
+    helped: Array.isArray(helped) ? helped.slice(0, MAX_DECK).map(Boolean) : [],
+  }
 }
 
 const fail = (error: LobbyError): LobbyReply => ({ error })
@@ -192,7 +216,15 @@ export async function handleLobby(
       if (!isAbandoned(old, now)) return fail('taken')
       await remove(store, code)
     }
-    const lobby: Lobby = { next: setup, setup, round: 0, deck: [], startsAt: 0, createdAt: now, listed: request.listed === true }
+    const lobby: Lobby = {
+      next: setup,
+      setup,
+      round: 0,
+      deck: [],
+      startsAt: 0,
+      createdAt: now,
+      ...optionsOf(request),
+    }
     if (!(await store.set(lobbyKey(code), lobby, { onlyIfNew: true }))) return fail('taken')
     const seat: Seat = { token: newToken(), name, joinedAt: now, since: 0, seen: now, progress: null }
     await store.set(seatKey(code, 0), seat)
@@ -229,6 +261,7 @@ export async function handleLobby(
 
   if (request.action === 'watch') {
     if (!lobby || !present(taken, now).length) return fail('missing')
+    if (!optionsOf(lobby).spectators) return fail('unwatched')
     return { token: '', room: roomFor(code, null, lobby, taken, now) }
   }
 
@@ -263,6 +296,8 @@ export async function handleLobby(
       if (!setup) return fail('invalid')
       return isLeader() ? change({ ...lobby, next: setup }) : reply(lobby)
     }
+    case 'options':
+      return isLeader() ? change({ ...lobby, ...optionsOf(request) }) : reply(lobby)
     case 'start': {
       const setup = cleanSetup(request.setup)
       if (!setup || !isDeck(request.deck)) return fail('invalid')
@@ -307,6 +342,7 @@ export async function openRooms(store: Store, now: number): Promise<OpenRoom[]> 
         setup: on ? room.setup : room.next,
         question: on ? Math.min(room.deck.length, 1 + Math.max(...playing.map(({ results }) => results.length))) : null,
         length: room.deck.length,
+        spectators: room.spectators,
       }
       return { open, createdAt: lobby.createdAt }
     }),

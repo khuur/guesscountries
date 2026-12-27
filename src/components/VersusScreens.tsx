@@ -1,4 +1,4 @@
-import { Check, Flag, Hand, Link, LogOut, Play, RotateCcw, Settings2 } from 'lucide-react'
+import { Check, CircleCheckBig, Flag, Hand, Link, LogOut, Play, RotateCcw, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Lang } from '../data/countries'
 import { describeSetup, formatNumber, type Strings } from '../i18n'
@@ -14,8 +14,8 @@ import { useAsk } from './Dialogs'
 import { HowTo } from './HowTo'
 import { MissedList } from './MissedList'
 import { Review } from './Review'
+import { RoomFields } from './RoomFields'
 import { SetupFields } from './SetupFields'
-import { SetupList } from './SetupList'
 
 interface Props {
   t: Strings
@@ -31,13 +31,6 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
   const { leading, standings } = versus
   // Somebody who came in during a game, or reloaded the page and lost it, waits for the next one.
   const gameOn = room.round > 0 && !isDecided(standings)
-  // Below whatever is short: the leader's choices take a whole column, for the others they are only a list.
-  const howTo = (
-    <div>
-      <h2>{t.howTo.title}</h2>
-      <HowTo t={t} setup={room.next} />
-    </div>
-  )
   return (
     <section className="panel lobby">
       <div className="columns">
@@ -62,7 +55,10 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
               ))}
             </ul>
           </div>
-          {leading && howTo}
+          <div className="last">
+            <h2>{t.howTo.title}</h2>
+            <HowTo t={t} setup={room.next} />
+          </div>
         </div>
         <div className="stack">
           {gameOn && (
@@ -74,10 +70,16 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
             </div>
           )}
           <NextGame t={t} versus={versus} room={room} open />
-          {!leading && howTo}
+          <div>
+            <h2>{t.roomOptions.title}</h2>
+            <div className="fields">
+              <RoomFields t={t} options={room} onOptions={leading ? versus.setOptions : undefined} />
+            </div>
+          </div>
         </div>
       </div>
       <div className="go">
+        <ReadyCount t={t} room={room} />
         {leading ? (
           <StartButton t={t} versus={versus} room={room} label={t.versus.start} />
         ) : (
@@ -156,16 +158,15 @@ interface NextGameProps {
 function NextGame({ t, versus, room, open = false }: NextGameProps) {
   const [changing, setChanging] = useState(open)
   const alone = room.players.length < 2
-  const guests = room.players.filter(({ id }) => id !== room.leader)
   return (
     <div className="next-game">
       <h2>{t.versus.nextGame}</h2>
-      {versus.leading && changing ? (
-        <div className="fields">
-          <SetupFields t={t} setup={room.next} withQuiz onSetup={versus.choose} />
-        </div>
+      {versus.leading && !changing ? (
+        <p className="setup-line">{describeSetup(t, room.next)}</p>
       ) : (
-        <SetupList t={t} setup={room.next} />
+        <div className="fields">
+          <SetupFields t={t} setup={room.next} withQuiz onSetup={versus.leading ? versus.choose : undefined} />
+        </div>
       )}
       {versus.leading && !changing && (
         <button type="button" className="secondary" onClick={() => setChanging(true)}>
@@ -178,12 +179,21 @@ function NextGame({ t, versus, room, open = false }: NextGameProps) {
           {alone ? t.versus.waiting : t.versus.waitingHost(nameIn(room, room.leader))}
         </p>
       )}
-      {!alone && (
-        <p className="status" role="status">
-          {t.versus.readyCount(guests.filter(({ ready }) => ready).length, guests.length)}
-        </p>
-      )}
     </div>
+  )
+}
+
+/** Next to the button that starts the game, so the leader can't miss it. */
+function ReadyCount({ t, room }: { t: Strings; room: Room }) {
+  const guests = room.players.filter(({ id }) => id !== room.leader)
+  const ready = guests.filter((player) => player.ready).length
+  if (!guests.length) return null
+  const all = ready === guests.length
+  return (
+    <p className={all ? 'ready-count all' : 'ready-count'} role="status">
+      {all ? <CircleCheckBig /> : <Hand />}
+      {t.versus.readyCount(ready, guests.length)}
+    </p>
   )
 }
 
@@ -206,7 +216,9 @@ function StartButton({ t, versus, room, label }: { t: Strings; versus: Versus; r
   const ask = useAsk()
   async function start() {
     const waiting = versus.standings.some(({ finished, left, away }) => !finished && !left && !away)
-    if (waiting && !(await ask(t.versus.startNow, t.versus.start))) return
+    const unready = room.players.filter(({ id, ready }) => id !== room.leader && !ready).map(({ name }) => name)
+    const warning = waiting ? t.versus.startNow : unready.length ? t.versus.notReady(unready.join(', ')) : null
+    if (warning && !(await ask(warning, t.versus.startAnyway))) return
     versus.start()
   }
   return (
@@ -318,7 +330,8 @@ export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave 
       <h1 role="status">{title}</h1>
       <Ranking t={t} lang={lang} standings={standings} length={game.deck.length} />
       <NextGame t={t} versus={versus} room={room} />
-      <div className="actions">
+      <div className="go">
+        <ReadyCount t={t} room={room} />
         {leading ? (
           <StartButton t={t} versus={versus} room={room} label={t.versus.rematch} />
         ) : (

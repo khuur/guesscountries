@@ -1,10 +1,13 @@
+import type { ReactNode } from 'react'
+
 interface Props<T> {
   label: string
   /** For many options that don't fit in one row. */
   wrap?: boolean
   value: T
-  options: readonly { value: T; label: string }[]
-  onChange: (value: T) => void
+  options: readonly { value: T; label: string; icon?: ReactNode }[]
+  /** Without it the buttons are disabled and only show what is chosen. */
+  onChange?: (value: T) => void
 }
 
 /** Buttons where exactly one is chosen. */
@@ -18,8 +21,10 @@ export function Choice<T extends string | number>({ label, wrap, value, options,
             key={option.value}
             type="button"
             aria-pressed={option.value === value}
-            onClick={() => onChange(option.value)}
+            disabled={!onChange}
+            onClick={() => onChange?.(option.value)}
           >
+            {option.icon}
             {option.label}
           </button>
         ))}

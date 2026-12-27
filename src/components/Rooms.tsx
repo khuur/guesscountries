@@ -53,7 +53,7 @@ export function Rooms({ t, error, busy, onOpen, onCode, onJoin, onWatch }: Props
         </div>
       ) : (
         <ul className="room-list">
-          {rooms.map(({ code, leader, players, setup, question, length }) => (
+          {rooms.map(({ code, leader, players, setup, question, length, spectators }) => (
             <li key={code}>
               <div>
                 <h3>
@@ -76,10 +76,12 @@ export function Rooms({ t, error, busy, onOpen, onCode, onJoin, onWatch }: Props
                   <LogIn />
                   {players >= MAX_PLAYERS ? t.rooms.full : t.versus.join}
                 </button>
-                <button type="button" className="secondary" onClick={() => onWatch(code)}>
-                  <Eye />
-                  {t.rooms.watch}
-                </button>
+                {spectators && (
+                  <button type="button" className="secondary" onClick={() => onWatch(code)}>
+                    <Eye />
+                    {t.rooms.watch}
+                  </button>
+                )}
               </div>
             </li>
           ))}

@@ -94,6 +94,7 @@ export function useWatch(code: string): { room: Room | null; error: LobbyError |
     async () => {
       const reply = await send(code, { action: 'watch' })
       if ('room' in reply) setRoom(reply.room)
+      else if (reply.error !== 'network') setRoom(null)
       setError('error' in reply ? reply.error : null)
       return 'room' in reply || reply.error === 'network'
     },

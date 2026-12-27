@@ -149,6 +149,13 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     setWatching(null)
   }
 
+  function watch(code: string) {
+    versus.clearError()
+    setForm(null)
+    setTab('rooms')
+    setWatching(code)
+  }
+
   function versusScreen() {
     const { room } = versus
     if (!room) return versus.offline ? <p className="panel notice">{t.versus.offline}</p> : null
@@ -188,6 +195,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
             setForm(null)
             setWatching(null)
           }}
+          onWatch={watch}
           onBack={() => setForm(null)}
         />
       )
@@ -213,10 +221,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           onOpen={() => openForm('host')}
           onCode={() => openForm('join')}
           onJoin={(code) => void joinRoom(code)}
-          onWatch={(code) => {
-            versus.clearError()
-            setWatching(code)
-          }}
+          onWatch={watch}
         />
       )
     }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from
 import { send } from './api'
 import { newDeck } from './deck'
 import type { Action, Game } from './game'
-import { normalizeCode, type LobbyError, type LobbyRequest, type Player, type Progress, type Room } from './lobby'
+import { normalizeCode, type LobbyError, type LobbyRequest, type Player, type Progress, type Room, type RoomOptions } from './lobby'
 import { isSetup, type Setup } from './setup'
 import { keepLeavers, standingsOf, type Standing } from './standings'
 import { loadVersus, saveVersus } from './storage'
@@ -40,10 +40,12 @@ export interface Versus {
   error: VersusError | null
   clearError: () => void
   /** Resolves to null when it worked. */
-  create: (code: string, name: string, setup: Setup, listed: boolean) => Promise<VersusError | null>
+  create: (code: string, name: string, setup: Setup, options: RoomOptions) => Promise<VersusError | null>
   join: (code: string, name: string) => Promise<VersusError | null>
   /** Shows everybody what will be played next. */
   choose: (setup: Setup) => void
+  /** Makes the room private or open, for the leader. */
+  setOptions: (options: RoomOptions) => void
   start: () => void
   /** Whether this player has said they are ready for the next game. */
   ready: boolean
@@ -65,6 +67,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   const [leavers, setLeavers] = useState<Player[]>([])
   /** What the leader has just chosen, until the server confirms it. */
   const [choice, setChoice] = useState<Setup | null>(null)
+  /** What the leader has just decided about the room, until the server answers. */
+  const [options, setOptions] = useState<RoomOptions | null>(null)
   /** The round after which this player is ready for the next one. Undefined until they press the button. */
   const [readyAfter, setReadyAfter] = useState<number | null>()
   /** The round the local game belongs to. */
@@ -78,6 +82,10 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   const progress: Progress | null = mine && {
     round,
     results: mine.results.map((r) => r.correct),
+    points: mine.results.map((r) => r.points),
+    // Missing in a game that was saved by an older version.
+    tries: mine.results.map((r) => r.tries ?? 0),
+    helped: mine.results.map((r) => r.helped ?? false),
     score: mine.score,
   }
   const latest = useRef(progress)
@@ -227,6 +235,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   return {
     room: room && {
       ...room,
+      ...options,
       next: (leading && choice) || room.next,
       players: room.players.map((player) => (player === seated ? { ...player, ready } : player)),
     },
@@ -238,10 +247,17 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     busy,
     error,
     clearError: () => setError(null),
-    create: (code, name, setup, listed) =>
-      enter(normalizeCode(code), { action: 'create', name, setup, listed }),
+    create: (code, name, setup, options) =>
+      enter(normalizeCode(code), { action: 'create', name, setup, ...options }),
     join: (code, name) => enter(normalizeCode(code), { action: 'join', name }),
     choose: setChoice,
+    setOptions: async (next) => {
+      if (!session) return
+      setOptions(next)
+      await act({ action: 'options', token: session.token, ...next })
+      // From here on the page shows what the server knows, so nobody takes a room for private that isn't.
+      setOptions(null)
+    },
     start: async () => {
       if (!session || !room) return
       const setup = choice ?? room.next

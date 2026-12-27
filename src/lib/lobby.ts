@@ -6,6 +6,10 @@ export interface Progress {
   round: number
   /** One entry per finished question, true for a correct answer. */
   results: boolean[]
+  /** For the same questions: the points, how many answers the player tried, and whether they used a hint. */
+  points: number[]
+  tries: number[]
+  helped: boolean[]
   score: number
 }
 
@@ -19,10 +23,22 @@ export interface Player {
   /** Has pressed the button that they are ready for the next game. */
   ready: boolean
   results: boolean[]
+  /** Empty for players with an older version of the page. */
+  points: number[]
+  tries: number[]
+  helped: boolean[]
   score: number
 }
 
-export interface Room {
+/** What the leader decides about the room itself. */
+export interface RoomOptions {
+  /** Whether everybody sees it in the list of open rooms. Otherwise people need the code. */
+  listed: boolean
+  /** Whether people may watch without playing. */
+  spectators: boolean
+}
+
+export interface Room extends RoomOptions {
   code: string
   /** Everybody in the lobby, in the order they came. */
   players: Player[]
@@ -42,11 +58,12 @@ export interface Room {
 }
 
 export type LobbyRequest =
-  | { action: 'create'; name: string; setup: Setup; listed: boolean }
+  | ({ action: 'create'; name: string; setup: Setup } & RoomOptions)
   | { action: 'join'; name: string }
   /** `ready` is the round after which the player is ready for the next one. Left out, it stays as it was. */
   | { action: 'sync'; token: string; progress: Progress | null; ready?: number | null }
   | { action: 'choose'; token: string; setup: Setup }
+  | ({ action: 'options'; token: string } & RoomOptions)
   | { action: 'start'; token: string; round: number; setup: Setup; deck: string[] }
   | { action: 'leave'; token: string }
   /** Looks on without taking a seat. The answer has no token and nobody in it is "you". */
@@ -62,9 +79,10 @@ export interface OpenRoom {
   /** How far the fastest player is. Null between games. */
   question: number | null
   length: number
+  spectators: boolean
 }
 
-export type LobbyError = 'taken' | 'missing' | 'full' | 'closed' | 'invalid'
+export type LobbyError = 'taken' | 'missing' | 'full' | 'closed' | 'unwatched' | 'invalid'
 export type LobbyReply = { room: Room; token: string } | { error: LobbyError }
 
 export const MAX_PLAYERS = 8

@@ -251,8 +251,12 @@ button.large { min-height: 54px; padding-inline: var(--s5); font-size: 1.125rem;
 .segments button { flex: 1; padding-inline: var(--s2); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .chips button { background: var(--tint); }
-@media (hover: hover) { :is(.segments, .chips) button:hover { background: color-mix(in oklab, var(--accent) 16%, var(--tint)); } }
+@media (hover: hover) { :is(.segments, .chips) button:hover:enabled:not([aria-pressed='true']) { background: color-mix(in oklab, var(--accent) 16%, var(--tint)); } }
 :is(.segments, .chips) button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+/* Only to look at: pale, but what is chosen still stands out. */
+:is(.segments, .chips) button:disabled { color: #64748c; background: none; }
+.chips button:disabled { box-shadow: inset 0 0 0 1px var(--line); }
+:is(.segments, .chips) button[aria-pressed='true']:disabled { background: color-mix(in oklab, var(--accent) 22%, #fff); box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-dark); }
 
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-top: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--line); }
 .go .primary { min-width: 12rem; }
@@ -448,13 +452,15 @@ number-flow-react { --number-flow-mask-height: 0.08em; line-height: 1; }
 .international { font: 400 0.8em/1.2 var(--body); color: var(--ink-soft); }
 h1 > .international { display: inline-block; font-size: 0.5em; }
 :is(.watch .ranking, .stage-text) .international { color: inherit; opacity: 0.8; }
-.settings { --label: clamp(7.5rem, 30vw, 9.5rem); margin-top: var(--s2); }
-.settings div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3) 0 var(--s3) var(--label); border-bottom: 1px solid var(--line); }
-.settings dt { flex: none; width: calc(var(--label) - var(--s2)); margin-left: calc(-1 * var(--label)); line-height: 1.3; color: var(--ink-soft); }
-.settings dd { padding: 0.125rem var(--s3); border-radius: 99px; background: var(--tint); color: var(--accent-dark); font-weight: 600; }
 .setup-line { margin-top: var(--s1); font-weight: 600; color: var(--accent-dark); }
 .lobby form > label:not(.check) { display: block; margin-top: var(--s5); font-weight: 600; }
 .lobby input:not([type='checkbox']) { display: block; width: 100%; margin-top: var(--s2); }
+.lobby .fields { margin-top: var(--s4); }
+.ready-count { display: flex; align-items: center; justify-content: center; gap: var(--s2); flex: 1; order: 1; min-height: 52px; padding: var(--s2) var(--s4); border-radius: var(--round); background: var(--tint); color: var(--accent-dark); font-weight: 600; }
+.ready-count.all { background: var(--yellow); color: var(--ink); font: 800 1.625rem/1.2 var(--display); animation: ready 0.4s ease-out; }
+@keyframes ready { from { transform: scale(0.94); } 60% { transform: scale(1.02); } }
+/* The buttons stay in reach however long the page is. */
+.lobby .go { position: sticky; bottom: 0; background: var(--panel); padding-block: var(--s4); margin-bottom: calc(-1 * var(--s4)); }
 .lobby .help { margin-top: var(--s2); color: var(--ink-soft); }
 .lobby form > .ghost { margin-left: calc(-1 * var(--s4)); }
 .lobby form > .notice { margin-top: var(--s4); }
@@ -491,18 +497,27 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
 /* Who knew which question */
 .review { margin-top: var(--s6); }
 .review table { width: 100%; margin-top: var(--s2); border-collapse: collapse; }
+/* With many players on a phone it scrolls sideways. */
+.scroller { overflow-x: auto; overscroll-behavior-x: contain; }
+.review th[scope='row'] { min-width: 8.5rem; }
+.review td small { display: block; margin-top: 0.1875rem; font-size: 0.8125rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .review tr { border-bottom: 1px solid var(--line); }
 .review tbody tr:last-child { border: 0; }
 .review :is(th, td) { padding: var(--s2) 0; }
-.review :is(td, thead th):not(:first-child) { width: clamp(1.625rem, 8vw, 2.75rem); text-align: center; color: var(--ink-soft); }
+.review :is(td, thead th):not(:first-child) { width: clamp(2rem, 9vw, 3rem); min-width: 2rem; text-align: center; color: var(--ink-soft); }
 .review tbody div { display: flex; align-items: center; gap: var(--s2); padding-right: var(--s2); text-align: left; line-height: 1.25; }
 .review tbody div span { flex: none; width: 1.25rem; font-weight: 400; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .review tbody img { flex: none; width: 36px; height: 27px; object-fit: contain; filter: drop-shadow(0 0 1px rgb(18 40 76 / 0.6)); }
 .review b { font-weight: 600; overflow-wrap: anywhere; }
 .review .avatar { width: 1.5rem; height: 1.5rem; margin: auto; font-size: 0.8125rem; }
-.mark { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: auto; border-radius: 50%; background: var(--green); color: #fff; }
+.mark { position: relative; font: 700 0.9375rem/1 var(--body); font-variant-numeric: tabular-nums; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: auto; border-radius: 50%; background: var(--green); color: #fff; }
 .mark.miss { background: var(--red); }
 .mark .lucide { width: 1rem; height: 1rem; }
+.mark .bulb { position: absolute; top: -5px; right: -7px; width: 0.9375rem; height: 0.9375rem; padding: 2px; border-radius: 50%; background: var(--yellow); color: var(--ink); stroke-width: 2.5; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin-top: var(--s2); color: var(--ink-soft); font-size: 0.9375rem; }
+.legend li { display: flex; align-items: center; gap: var(--s2); }
+.legend .mark { flex: none; margin: 0; }
+.legend > li > .lucide { flex: none; width: 1.25rem; height: 1.25rem; padding: 3px; border-radius: 50%; background: var(--yellow); color: var(--ink); }
 
 .points { min-width: 3.5rem; text-align: right; }
 .points b { display: block; font: 800 2rem/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -541,6 +556,12 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .on-map .hints { grid-template-columns: 1fr; margin-top: 0; gap: 0.375rem; }
 }
 
+/* In one column the instructions come after everything else. */
+@media (max-width: 59.99rem) {
+  .lobby .columns > .stack { display: contents; }
+  .lobby .last { order: 1; }
+}
+
 /* A window between phone and computer keeps the flag above the answer. */
 @media (max-width: 59.99rem) {
   .on-map .stage { height: 9rem; }
@@ -566,6 +587,9 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   /* Start stays in reach while scrolling through the choices. */
   .go { position: sticky; bottom: 0; margin: var(--s5) calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: var(--s3) var(--pad) var(--s4); border-radius: 0 0 var(--round-large) var(--round-large); background: var(--panel); box-shadow: 0 -8px 16px -8px rgb(6 24 56 / 0.12); }
   .best { width: 100%; justify-content: center; order: -1; }
+  .ready-count { flex: 0 0 100%; order: -1; min-height: 40px; }
+  .lobby .go { gap: var(--s2); padding: var(--s3) var(--pad); margin-bottom: calc(-1 * var(--pad)); }
+  .lobby .go button { min-width: 0; padding-inline: var(--s2); gap: 0.375rem; }
 }
 
 /* The game on phones. It fills the space above the keyboard (see src/lib/viewport.ts) and the page never scrolls. */
