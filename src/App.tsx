@@ -105,7 +105,7 @@ export function App() {
   const dusk = game?.mode === 'time' && tab === 'flags' ? 1 - Math.min(1, game.timeLeft / START_MS) : 0
 
   return (
-    <div className="app" style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}>
+    <div className="app" data-mode={tab === 'flags' ? game?.mode : undefined} style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}>
       <Header t={t} lang={lang} tab={tab} onLang={setLang} onTab={setTab} />
       <main>{screen()}</main>
     </div>

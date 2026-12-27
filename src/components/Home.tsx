@@ -32,7 +32,7 @@ export function Home({ t, lang, codes, best, onStart }: Props) {
             const length = lengths[mode] ?? 10
             const record = best(mode, length)
             return (
-              <li key={mode}>
+              <li key={mode} data-mode={mode}>
                 <div>
                   <h2>{t.modes[mode].name}</h2>
                   <p>{t.modes[mode].text}</p>

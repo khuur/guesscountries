@@ -1,7 +1,7 @@
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type D3ZoomEvent, type ZoomTransform } from 'd3-zoom'
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { nameOf, type Lang } from '../data/countries'
+import { countryByCode, nameOf, type Lang } from '../data/countries'
 import europe from '../data/maps/europe.json'
 import type { Strings } from '../i18n'
 
@@ -27,6 +27,19 @@ const { width, height, land, countries } = europe
 const MAX_ZOOM = 14
 /** Countries smaller than this many map units get a circle, or they would be impossible to hit. */
 const TINY = 9
+
+/** Atlas colours: a number for each country, never the same as a neighbour's. */
+const tints = new Map<string, number>()
+for (const { code } of [...countries].sort(
+  (a, b) => countryByCode(b.code).neighbours.length - countryByCode(a.code).neighbours.length,
+)) {
+  const taken = countryByCode(code).neighbours.map((neighbour) => tints.get(neighbour))
+  // Starting at a different colour each time uses all five about equally.
+  const start = tints.size % 5
+  const tint = [0, 1, 2, 3, 4].map((i) => (start + i) % 5).find((i) => !taken.includes(i))
+  tints.set(code, tint ?? start)
+}
+
 const tiny = countries.filter((c) => c.size < TINY)
 
 export default function PinMap({ t, lang, pin, onPin, wrong, answer, missed }: Props) {
@@ -102,7 +115,7 @@ export default function PinMap({ t, lang, pin, onPin, wrong, answer, missed }: P
           {countries.map(({ code, d }) => (
             <path
               key={code}
-              className={`country ${stateOf(code)}`}
+              className={`country tint-${tints.get(code)} ${stateOf(code)}`}
               d={d}
               role="button"
               tabIndex={0}
