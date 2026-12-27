@@ -12,7 +12,7 @@ const player = (id: string, score: number, answered: number): Player => ({
   results: Array.from({ length: answered }, () => true),
   points: [],
   tries: [],
-  helped: [],
+  hints: [],
   score,
 })
 const room = (...players: Player[]): Room => ({
@@ -36,7 +36,7 @@ it('ranks players and lets equal scores share a place', () => {
     results: [true, true],
     points: [],
     tries: [],
-    helped: [],
+    hints: [],
   })
   expect(standings.map(({ id, place }) => [id, place])).toEqual([['me', 1], ['a', 1], ['b', 3]])
   expect(outcomeOf(standings)).toBe('draw')

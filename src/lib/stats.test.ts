@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { Result } from './game'
 import { addResults, hardest, NO_STATS, tallyOf, totals } from './stats'
 
-const result = (code: string, correct: boolean): Result => ({ code, correct, points: 0, exact: true, tries: 1, helped: false })
+const result = (code: string, correct: boolean): Result => ({ code, correct, points: 0, exact: true, tries: 1, hints: [] })
 
 it('counts answers by quiz and country', () => {
   let stats = addResults(NO_STATS, 'flags', [result('si', false), result('hr', true), result('it', false)], 1)

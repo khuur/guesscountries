@@ -1,11 +1,15 @@
-import { Check, Lightbulb, X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import { countryByCode, type Lang } from '../data/countries'
 import { flagUrl } from '../data/flags'
 import { formatNumber, type Strings } from '../i18n'
+import type { HintKind } from '../lib/game'
 import type { Quiz } from '../lib/setup'
 import type { Standing } from '../lib/standings'
 import { Avatar } from './Avatar'
+import { HINT_ICONS } from './Icon'
 import { Names } from './Names'
+
+const KINDS = Object.keys(HINT_ICONS) as HintKind[]
 
 interface Props {
   t: Strings
@@ -18,6 +22,8 @@ interface Props {
 
 /** What the pennants stand for: each question, and who knew the answer. */
 export function Review({ t, lang, quiz, deck, standings }: Props) {
+  // The legend explains only the icons that are in the table.
+  const used = KINDS.filter((kind) => standings.some(({ hints }) => hints.some((kinds) => kinds.includes(kind))))
   return (
     <div className="review">
       <h2>{t.review.title}</h2>
@@ -25,9 +31,12 @@ export function Review({ t, lang, quiz, deck, standings }: Props) {
         <li>
           <span className="mark hit">1</span> {t.review.tries}
         </li>
-        <li>
-          <Lightbulb /> {t.review.hint}
-        </li>
+        {used.length > 0 && <li>{t.review.hints}</li>}
+        {used.map((kind) => (
+          <li key={kind}>
+            <HintIcon kind={kind} /> {t.hint[kind]}
+          </li>
+        ))}
       </ul>
       <div className="scroller">
         <table>
@@ -53,10 +62,11 @@ export function Review({ t, lang, quiz, deck, standings }: Props) {
                     </b>
                   </div>
                 </th>
-                {standings.map(({ id, results, points, tries, helped }) => (
+                {standings.map(({ id, results, points, tries, hints }) => (
                   <td key={id}>
-                    <Mark t={t} correct={results[i]} tries={tries[i] ?? 0} helped={helped[i] ?? false} />
+                    <Mark t={t} correct={results[i]} tries={tries[i] ?? 0} />
                     {points[i] !== undefined && <small>{formatNumber(points[i], lang)}</small>}
+                    <Hints t={t} kinds={hints[i] ?? []} />
                   </td>
                 ))}
               </tr>
@@ -72,12 +82,10 @@ interface MarkProps {
   t: Strings
   correct: boolean | undefined
   tries: number
-  helped: boolean
 }
 
-function Mark({ t, correct, tries, helped }: MarkProps) {
-  const text = correct === undefined ? t.review.none : !correct ? t.review.miss : tries ? t.review.inTry(tries) : t.review.hit
-  const label = helped ? `${text}, ${t.review.hint.toLowerCase()}` : text
+function Mark({ t, correct, tries }: MarkProps) {
+  const label = correct === undefined ? t.review.none : !correct ? t.review.miss : tries ? t.review.inTry(tries) : t.review.hit
   if (correct === undefined) {
     return (
       <span role="img" aria-label={label}>
@@ -88,7 +96,25 @@ function Mark({ t, correct, tries, helped }: MarkProps) {
   return (
     <span className={correct ? 'mark hit' : 'mark miss'} role="img" aria-label={label} title={label}>
       {!correct ? <X /> : tries || <Check />}
-      {helped && <Lightbulb className="bulb" />}
+    </span>
+  )
+}
+
+function HintIcon({ kind }: { kind: HintKind }) {
+  const Icon = HINT_ICONS[kind]
+  return <Icon className="used-hint" />
+}
+
+/** Which hints a player used for one question. */
+function Hints({ t, kinds }: { t: Strings; kinds: HintKind[] }) {
+  const known = KINDS.filter((kind) => kinds.includes(kind))
+  if (!known.length) return null
+  const label = `${t.review.hints} ${known.map((kind) => t.hint[kind]).join(', ')}`
+  return (
+    <span className="used-hints" role="img" aria-label={label} title={label}>
+      {known.map((kind) => (
+        <HintIcon key={kind} kind={kind} />
+      ))}
     </span>
   )
 }

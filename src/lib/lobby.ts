@@ -1,15 +1,16 @@
 // Shared by the browser and the Netlify function in netlify/functions/lobby.mts.
 
+import type { HintKind } from './game'
 import type { Setup } from './setup'
 
 export interface Progress {
   round: number
   /** One entry per finished question, true for a correct answer. */
   results: boolean[]
-  /** For the same questions: the points, how many answers the player tried, and whether they used a hint. */
+  /** For the same questions: the points, how many answers the player tried, and which hints they used. */
   points: number[]
   tries: number[]
-  helped: boolean[]
+  hints: HintKind[][]
   score: number
 }
 
@@ -26,7 +27,7 @@ export interface Player {
   /** Empty for players with an older version of the page. */
   points: number[]
   tries: number[]
-  helped: boolean[]
+  hints: HintKind[][]
   score: number
 }
 

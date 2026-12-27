@@ -69,7 +69,7 @@ describe('scoring', () => {
   it('remembers the tries and the hints', () => {
     const fact: Action = { type: 'hint', kind: 'fact' }
     const game = play({}, ['si', 'hr', 'it'], [guess('Slovakia'), guess('Slovenia'), next, fact, skip, next, guess('Italy')])
-    expect(game.results.map(({ tries, helped }) => [tries, helped])).toEqual([[2, false], [0, true], [1, false]])
+    expect(game.results.map(({ tries, hints }) => [tries, hints])).toEqual([[2, []], [0, ['fact']], [1, []]])
   })
 
   it('never goes below the minimum', () => {

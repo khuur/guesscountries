@@ -85,7 +85,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     points: mine.results.map((r) => r.points),
     // Missing in a game that was saved by an older version.
     tries: mine.results.map((r) => r.tries ?? 0),
-    helped: mine.results.map((r) => r.helped ?? false),
+    hints: mine.results.map((r) => r.hints ?? []),
     score: mine.score,
   }
   const latest = useRef(progress)

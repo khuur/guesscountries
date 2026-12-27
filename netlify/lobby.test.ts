@@ -74,8 +74,12 @@ describe('lobby', () => {
   it('passes on the points, tries and hints, also without them from an older page', async () => {
     const host = await ok(create)
     const mine = async (progress: object) => (await ok(sync(host.token, { round: 0, results: [true, false], score: 1, ...progress }))).room.players[0]
-    expect(await mine({})).toMatchObject({ results: [true, false], points: [], tries: [], helped: [] })
-    expect(await mine({ points: [90, -1], tries: [2, 'x'], helped: [true, 0] })).toMatchObject({ points: [90, 0], tries: [2, 0], helped: [true, false] })
+    expect(await mine({})).toMatchObject({ results: [true, false], points: [], tries: [], hints: [] })
+    expect(await mine({ points: [90, -1], tries: [2, 'x'], hints: [['fact', 7, '<b>'], 0] })).toMatchObject({
+      points: [90, 0],
+      tries: [2, 0],
+      hints: [['fact'], []],
+    })
   })
 
   it('shows who is ready, until the next game starts', async () => {

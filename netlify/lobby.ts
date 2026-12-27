@@ -12,6 +12,7 @@ import {
   type Room,
   type RoomOptions,
 } from '../src/lib/lobby'
+import type { HintKind } from '../src/lib/game'
 import { isSetup, type Setup } from '../src/lib/setup'
 
 /** The part of Netlify Blobs the lobby needs, so tests can use a store in memory. */
@@ -131,7 +132,9 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
         results: current?.results ?? [],
         points: current?.points ?? [],
         tries: current?.tries ?? [],
-        helped: current?.helped ?? [],
+        hints: current?.hints ?? [],
+        // Read by pages that were open before the kinds of hints were sent.
+        helped: current?.hints?.map((kinds) => kinds.length > 0) ?? [],
         score: current?.score ?? 0,
       }
     }),
@@ -178,10 +181,16 @@ function isDeck(value: unknown): value is string[] {
   )
 }
 
+/** Only the form is checked. The page shows just the kinds it knows. */
+function cleanHints(value: unknown): HintKind[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((kind) => typeof kind === 'string' && /^[a-z]{1,12}$/.test(kind)).slice(0, 8)
+}
+
 function cleanProgress(value: Partial<Progress> | null | undefined): Progress | null {
   if (!value || !isCount(value.round, 10_000) || !isCount(value.score, 1_000_000)) return null
   if (!Array.isArray(value.results) || value.results.length > MAX_DECK) return null
-  const { round, score, results, points, tries, helped } = value
+  const { round, score, results, points, tries, hints } = value
   const counts = (list: unknown, max: number) =>
     Array.isArray(list) ? list.slice(0, MAX_DECK).map((n) => (isCount(n, max) ? n : 0)) : []
   return {
@@ -191,7 +200,7 @@ function cleanProgress(value: Partial<Progress> | null | undefined): Progress | 
     // Older versions of the page don't send these.
     points: counts(points, 10_000),
     tries: counts(tries, 300),
-    helped: Array.isArray(helped) ? helped.slice(0, MAX_DECK).map(Boolean) : [],
+    hints: Array.isArray(hints) ? hints.slice(0, MAX_DECK).map(cleanHints) : [],
   }
 }
 

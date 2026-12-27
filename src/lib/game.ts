@@ -47,8 +47,7 @@ export interface Result {
   exact: boolean
   /** The answers tried, with the right one. */
   tries: number
-  /** Whether a hint was used. */
-  helped: boolean
+  hints: HintKind[]
 }
 
 export interface Game {
@@ -154,7 +153,7 @@ function reveal(game: Game, correct: boolean, points: number, exact: boolean): G
         points,
         exact,
         tries: game.wrongGuesses.length + Number(correct),
-        helped: game.hints.length > 0,
+        hints: game.hints,
       },
     ],
   }

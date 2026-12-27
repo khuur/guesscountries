@@ -11,7 +11,8 @@ export default async (req: Request) => {
   const text = await req.text()
   try {
     code = decodeURIComponent(new URL(req.url).pathname.split('/').at(-1)!)
-    if (text.length <= 8_000) body = JSON.parse(text)
+    // Long enough for a game with every country and every hint.
+    if (text.length <= 24_000) body = JSON.parse(text)
   } catch {
     // Not a readable request: answered as invalid below.
   }
