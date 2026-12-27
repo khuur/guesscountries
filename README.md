@@ -31,7 +31,7 @@ npm run map     # redraw src/data/maps/ and outlines.json, only needed after cha
 - `src/lib/daily.ts` picks the ten flags of the day from the date, without a server.
 - `src/lib/version.ts` looks every five minutes whether a newer version is online, and the page then offers to refresh, but never during a game.
 - Only two functions can have a `rateLimit`: Netlify's free plan allows no more.
-- `vite.config.ts` writes the time of the build and the commit into the page. They are shown at the bottom of the first page and in the settings.
+- `vite.config.ts` writes the time of the build and the commit into the page. They are shown in the corner of the first page and in the settings.
 - Statistics, badges, best scores and settings stay in the player's browser.
 
 ## Changing countries

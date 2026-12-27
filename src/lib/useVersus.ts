@@ -298,9 +298,13 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   const leading = room !== null && room.you === room.leader
   // Several quick changes are sent as one, a moment after the last.
   const token = session?.token
+  const choosing = useRef(Promise.resolve())
   useEffect(() => {
     if (!choice || !token) return
-    const id = setTimeout(() => act({ action: 'choose', token, setup: choice }), 400)
+    const id = setTimeout(() => {
+      // Never two at once: the older one could arrive last.
+      choosing.current = choosing.current.then(() => act({ action: 'choose', token, setup: choice }))
+    }, 400)
     return () => clearTimeout(id)
   }, [choice, token])
 

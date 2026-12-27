@@ -271,9 +271,11 @@ button.large { min-height: 54px; padding-inline: var(--s5); font-size: 1.125rem;
 }
 .gain.loss { background: var(--red); }
 
-/* Which version is open, on the first page and in the settings */
-.version { width: fit-content; margin: var(--s5) auto 0; padding: 0.125rem var(--s3); border-radius: 99px; background: rgb(4 28 62 / 0.6); color: #fff; font-size: 0.8125rem; }
-.settings .version { margin-inline: 0; padding: 0; background: none; color: var(--ink-soft); }
+/* Which version is open. Only for those who look for it: faint, in the corner of the first page, and in the settings. */
+.version { color: var(--ink-soft); font-size: 0.8125rem; }
+.home > .version { margin-top: var(--s4); color: var(--ink); font-size: 0.6875rem; line-height: 1; text-align: right; opacity: 0.4; }
+@media (min-width: 92rem) { .home > .version { position: fixed; right: var(--s3); bottom: var(--s3); margin: 0; pointer-events: none; } }
+.settings .version { margin-top: var(--s5); }
 
 /* Choosing a game */
 .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); padding-inline: var(--s2); color: #fff; }
