@@ -47,7 +47,7 @@ export function Header({ t, lang, tab, hideTabs, theme, onTheme, onLang, onHome,
           ))}
         </nav>
       )}
-      <Settings t={t} theme={theme} onTheme={onTheme} inRoom={hideTabs} />
+      <Settings t={t} lang={lang} theme={theme} onTheme={onTheme} inRoom={hideTabs} />
       <div className="langs" role="group" aria-label={t.language}>
         {LANGS.map(({ code, label, name }) => (
           <button

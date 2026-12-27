@@ -223,7 +223,7 @@ describe('challenges', () => {
     expect(readChallenge('?join=fox')).toBeNull()
     expect(readChallenge('?challenge=abc')).toBe('broken')
     expect(readChallenge(new URL(link).search.slice(0, -4))).toBe('broken')
-    const other = Buffer.from(JSON.stringify(['Ana', 'flags-europe-classic-10', seed, 5, 1, 2, 123])).toString('base64url')
+    const other = btoa(JSON.stringify(['Ana', 'flags-europe-classic-10', seed, 5, 1, 2, 123]))
     expect(readChallenge(`?challenge=${other}`)).toBe('broken')
   })
 })

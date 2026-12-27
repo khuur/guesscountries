@@ -270,6 +270,10 @@ button.large { min-height: 54px; padding-inline: var(--s5); font-size: 1.125rem;
 }
 .gain.loss { background: var(--red); }
 
+/* Which version is open, on the first page and in the settings */
+.version { width: fit-content; margin: var(--s5) auto 0; padding: 0.125rem var(--s3); border-radius: 99px; background: rgb(4 28 62 / 0.6); color: #fff; font-size: 0.8125rem; }
+.settings .version { margin-inline: 0; padding: 0; background: none; color: var(--ink-soft); }
+
 /* Choosing a game */
 .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); padding-inline: var(--s2); color: #fff; }
 .hero > div:first-child { padding-block: var(--s2) var(--s5); }
@@ -891,6 +895,7 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .extras .done span { display: block; font-size: 0.8125rem; }
   .extras small { display: none; }
   .home > .panel { order: 2; }
+  .home > .version { order: 3; }
   .quizzes { grid-template-columns: 1fr 1fr; }
   .study .intro { display: none; }
   .study .stage { height: clamp(7rem, 22svh, 14rem); }

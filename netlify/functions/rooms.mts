@@ -8,5 +8,5 @@ export default async () =>
 export const config: Config = {
   path: '/api/rooms',
   method: 'GET',
-  rateLimit: { windowLimit: 200, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+  // No limit of its own: Netlify's free plan has two for a project, and the functions that write something need them more.
 }

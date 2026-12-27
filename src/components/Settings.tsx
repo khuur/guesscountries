@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Check, Copy, Download, Settings as Gear, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import { useInstall } from '../lib/install'
 import { setOptions, useOptions } from '../lib/options'
@@ -8,9 +9,11 @@ import { canVibrate, feel, play } from '../lib/sound'
 import type { Theme } from '../lib/theme'
 import { bringHere, takeAway, type TransferError } from '../lib/transfer'
 import { Choice } from './Choice'
+import { Version } from './Version'
 
 interface Props {
   t: Strings
+  lang: Lang
   theme: Theme
   onTheme: () => void
   /** In a room the page can't be loaded again, so the statistics stay where they are. */
@@ -18,7 +21,7 @@ interface Props {
 }
 
 /** The button in the header with everything that is about this device. */
-export function Settings({ t, theme, onTheme, inRoom }: Props) {
+export function Settings({ t, lang, theme, onTheme, inRoom }: Props) {
   const { sound, vibration } = useOptions()
   const { way, install } = useInstall()
   const s = t.settings
@@ -71,6 +74,7 @@ export function Settings({ t, theme, onTheme, inRoom }: Props) {
             )}
             {!inRoom && <Transfer t={t} />}
           </div>
+          <Version t={t} lang={lang} />
           <Dialog.Close className="icon-button close" aria-label={t.close}>
             <X />
           </Dialog.Close>

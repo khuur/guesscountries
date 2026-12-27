@@ -8,6 +8,14 @@ const PAUSE_MS = 60_000
 const scriptIn = (page: ParentNode) => page.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null
 const current = scriptIn(document)
 
+function readVersion(): { built: Date; commit: string } | null {
+  const [time, commit] = document.querySelector('meta[name="version"]')?.getAttribute('content')?.split(' ') ?? []
+  const built = new Date(time ?? '')
+  return commit && !Number.isNaN(built.getTime()) ? { built, commit } : null
+}
+/** The version that is open here, which can be older than the one online. Null on the development server. */
+export const version = readVersion()
+
 async function isOld(): Promise<boolean> {
   try {
     const response = await fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(10_000) })

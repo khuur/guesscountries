@@ -9,6 +9,7 @@ import { HowToDialog } from './Dialogs'
 import { FlagStage } from './FlagStage'
 import { QUIZ_ICONS, RULE_ICONS } from './Icon'
 import { SetupFields } from './SetupFields'
+import { Version } from './Version'
 
 interface Props {
   t: Strings
@@ -127,6 +128,7 @@ export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSet
         </div>
       </section>
       {children}
+      <Version t={t} lang={lang} />
       <HowToDialog
         t={t}
         setup={setup}

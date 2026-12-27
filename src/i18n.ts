@@ -544,6 +544,7 @@ const en = {
       network: 'No connection to the game server. Try again.',
     },
   },
+  version: 'Version',
   react: 'Send a reaction',
   reactions: { clap: 'Bravo', laugh: 'Funny', wow: 'Wow' } satisfies Record<Reaction['kind'], string>,
 
@@ -1130,6 +1131,7 @@ const sl: Strings = {
       network: 'Ni povezave s strežnikom igre. Poskusi znova.',
     },
   },
+  version: 'Različica',
   react: 'Pošlji odziv',
   reactions: { clap: 'Bravo', laugh: 'Smešno', wow: 'Uau' },
 
