@@ -6,7 +6,7 @@ export async function celebrate(): Promise<void> {
     spread: 65,
     startVelocity: 50,
     ticks: 220,
-    colors: ['#ffc72c', '#35a869', '#d9434d', '#2f6fc4', '#191c1a'],
+    colors: ['#ffc72c', '#e2632f', '#2a9a94', '#a34fab', '#d9486f', '#7d9c33'],
     disableForReducedMotion: true,
   }
   void confetti({ ...shared, angle: 60, origin: { x: 0, y: 0.75 } })

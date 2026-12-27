@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { loadTheme, saveTheme } from './storage'
 
 export type Theme = 'light' | 'dark'
@@ -17,11 +17,6 @@ export function useTheme(): [Theme, () => void] {
   }, [])
 
   const theme: Theme = chosen ?? (dark ? 'dark' : 'light')
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#151816' : '#f1f2ee')
-  }, [theme])
-
   return [
     theme,
     () => {
@@ -30,4 +25,15 @@ export function useTheme(): [Theme, () => void] {
       saveTheme(next)
     },
   ]
+}
+
+/** Every section of the site has its own colour, see the top of styles.css. The bar of the phone gets it too. */
+export function useSectionColour(section: string, theme: Theme): void {
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement
+    dataset.section = section
+    dataset.theme = theme
+    const colour = getComputedStyle(document.documentElement).getPropertyValue('--band').trim()
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour)
+  }, [section, theme])
 }

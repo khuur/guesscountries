@@ -32,10 +32,10 @@ export function Veil({ code, pieces, revealed }: Props) {
     const element = canvas.current!
     const context = element.getContext('2d')!
     const calm = matchMedia('(prefers-reduced-motion: reduce)')
-    // Slightly different blues, so it looks like a mosaic.
+    // Slightly different purples, so it looks like a mosaic. Almost no flag has any.
     const covers = turns.map((turn) => {
       const tone = ((turn * 7919) % 97) / 97
-      return `rgb(${18 + tone * 8} ${42 + tone * 12} ${86 + tone * 16})`
+      return `rgb(${74 + tone * 14} ${36 + tone * 12} ${84 + tone * 16})`
     })
     let frame = 0
 

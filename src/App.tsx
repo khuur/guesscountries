@@ -40,7 +40,7 @@ import {
   saveLang,
   saveSetup,
 } from './lib/storage'
-import { useTheme } from './lib/theme'
+import { useSectionColour, useTheme } from './lib/theme'
 import { useBadges } from './lib/useBadges'
 import { useStats } from './lib/useStats'
 import { restoreVersus, useVersus, type Versus } from './lib/useVersus'
@@ -475,6 +475,9 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
 
   // On phones the game takes the whole space above the keyboard, see "The game on phones" in styles.css.
   const playing = visibleGame !== null && visibleGame.phase !== 'over' && versus.startsAt === null
+  // A game with friends looks like the same game alone, the room around it like the rooms.
+  const inGame = visibleGame && (playing || !versus.active)
+  useSectionColour(inGame ? tabOf(visibleGame.setup.quiz) : versus.active || form ? 'rooms' : tab, theme)
   // In time attack the page warms up as the clock runs down.
   const dusk = visibleGame?.setup.rules === 'time' ? 1 - Math.min(1, visibleGame.timeLeft / START_MS) : 0
 
