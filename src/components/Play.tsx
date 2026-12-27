@@ -31,10 +31,11 @@ import {
   type HintKind,
 } from '../lib/game'
 import { hasRounds } from '../lib/setup'
-import type { Rival } from '../lib/useVersus'
+import type { Standing } from '../lib/standings'
 import { Bunting } from './Bunting'
 import { FlagStage } from './FlagStage'
 import type { Pin } from './PinMap'
+import { StandingsLine } from './VersusScreens'
 
 // The maps are bigger than the rest of the app, so they load only when they are needed.
 const PinMap = lazy(() => import('./PinMap'))
@@ -45,18 +46,18 @@ interface Props {
   game: Game
   dispatch: Dispatch<Action>
   onQuit: () => void
-  /** The other player in 1 v 1. */
-  rival?: Rival | null
+  /** Everybody in a game with friends. */
+  standings?: Standing[]
 }
 
 // Keeps the phone keyboard open when a button is tapped.
 const keepFocus = (event: MouseEvent) => event.preventDefault()
 
-export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
+export function Play({ t, lang, game, dispatch, onQuit, standings }: Props) {
   const [text, setText] = useState('')
   const [pin, setPin] = useState<Pin | null>(null)
   const input = useRef<HTMLInputElement>(null)
-  const { quiz, answer, rules, region } = game.setup
+  const { quiz, answer, rules, regions } = game.setup
   const country = currentCountry(game)
   const onMap = answer === 'pin'
   const revealed = game.phase === 'revealed'
@@ -65,7 +66,7 @@ export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
   // The capital is the question here, and the flag would give the country away.
   const flagHidden = quiz === 'capitals' && onMap && !revealed
 
-  useEffect(() => input.current?.focus(), [])
+  useEffect(() => input.current?.focus({ preventScroll: true }), [])
 
   useEffect(() => {
     if (upcoming) new Image().src = flagUrl(upcoming)
@@ -97,12 +98,12 @@ export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
       dispatch({ type: 'guess', text })
       setText('')
     }
-    input.current?.focus()
+    input.current?.focus({ preventScroll: true })
   }
 
   function skip() {
     dispatch({ type: 'skip' })
-    input.current?.focus()
+    input.current?.focus({ preventScroll: true })
   }
 
   function hintContent(kind: HintKind): ReactNode {
@@ -124,10 +125,21 @@ export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
       case 'letters':
         return letterPattern(quiz === 'flags' ? country.name[lang] : country.capital[lang]).join('  ')
       case 'options':
+        // Tapping one is quicker than typing it, above all on phones.
         return choices(country)
           .map((option) => (quiz === 'flags' ? option.name[lang] : option.capital[lang]))
           .sort((a, b) => a.localeCompare(b, lang))
-          .join(' · ')
+          .map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="option"
+              onMouseDown={keepFocus}
+              onClick={() => dispatch({ type: 'guess', text: name })}
+            >
+              {name}
+            </button>
+          ))
     }
   }
 
@@ -156,7 +168,7 @@ export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
   const triesLeft = TRIES - game.wrongGuesses.length
 
   return (
-    <>
+    <div className={['play', onMap && 'on-map', revealed && 'revealed'].filter(Boolean).join(' ')}>
       <div className="hud">
         <dl>
           <div>
@@ -200,123 +212,86 @@ export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
           </div>
         </dl>
         <button type="button" className="quiet" onClick={onQuit}>
-          {rival === undefined ? t.quit : t.versus.leave}
+          {standings ? t.versus.leave : t.quit}
         </button>
       </div>
 
       <Bunting length={game.deck.length} results={game.results.map((r) => r.correct)} current />
-      {rival && (
-        <div className="rival">
-          <p>
-            {rival.left ? (
-              t.versus.left(rival.name)
-            ) : (
-              <>
-                {rival.name} <b>{formatNumber(rival.score, lang)}</b>
-              </>
-            )}
-          </p>
-          <Bunting length={game.deck.length} results={rival.results} current={!rival.left} />
-        </div>
-      )}
+      {standings && <StandingsLine t={t} lang={lang} standings={standings} length={game.deck.length} />}
 
-      {flagHidden ? (
-        <div className="stage-text">
-          <p>{t.ask.capitals.pin}</p>
-          <h1>{country.capital[lang]}</h1>
-        </div>
-      ) : (
-        <FlagStage
-          size={onMap ? 'small' : quiz === 'capitals' ? 'medium' : 'large'}
-          code={country.code}
-          alt={revealed || quiz === 'capitals' ? country.name[lang] : t.flagAlt}
-        >
-          {result?.correct && (
-            <span className="gain" aria-hidden="true">
-              {t.points(result.points)}
-            </span>
-          )}
-        </FlagStage>
-      )}
-
-      <section className="panel">
-        {askedForCapital && (
-          <div className="ask">
-            <p>{t.ask.capitals.type}</p>
-            <h1>{country.name[lang]}</h1>
+      <div className="board">
+        {flagHidden ? (
+          <div className="stage-text">
+            <p>{t.ask.capitals.pin}</p>
+            <h1>{country.capital[lang]}</h1>
           </div>
-        )}
-        {onMap && (
-          <Suspense fallback={<p className="map-loading">{t.mapLoading}</p>}>
-            <PinMap
-              t={t}
-              lang={lang}
-              region={region}
-              pin={pin}
-              onPin={setPin}
-              wrong={game.wrongGuesses}
-              answer={revealed ? country.code : null}
-              missed={result ? !result.correct : false}
-            />
-          </Suspense>
-        )}
-        <form className="answer" onSubmit={submit}>
-          {onMap ? (
-            <p className="pin-status" aria-live="polite">
-              {revealed ? '' : pin ? t.pinPlaced : t.pinEmpty}
-            </p>
-          ) : (
-            <input
-              ref={input}
-              type="text"
-              value={text}
-              onChange={(event) => !revealed && setText(event.target.value)}
-              aria-label={t.ask[quiz].type}
-              placeholder={revealed ? '' : t.placeholder[quiz]}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="words"
-              spellCheck={false}
-              enterKeyHint={revealed ? 'next' : 'done'}
-            />
-          )}
-          <button
-            type="submit"
-            className="primary"
-            aria-disabled={onMap && !revealed && !pin}
-            onMouseDown={keepFocus}
+        ) : (
+          <FlagStage
+            size={onMap ? 'small' : quiz === 'capitals' ? 'medium' : 'large'}
+            code={country.code}
+            alt={revealed || quiz === 'capitals' ? country.name[lang] : t.flagAlt}
           >
-            {revealed ? (isLastQuestion(game) ? t.finish : t.next) : onMap ? t.go : t.check}
-          </button>
-        </form>
+            {result?.correct && (
+              <span className="gain" aria-hidden="true">
+                {t.points(result.points)}
+              </span>
+            )}
+          </FlagStage>
+        )}
 
-        <div className="feedback" aria-live="polite">
-          {result && (
-            <div className={result.correct ? 'answer-card hit' : 'answer-card miss'}>
-              <p>{result.correct ? (result.exact ? t.correct : t.correctTypo) : t.missed}</p>
-              <p className="answer-name">{solution[lang]}</p>
-              <p>{solutionDetails.join('. ')}</p>
+        <section className="panel">
+          {askedForCapital && (
+            <div className="ask">
+              <p>{t.ask.capitals.type}</p>
+              <h1>{country.name[lang]}</h1>
             </div>
           )}
-          {game.feedback?.kind === 'wrong' && (
-            <p className="wrong" key={game.wrongGuesses.length}>
-              {wrongText()}
-            </p>
+          {onMap && (
+            <Suspense fallback={<p className="map-loading">{t.mapLoading}</p>}>
+              <PinMap
+                t={t}
+                lang={lang}
+                regions={regions}
+                pin={pin}
+                onPin={setPin}
+                wrong={game.wrongGuesses}
+                answer={revealed ? country.code : null}
+                missed={result ? !result.correct : false}
+              />
+            </Suspense>
           )}
-          {game.feedback?.kind === 'repeat' && (
-            <p>{t.repeat((askedForCapital ? game.feedback.country.capital : game.feedback.country.name)[lang])}</p>
-          )}
-          {game.feedback?.kind === 'unknown' && <p>{t.unknown[quiz]}</p>}
-        </div>
-
-        {!revealed && (
-          <>
-            {/* Outside the live region: with a clock it changes all the time. */}
-            {!game.feedback && (
-              <p className="worth">
-                {t.worth(worth(game), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game))}
+          <form className="answer" onSubmit={submit}>
+            {onMap ? (
+              <p className="pin-status" aria-live="polite">
+                {revealed ? '' : pin ? t.pinPlaced : t.pinEmpty}
               </p>
+            ) : (
+              <input
+                ref={input}
+                type="text"
+                value={text}
+                onChange={(event) => !revealed && setText(event.target.value)}
+                aria-label={t.ask[quiz].type}
+                placeholder={revealed ? '' : t.placeholder[quiz]}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="words"
+                spellCheck={false}
+                enterKeyHint={revealed ? 'next' : 'done'}
+              />
             )}
+            <button
+              type="submit"
+              className="primary"
+              aria-disabled={onMap && !revealed && !pin}
+              onMouseDown={keepFocus}
+            >
+              {revealed ? (isLastQuestion(game) ? t.finish : t.next) : onMap ? t.go : t.check}
+            </button>
+          </form>
+
+          <div className="below">
+            {/* Hidden, not removed, so the flag keeps its size on phones when the answer appears. */}
             <div className="hints" role="group" aria-label={t.hints}>
               <span className="hints-title">{t.hints}</span>
               {hintKinds(game.setup).map((kind) => {
@@ -325,7 +300,7 @@ export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
                   <button
                     key={kind}
                     type="button"
-                    disabled={blocked || game.hints.includes(kind)}
+                    disabled={revealed || blocked || game.hints.includes(kind)}
                     title={blocked ? t.capitalBlocked : undefined}
                     onMouseDown={keepFocus}
                     onClick={() => dispatch({ type: 'hint', kind })}
@@ -334,24 +309,52 @@ export function Play({ t, lang, game, dispatch, onQuit, rival }: Props) {
                   </button>
                 )
               })}
-              <button type="button" className="quiet skip" onMouseDown={keepFocus} onClick={skip}>
+              <button type="button" className="quiet skip" disabled={revealed} onMouseDown={keepFocus} onClick={skip}>
                 {t.skip[rules]}
               </button>
             </div>
-            {game.hints.length > 0 && (
-              <dl className="hint-list" aria-live="polite">
-                {game.hints.map((kind) => (
-                  <div key={kind}>
-                    <dt>{t.hint[kind]}</dt>
-                    <dd className={kind === 'letters' ? 'letters' : undefined}>{hintContent(kind)}</dd>
+            <div className="info">
+              <div className="feedback" aria-live="polite">
+                {result && (
+                  <div className={result.correct ? 'answer-card hit' : 'answer-card miss'}>
+                    <p>{result.correct ? (result.exact ? t.correct : t.correctTypo) : t.missed}</p>
+                    <p className="answer-name">{solution[lang]}</p>
+                    <p>{solutionDetails.join('. ')}</p>
                   </div>
-                ))}
-              </dl>
-            )}
-          </>
-        )}
-      </section>
-    </>
+                )}
+                {game.feedback?.kind === 'wrong' && (
+                  <p className="wrong" key={game.wrongGuesses.length}>
+                    {wrongText()}
+                  </p>
+                )}
+                {game.feedback?.kind === 'repeat' && (
+                  <p>{t.repeat((askedForCapital ? game.feedback.country.capital : game.feedback.country.name)[lang])}</p>
+                )}
+                {game.feedback?.kind === 'twin' && <p>{t.twin(game.feedback.country.name[lang])}</p>}
+                {game.feedback?.kind === 'unknown' && <p>{t.unknown[quiz]}</p>}
+              </div>
+              {/* Outside the live region: with a clock it changes all the time. */}
+              {!revealed && !game.feedback && (
+                <p className="worth">
+                  {t.worth(worth(game), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game))}
+                </p>
+              )}
+              {!revealed && game.hints.length > 0 && (
+                <dl className="hint-list" aria-live="polite">
+                  {/* The newest first, where there is room for only one. */}
+                  {game.hints.toReversed().map((kind) => (
+                    <div key={kind}>
+                      <dt>{t.hint[kind]}</dt>
+                      <dd className={kind === 'letters' ? 'letters' : undefined}>{hintContent(kind)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
   )
 }
 

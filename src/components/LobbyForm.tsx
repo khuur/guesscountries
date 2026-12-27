@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { Lang } from '../data/countries'
-import { describeSetup, type Strings } from '../i18n'
+import type { Strings } from '../i18n'
 import { MAX_CODE, MAX_NAME, MIN_CODE, normalizeCode } from '../lib/lobby'
 import type { Setup } from '../lib/setup'
 import { loadName, saveName } from '../lib/storage'
@@ -37,7 +37,6 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onMode,
     <section className="panel lobby">
       <h1>{hosting ? t.versus.hostTitle : t.versus.joinTitle}</h1>
       <p>{hosting ? t.versus.hostText : t.versus.joinText}</p>
-      {hosting && <p className="setup-line">{describeSetup(t, setup)}</p>}
       <form onSubmit={submit}>
         <label>
           {t.versus.name}

@@ -18,3 +18,12 @@ export function flagUrl(code: string): string {
   if (!url) throw new Error(`No flag for country code: ${code}`)
   return url
 }
+
+/** Flags that differ only in shade or proportions, so nobody can be expected to tell them apart. */
+const TWINS = [
+  ['id', 'mc'],
+  ['ro', 'td'],
+]
+
+export const looksLike = (a: string, b: string): boolean =>
+  a !== b && TWINS.some((pair) => pair.includes(a) && pair.includes(b))

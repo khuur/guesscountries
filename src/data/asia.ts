@@ -82,8 +82,8 @@ export const ASIA: Country[] = [
     code: 'bt',
     continent: 'asia',
     name: { en: 'Bhutan', sl: 'Butan' },
-    capital: { en: 'Thimphu', sl: 'Timbu' },
-    capitalAliases: ['Thimbu'],
+    capital: { en: 'Thimphu', sl: 'Thimphu' },
+    capitalAliases: ['Timbu', 'Thimbu'],
     neighbours: ['cn', 'in'],
     fact: {
       en: 'The Thunder Dragon on the flag holds jewels in its claws. The kingdom measures Gross National Happiness.',
@@ -516,7 +516,8 @@ export const ASIA: Country[] = [
     code: 'sa',
     continent: 'asia',
     name: { en: 'Saudi Arabia', sl: 'Saudova Arabija' },
-    capital: { en: 'Riyadh', sl: 'Rijad' },
+    capital: { en: 'Riyadh', sl: 'Riad' },
+    capitalAliases: ['Rijad'],
     aliases: ['Savdska Arabija', 'Savdova Arabija'],
     neighbours: ['jo', 'iq', 'kw', 'qa', 'ae', 'om', 'ye'],
     fact: {

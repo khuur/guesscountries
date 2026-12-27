@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LobbyRequest, Room } from '../src/lib/lobby'
 import { normalizeCode } from '../src/lib/lobby'
-import { ABANDONED_MS, cleanUp, handleLobby, type Store } from './lobby'
+import { ABANDONED_MS, cleanUp, GONE_MS, handleLobby, type Store } from './lobby'
 
 function memoryStore(): Store {
   const items = new Map<string, { json: string; etag: string }>()
@@ -36,9 +36,14 @@ async function ok(request: unknown): Promise<{ room: Room; token: string }> {
   if ('error' in reply) throw new Error(reply.error)
   return reply
 }
-const create = { action: 'create', name: 'Ana', setup: { quiz: 'flags', region: 'europe', answer: 'type', rules: 'versus', length: 10 } }
+const setup = { quiz: 'flags', regions: ['europe'], answer: 'type', rules: 'versus', length: 10 }
+const create = { action: 'create', name: 'Ana', setup }
 const join = { action: 'join', name: 'Bor' }
 const deck = ['si', 'hr', 'it']
+const start = { action: 'start', round: 0, setup, deck }
+const sync = (token: string, progress: unknown = null) => ({ action: 'sync', token, progress })
+const names = (room: Room) => room.players.map(({ name }) => name)
+const nameOf = (room: Room, id: string) => room.players.find((player) => player.id === id)?.name
 
 beforeEach(() => {
   store = memoryStore()
@@ -47,18 +52,29 @@ beforeEach(() => {
 })
 
 describe('lobby', () => {
-  it('lets one friend join, however the code is typed', async () => {
+  it('lets friends join, however the code is typed', async () => {
     const host = await ok(create)
+    now++
     const guest = await send(join, ' Fox MOON 12 ')
-    expect(guest).toMatchObject({ room: { slot: 'guest', opponent: { name: 'Ana' } } })
-    expect(await send(join)).toEqual({ error: 'full' })
-    expect((await ok({ action: 'sync', token: host.token, progress: null })).room.opponent?.name).toBe('Bor')
+    if ('error' in guest) throw new Error(guest.error)
+    expect(names(guest.room)).toEqual(['Ana', 'Bor'])
+    expect(nameOf(guest.room, guest.room.you)).toBe('Bor')
+    expect(nameOf(guest.room, guest.room.leader)).toBe('Ana')
+    expect(names((await ok(sync(host.token))).room)).toEqual(['Ana', 'Bor'])
   })
 
-  it('gives the place to one of two people joining at once', async () => {
+  it('has room for eight, also when they all join at once', async () => {
     await ok(create)
-    const replies = await Promise.all([send(join), send({ ...join, name: 'Cene' })])
-    expect(replies.filter((r) => 'error' in r)).toEqual([{ error: 'full' }])
+    const replies = await Promise.all(Array.from({ length: 9 }, () => send(join)))
+    expect(replies.filter((reply) => 'error' in reply)).toEqual([{ error: 'full' }, { error: 'full' }])
+    const seats = (await store.list()).filter((key) => key !== 'fox-moon-12/lobby')
+    expect(seats).toHaveLength(8)
+  })
+
+  it('tells two players with the same name apart', async () => {
+    await ok(create)
+    now++
+    expect(names((await ok({ ...join, name: 'ana' })).room)).toEqual(['Ana', 'ana 2'])
   })
 
   it('refuses a code in use, and frees it once abandoned', async () => {
@@ -66,51 +82,92 @@ describe('lobby', () => {
     expect(await send(create)).toEqual({ error: 'taken' })
     now += ABANDONED_MS + 1
     expect(await send(join)).toEqual({ error: 'missing' })
-    expect(await send(create)).toMatchObject({ room: { slot: 'host' } })
+    expect(names((await ok(create)).room)).toEqual(['Ana'])
   })
 
-  it('is started by the host once a friend is there', async () => {
+  it('is started by the leader once a friend is there', async () => {
     const host = await ok(create)
-    const start = { action: 'start', round: 0, deck }
     expect((await ok({ ...start, token: host.token })).room.round).toBe(0)
+    now++
     const guest = await ok(join)
     expect((await ok({ ...start, token: guest.token })).room.round).toBe(0)
-    expect((await ok({ ...start, token: host.token })).room).toMatchObject({ round: 1, deck, startsIn: 4000 })
+    expect((await ok({ ...start, token: host.token })).room).toMatchObject({ round: 1, deck, startsIn: 9000 })
     now += 1000
-    expect((await ok({ action: 'sync', token: guest.token, progress: null })).room).toMatchObject({
-      round: 1,
-      deck,
-      startsIn: 3000,
-    })
+    expect((await ok(sync(guest.token))).room).toMatchObject({ round: 1, deck, startsIn: 8000 })
   })
 
-  it('shares progress and starts a rematch only once', async () => {
+  it('stays open for another, different game', async () => {
     const host = await ok(create)
+    now++
     const guest = await ok(join)
-    await ok({ action: 'start', token: host.token, round: 0, deck })
-    await ok({ action: 'sync', token: guest.token, progress: { round: 1, results: [true, false], score: 120 } })
-    const sync = { action: 'sync', token: host.token, progress: null }
-    expect((await ok(sync)).room.opponent).toMatchObject({ results: [true, false], score: 120 })
+    await ok({ ...start, token: host.token })
+    await ok(sync(guest.token, { round: 1, results: [true, false], score: 120 }))
+    expect((await ok(sync(host.token))).room.players[1]).toMatchObject({ results: [true, false], score: 120 })
 
-    const rematch = (token: string, first: string) =>
-      ok({ action: 'start', token, round: 1, deck: [first, 'at'] })
-    const [a, b] = await Promise.all([rematch(guest.token, 'fr'), rematch(host.token, 'de')])
+    const capitals = { ...setup, quiz: 'capitals', regions: ['africa'] }
+    await ok({ action: 'choose', token: guest.token, setup: capitals })
+    expect((await ok(sync(guest.token))).room.next).toEqual(setup)
+    await ok({ action: 'choose', token: host.token, setup: capitals })
+    // The game that is on stays the same while the next one is chosen.
+    expect((await ok(sync(guest.token))).room).toMatchObject({ setup, next: capitals, round: 1 })
+
+    const again = { ...start, token: host.token, round: 1, setup: capitals, deck: ['eg', 'ke'] }
+    const [a, b] = await Promise.all([ok(again), ok({ ...again, deck: ['ke', 'eg'] })])
     expect(a.room.round).toBe(2)
     expect(b.room.deck).toEqual(a.room.deck)
+    const { room } = await ok(sync(guest.token))
+    expect(room).toMatchObject({ setup: capitals, round: 2, startsIn: 9000 })
     // The score of the previous round no longer counts.
-    expect((await ok(sync)).room.opponent).toMatchObject({ results: [], score: 0 })
+    expect(room.players[1]).toMatchObject({ results: [], score: 0, playing: true })
+    // The same kind of game again needs no time to read the instructions.
+    expect((await ok({ ...again, round: 2 })).room.startsIn).toBe(4000)
   })
 
-  it('shows who is away or has left', async () => {
+  it('lets somebody who comes late play from the next round', async () => {
     const host = await ok(create)
+    now++
+    await ok(join)
+    await ok({ ...start, token: host.token })
+    now++
+    const late = await ok({ ...join, name: 'Cene' })
+    expect(late.room.players.map(({ playing }) => playing)).toEqual([true, true, false])
+    await ok({ ...start, token: host.token, round: 1 })
+    expect((await ok(sync(late.token))).room.players.map(({ playing }) => playing)).toEqual([true, true, true])
+  })
+
+  it('passes the lead on while the leader is away', async () => {
+    const host = await ok(create)
+    now++
     const guest = await ok(join)
     now += 30_000
-    const sync = { action: 'sync', token: host.token, progress: null }
-    expect((await ok(sync)).room.opponent?.away).toBe(true)
+    const { room } = await ok(sync(guest.token))
+    expect(room.players[0]).toMatchObject({ name: 'Ana', away: true })
+    expect(nameOf(room, room.leader)).toBe('Ana')
+    now += 40_000
+    const later = (await ok(sync(guest.token))).room
+    expect(nameOf(later, later.leader)).toBe('Bor')
+    const back = (await ok(sync(host.token))).room
+    expect(nameOf(back, back.leader)).toBe('Ana')
+  })
+
+  it('hides players who are gone for minutes, and gives their seat away', async () => {
+    const host = await ok(create)
+    for (let i = 1; i < 8; i++) await ok({ ...join, name: `P${i}` })
+    now += GONE_MS + 1
+    expect(names((await ok(sync(host.token))).room)).toEqual(['Ana'])
+    expect(names((await ok({ ...join, name: 'New' })).room)).toEqual(['Ana', 'New'])
+  })
+
+  it('goes on when the leader leaves, and closes after the last one', async () => {
+    const host = await ok(create)
+    now++
+    const guest = await ok(join)
+    expect(await send({ action: 'leave', token: host.token })).toEqual({ error: 'closed' })
+    expect(await send(sync(host.token))).toEqual({ error: 'closed' })
+    const { room } = await ok(sync(guest.token))
+    expect(names(room)).toEqual(['Bor'])
+    expect(room.leader).toBe(room.you)
     await send({ action: 'leave', token: guest.token })
-    expect((await ok(sync)).room.opponent).toBeNull()
-    expect(await send({ action: 'sync', token: guest.token, progress: null })).toEqual({ error: 'closed' })
-    await send({ action: 'leave', token: host.token })
     expect(await store.list()).toEqual([])
   })
 
@@ -123,8 +180,10 @@ describe('lobby', () => {
       { ...create, setup: { ...create.setup, quiz: 'chess' } },
       { ...create, setup: { ...create.setup, rules: 'time' } },
       { ...create, setup: null },
-      { action: 'start', token: host.token, round: 0, deck: ['<b>'] },
-      { action: 'start', token: host.token, round: 0, deck: ['si', 'si'] },
+      { ...start, token: host.token, deck: ['<b>'] },
+      { ...start, token: host.token, setup: { ...setup, regions: ['mars'] } },
+      { action: 'choose', token: host.token, setup: null },
+      { ...start, token: host.token, deck: ['si', 'si'] },
       { action: 'sync', token: { $ne: 1 } },
     ]) {
       expect(await send(bad), JSON.stringify(bad)).toEqual({ error: 'invalid' })
@@ -137,8 +196,11 @@ describe('lobby', () => {
     await send(create, 'old-lobby')
     now += ABANDONED_MS + 1
     await send(create, 'new-lobby')
-    expect(await cleanUp(store, now)).toBe(1)
-    expect((await store.list()).sort()).toEqual(['new-lobby/host', 'new-lobby/lobby'])
+    // From before there was room for more than two.
+    await store.set('older/lobby', { createdAt: 0 })
+    await store.set('older/guest', { name: 'Bor' })
+    expect(await cleanUp(store, now)).toBe(2)
+    expect((await store.list()).sort()).toEqual(['new-lobby/lobby', 'new-lobby/p0'])
   })
 })
 

@@ -1,6 +1,6 @@
 import { countriesIn } from './deck'
 import type { Result } from './game'
-import type { Quiz, Region } from './setup'
+import type { Continent, Quiz } from './setup'
 
 export interface Tally {
   right: number
@@ -47,8 +47,8 @@ export function totals(stats: Stats): { right: number; asked: number } {
 }
 
 /** Countries missed at least once, the lowest share of right answers first. */
-export function hardest(stats: Stats, quiz: Quiz, region: Region, count: number): string[] {
-  return countriesIn(region)
+export function hardest(stats: Stats, quiz: Quiz, regions: readonly Continent[], count: number): string[] {
+  return countriesIn(regions)
     .map(({ code }) => ({ code, tally: tallyOf(stats, quiz, code) }))
     .filter((item): item is { code: string; tally: Tally } => (item.tally?.wrong ?? 0) > 0)
     .sort((a, b) => {

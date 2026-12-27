@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { countriesIn } from '../lib/deck'
 import { acceptedNames } from '../lib/match'
-import { REGIONS } from '../lib/setup'
+import { CONTINENTS } from '../lib/setup'
 import { COUNTRIES, EXTRA_NAMES, nameOf } from './countries'
 import { flagUrl } from './flags'
 
@@ -25,6 +24,11 @@ describe('countries', () => {
     }
   })
 
+  it('are complete', () => {
+    const count = (continent: string) => COUNTRIES.filter((c) => c.continent === continent).length
+    expect(CONTINENTS.map(count)).toEqual([47, 47, 54, 23, 12, 14])
+  })
+
   it('are not also listed as extra names', () => {
     expect(Object.keys(EXTRA_NAMES).filter((code) => codes.has(code))).toEqual([])
   })
@@ -45,9 +49,11 @@ describe('countries', () => {
 
 describe('maps', () => {
   it('have every country of their region', async () => {
-    for (const region of REGIONS) {
-      const map = (await import(`./maps/${region}.json`)) as { countries: { code: string }[] }
-      expect(map.countries.map((c) => c.code).sort()).toEqual(countriesIn(region).map((c) => c.code).sort())
+    const maps = Object.fromEntries(CONTINENTS.map((c) => [c as string, [c]]))
+    for (const [name, regions] of Object.entries({ ...maps, eurasia: ['europe', 'asia'], world: CONTINENTS })) {
+      const map = (await import(`./maps/${name}.json`)) as { countries: { code: string }[] }
+      const expected = COUNTRIES.filter((c) => regions.includes(c.continent)).map((c) => c.code)
+      expect(map.countries.map((c) => c.code).sort(), name).toEqual(expected.sort())
     }
   })
 })

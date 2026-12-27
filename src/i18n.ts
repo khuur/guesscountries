@@ -1,7 +1,7 @@
 import type { Lang } from './data/countries'
 import type { HintKind } from './lib/game'
 import type { LobbyError } from './lib/lobby'
-import type { Answer, Quiz, Region, Rules, Setup } from './lib/setup'
+import { isWorld, type Answer, type Continent, type Quiz, type Rules, type Setup } from './lib/setup'
 
 const en = {
   title: 'Guess the country',
@@ -10,9 +10,17 @@ const en = {
   language: 'Language',
 
   homeTitle: { flags: 'Whose flag is this?', capitals: 'What is its capital?' } satisfies Record<Quiz, string>,
-  homeIntro: 'English and Slovene answers both count. Small typos and missing accents are fine.',
   where: 'Where',
-  region: { europe: 'Europe', asia: 'Asia', all: 'Both' } satisfies Record<Region, string>,
+  whereHelp: 'You can choose several.',
+  world: 'World',
+  region: {
+    europe: 'Europe',
+    asia: 'Asia',
+    africa: 'Africa',
+    northAmerica: 'North America',
+    southAmerica: 'South America',
+    oceania: 'Oceania',
+  } satisfies Record<Continent, string>,
   how: 'How you answer',
   answer: { type: 'Type it', pin: 'Pin on the map' } satisfies Record<Answer, string>,
   game: 'Game',
@@ -20,12 +28,12 @@ const en = {
     classic: { name: 'Points', text: 'No clock, three tries each.' },
     time: { name: 'Time attack', text: '60 seconds, 4 more for each correct answer.' },
     survival: { name: 'Three lives', text: 'Each mistake costs a life.' },
-    versus: { name: '1 v 1', text: 'Race a friend on another device.' },
+    versus: { name: 'With friends', text: '2 to 8 players, each on their own device.' },
   } satisfies Record<Rules, { name: string; text: string }>,
   length: 'How many',
   all: 'All',
   start: 'Start',
-  startVersus: 'Invite a friend',
+  startVersus: 'Invite friends',
   haveCode: 'I have a code from a friend',
   best: 'Your best',
 
@@ -69,7 +77,7 @@ const en = {
     options: 'Three options',
     name: 'Country name',
   } satisfies Record<HintKind, string>,
-  noNeighbours: 'None. It is an island country.',
+  noNeighbours: 'None. It is surrounded by the sea.',
   capitalBlocked: 'The capital would give away the answer',
   skip: { classic: 'Skip', time: 'Skip (−5 s)', survival: 'Skip (−1 life)', versus: 'Skip' } satisfies Record<
     Rules,
@@ -79,6 +87,7 @@ const en = {
   wrongFlag: (name: string) => `Not this one. ${name} has this flag:`,
   wrongCapital: (capital: string, name: string) => `Not this one. ${capital} is the capital of ${name}.`,
   repeat: (name: string) => `You already tried ${name}.`,
+  twin: (name: string) => `Almost! The flag of ${name} looks the same. Try the other one, this doesn’t count.`,
   unknown: {
     flags: 'No country found. Check the spelling, this try doesn’t count.',
     capitals: 'No capital found. Check the spelling, this try doesn’t count.',
@@ -89,6 +98,31 @@ const en = {
   capitalIs: 'Capital',
   countryIs: 'Country',
   points: (points: number) => `+${points}`,
+
+  howTo: {
+    title: 'How to play',
+    task: {
+      flags: {
+        type: 'You see a flag. Type the name of its country.',
+        pin: 'You see a flag. Tap its country on the map, then press Go.',
+      },
+      capitals: {
+        type: 'You see a country. Type the name of its capital city.',
+        pin: 'You see a capital city. Tap its country on the map, then press Go.',
+      },
+    } satisfies Record<Quiz, Record<Answer, string>>,
+    spelling: 'English and Slovene names both count. Small typos and missing accents are fine.',
+    rules: {
+      classic: 'You have three tries for each question, and no clock.',
+      time: 'You start with 60 seconds. A correct answer adds 4 seconds, skipping takes 5.',
+      survival: 'You have three lives. A wrong answer or a skip takes one.',
+      versus: 'Everybody gets the same questions. You have 30 seconds and three tries for each, and you don’t wait for the others.',
+    } satisfies Record<Rules, string>,
+    points: 'Up to 100 points for a correct answer, and more when you get several in a row.',
+    speed: 'Up to 160 points for a correct answer: the faster, the more. Several in a row earn extra.',
+    hints: 'Stuck? Use a hint. Each one costs the points shown on its button.',
+    win: 'Most points at the end wins.',
+  },
 
   over: { good: 'Great round!', ok: 'Good going!', low: 'Now you know a few more.' },
   newBest: 'New best score!',
@@ -101,10 +135,10 @@ const en = {
   home: 'Choose another game',
 
   versus: {
-    hostTitle: 'Invite a friend',
-    joinTitle: 'Join a friend',
-    hostText: 'You both get the same questions. Faster correct answers earn more points.',
-    joinText: 'Type the code your friend sent you.',
+    hostTitle: 'Invite friends',
+    joinTitle: 'Join your friends',
+    hostText: 'Up to 8 players. You choose the games, and the lobby stays open for as many as you like.',
+    joinText: 'Type the code you got from your friend.',
     name: 'Your name',
     defaultName: 'Player',
     code: 'Code',
@@ -113,38 +147,43 @@ const en = {
     create: 'Open the lobby',
     join: 'Join',
     toJoin: 'I have a code',
-    toHost: 'Invite a friend instead',
+    toHost: 'Open my own lobby',
     back: 'Back',
-    lobby: 'Your lobby',
-    share: 'Send your friend this code or the link.',
+    lobby: 'Lobby',
+    share: 'Send your friends this code or the link.',
+    inviteMore: 'Lobby code',
     copy: 'Copy the link',
     copied: 'Link copied',
-    waiting: 'Waiting for a friend…',
-    joined: (name: string) => `${name} is here.`,
-    waitingHost: (name: string) => `Waiting for ${name} to start the game…`,
+    players: (count: number) => `Players: ${count}`,
+    waiting: 'Waiting for the first friend…',
+    waitingHost: (name: string) => `${name} chooses the game and starts it. Stay here.`,
+    gameOn: 'A game is on. You will play in the next one.',
+    chooses: 'chooses the game',
+    awayMark: 'not responding',
+    leftMark: 'left',
     start: 'Start the game',
+    startNow: 'Some players are still playing. Start a new game anyway?',
     leave: 'Leave',
-    confirmLeave: 'Leave this 1 v 1 game?',
+    confirmLeave: 'Leave the lobby and your friends?',
     ready: 'Get ready',
-    against: (name: string) => `Against ${name}`,
     you: 'You',
-    stillPlaying: (name: string) => `${name} is still playing…`,
-    away: (name: string) => `${name} is not responding. They may be offline.`,
-    left: (name: string) => `${name} has left the game.`,
+    stillPlaying: (names: string) => `Still playing: ${names}`,
+    alone: 'Everybody else has left',
     win: 'You won!',
-    loss: (name: string) => `${name} won`,
+    loss: (names: string) => `${names} won`,
     draw: 'It’s a draw',
-    rematch: 'Rematch',
+    nextGame: 'Next game',
+    rematch: 'Play again',
+    change: 'Change the game',
     offline: 'No connection. Trying again…',
     errors: {
       taken: 'This code is already in use. Choose another one.',
       missing: 'There is no open lobby with this code.',
-      full: 'This lobby already has two players.',
+      full: 'This lobby is full. It has 8 players.',
       closed: 'The lobby is closed.',
       invalid: 'That didn’t work. Check the name and the code, then reload the page if it happens again.',
       network: 'No connection to the game server. Try again.',
-      idle: 'The lobby was closed because nothing happened for a while.',
-    } satisfies Record<LobbyError | 'network' | 'idle', string>,
+    } satisfies Record<LobbyError | 'network', string>,
   },
 
   stats: {
@@ -153,7 +192,7 @@ const en = {
     onlyHere: 'Saved only in this browser.',
     games: 'Games',
     accuracy: 'Correct answers',
-    versus: '1 v 1 wins',
+    versus: 'Wins with friends',
     versusValue: (win: number, played: number) => `${win} of ${played}`,
     album: { flags: 'Flags you know', capitals: 'Capitals you know' } satisfies Record<Quiz, string>,
     albumHelp: 'In colour when your last answer was right, with a red frame when it was wrong, and grey when you haven’t had it yet.',
@@ -178,9 +217,17 @@ const sl: Strings = {
   language: 'Jezik',
 
   homeTitle: { flags: 'Čigava je ta zastava?', capitals: 'Katero je glavno mesto?' },
-  homeIntro: 'Veljajo slovenski in angleški odgovori. Manjše tipkarske napake in manjkajoče strešice ne motijo.',
   where: 'Kje',
-  region: { europe: 'Evropa', asia: 'Azija', all: 'Obe' },
+  whereHelp: 'Izbereš jih lahko več.',
+  world: 'Ves svet',
+  region: {
+    europe: 'Evropa',
+    asia: 'Azija',
+    africa: 'Afrika',
+    northAmerica: 'Severna Amerika',
+    southAmerica: 'Južna Amerika',
+    oceania: 'Oceanija',
+  },
   how: 'Kako odgovarjaš',
   answer: { type: 'S tipkanjem', pin: 'Na zemljevidu' },
   game: 'Igra',
@@ -188,12 +235,12 @@ const sl: Strings = {
     classic: { name: 'Na točke', text: 'Brez ure, trije poskusi.' },
     time: { name: 'Na čas', text: '60 sekund, za pravilen odgovor še 4.' },
     survival: { name: 'Tri življenja', text: 'Vsaka napaka stane življenje.' },
-    versus: { name: '1 na 1', text: 'Dvoboj s prijateljem na drugi napravi.' },
+    versus: { name: 'S prijatelji', text: 'Od 2 do 8 igralcev, vsak na svoji napravi.' },
   },
   length: 'Koliko',
   all: 'Vse',
   start: 'Začni',
-  startVersus: 'Povabi prijatelja',
+  startVersus: 'Povabi prijatelje',
   haveCode: 'Imam kodo od prijatelja',
   best: 'Tvoj rekord',
 
@@ -235,7 +282,7 @@ const sl: Strings = {
     options: 'Tri možnosti',
     name: 'Ime države',
   },
-  noNeighbours: 'Nima jih. To je otoška država.',
+  noNeighbours: 'Nima jih. Obdaja jo morje.',
   capitalBlocked: 'Glavno mesto bi izdalo odgovor',
   skip: {
     classic: 'Preskoči',
@@ -247,6 +294,7 @@ const sl: Strings = {
   wrongFlag: (name) => `Ni prava. ${name} ima tole zastavo:`,
   wrongCapital: (capital, name) => `Ni pravilno. ${capital} je glavno mesto države ${name}.`,
   repeat: (name) => `${name} je že med tvojimi poskusi.`,
+  twin: (name) => `Skoraj! ${name} ima na videz enako zastavo. Poskusi z drugo, ta poskus ne šteje.`,
   unknown: {
     flags: 'Te države ne najdem. Preveri črkovanje, ta poskus ne šteje.',
     capitals: 'Tega glavnega mesta ne najdem. Preveri črkovanje, ta poskus ne šteje.',
@@ -257,6 +305,31 @@ const sl: Strings = {
   capitalIs: 'Glavno mesto',
   countryIs: 'Država',
   points: (points) => `+${points}`,
+
+  howTo: {
+    title: 'Kako se igra',
+    task: {
+      flags: {
+        type: 'Prikaže se zastava. Vpiši ime njene države.',
+        pin: 'Prikaže se zastava. Na zemljevidu tapni njeno državo in pritisni Potrdi.',
+      },
+      capitals: {
+        type: 'Prikaže se država. Vpiši njeno glavno mesto.',
+        pin: 'Prikaže se glavno mesto. Na zemljevidu tapni njegovo državo in pritisni Potrdi.',
+      },
+    },
+    spelling: 'Veljajo slovenska in angleška imena. Manjše tipkarske napake in manjkajoče strešice ne motijo.',
+    rules: {
+      classic: 'Za vsako vprašanje imaš tri poskuse, ure ni.',
+      time: 'Začneš s 60 sekundami. Pravilen odgovor doda 4 sekunde, preskok vzame 5.',
+      survival: 'Imaš tri življenja. Napačen odgovor ali preskok vzame enega.',
+      versus: 'Vsi dobite ista vprašanja. Za vsako imaš 30 sekund in tri poskuse, na druge pa ne čakaš.',
+    },
+    points: 'Pravilen odgovor prinese do 100 točk, več zaporednih pa še dodatek.',
+    speed: 'Pravilen odgovor prinese do 160 točk: hitrejši je, več jih dobiš. Več zaporednih prinese dodatek.',
+    hints: 'Se je ustavilo? Vzemi namig. Stane toliko točk, kolikor piše na gumbu.',
+    win: 'Zmaga, kdor ima na koncu največ točk.',
+  },
 
   over: { good: 'Odlična igra!', ok: 'Dobro ti gre!', low: 'Zdaj jih poznaš nekaj več.' },
   newBest: 'Nov rekord!',
@@ -269,9 +342,9 @@ const sl: Strings = {
   home: 'Izberi drugo igro',
 
   versus: {
-    hostTitle: 'Povabi prijatelja',
-    joinTitle: 'Pridruži se prijatelju',
-    hostText: 'Oba dobita ista vprašanja. Hitrejši pravilni odgovori prinesejo več točk.',
+    hostTitle: 'Povabi prijatelje',
+    joinTitle: 'Pridruži se prijateljem',
+    hostText: 'Do 8 igralcev. Igre izbiraš ti, soba pa ostane odprta za toliko iger, kot želite.',
     joinText: 'Vpiši kodo, ki ti jo je poslal prijatelj.',
     name: 'Tvoje ime',
     defaultName: 'Igralec',
@@ -281,37 +354,42 @@ const sl: Strings = {
     create: 'Odpri sobo',
     join: 'Vstopi',
     toJoin: 'Imam kodo',
-    toHost: 'Raje povabi prijatelja',
+    toHost: 'Odpri svojo sobo',
     back: 'Nazaj',
-    lobby: 'Tvoja soba',
-    share: 'Prijatelju pošlji to kodo ali povezavo.',
+    lobby: 'Soba',
+    share: 'Prijateljem pošlji to kodo ali povezavo.',
+    inviteMore: 'Koda sobe',
     copy: 'Kopiraj povezavo',
     copied: 'Povezava je kopirana',
-    waiting: 'Čakam prijatelja …',
-    joined: (name) => `${name} je v sobi.`,
-    waitingHost: (name) => `Igro začne ${name} …`,
+    players: (count) => `Igralci: ${count}`,
+    waiting: 'Čakam na prvega prijatelja …',
+    waitingHost: (name) => `Igro izbere in začne ${name}. Ostani tu.`,
+    gameOn: 'Igra že teče. Pridružiš se pri naslednji.',
+    chooses: 'izbira igro',
+    awayMark: 'se ne odziva',
+    leftMark: 'ni več v sobi',
     start: 'Začni igro',
+    startNow: 'Nekateri še igrajo. Vseeno začnem novo igro?',
     leave: 'Zapusti',
-    confirmLeave: 'Zapustiš ta dvoboj?',
+    confirmLeave: 'Zapustiš sobo in prijatelje?',
     ready: 'Pripravi se',
-    against: (name) => `Nasprotnik: ${name}`,
     you: 'Ti',
-    stillPlaying: (name) => `${name} še igra …`,
-    away: (name) => `${name} se ne odziva. Morda nima povezave.`,
-    left: (name) => `${name} ni več v igri.`,
+    stillPlaying: (names) => `Še v igri: ${names}`,
+    alone: 'Vsi drugi so odšli',
     win: 'Zmaga je tvoja!',
-    loss: (name) => `Tokrat zmaga ${name}`,
+    loss: (names) => `Zmaga: ${names}`,
     draw: 'Izenačeno',
+    nextGame: 'Naslednja igra',
     rematch: 'Še enkrat',
+    change: 'Spremeni igro',
     offline: 'Ni povezave. Poskušam znova …',
     errors: {
       taken: 'Ta koda je že zasedena. Izberi drugo.',
       missing: 'Odprte sobe s to kodo ni.',
-      full: 'V tej sobi sta že dva igralca.',
+      full: 'Soba je polna. V njej je 8 igralcev.',
       closed: 'Soba je zaprta.',
       invalid: 'Ni uspelo. Preveri ime in kodo, če se ponovi, pa znova naloži stran.',
       network: 'Ni povezave s strežnikom igre. Poskusi znova.',
-      idle: 'Soba se je zaprla, ker se nekaj časa ni nič zgodilo.',
     },
   },
 
@@ -321,7 +399,7 @@ const sl: Strings = {
     onlyHere: 'Shranjeno samo v tem brskalniku.',
     games: 'Igre',
     accuracy: 'Pravilni odgovori',
-    versus: 'Zmage 1 na 1',
+    versus: 'Zmage s prijatelji',
     versusValue: (win, played) => `${win} od ${played}`,
     album: { flags: 'Zastave, ki jih poznaš', capitals: 'Glavna mesta, ki jih poznaš' },
     albumHelp: 'V barvah je zastava, pri kateri je bil zadnji odgovor pravilen, z rdečim okvirjem tista, pri kateri je bil napačen, siva pa še ni bila na vrsti.',
@@ -339,11 +417,16 @@ const sl: Strings = {
 
 export const STRINGS: Record<Lang, Strings> = { en, sl }
 
+/** For example "World" or "Europe + Asia". */
+export function describeRegions(t: Strings, regions: Continent[]): string {
+  return isWorld(regions) ? t.world : regions.map((region) => t.region[region]).join(' + ')
+}
+
 /** For example "Flags · Europe + Asia · Type it · 10". */
-export function describeSetup(t: Strings, { quiz, region, answer, length }: Setup): string {
+export function describeSetup(t: Strings, { quiz, regions, answer, length }: Setup): string {
   return [
     t.tabs[quiz],
-    region === 'all' ? `${t.region.europe} + ${t.region.asia}` : t.region[region],
+    describeRegions(t, regions),
     t.answer[answer],
     length === 'all' ? t.all : length,
   ].join(' · ')

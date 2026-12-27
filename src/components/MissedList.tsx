@@ -15,7 +15,7 @@ export function MissedList({ lang, quiz, codes, detail }: Props) {
     <ul className="missed">
       {codes.map(countryByCode).map(({ code, name, capital, fact, capitalFact }) => (
         <li key={code}>
-          <img src={flagUrl(code)} alt="" />
+          <img src={flagUrl(code)} alt="" loading="lazy" />
           <div>
             <h3>{quiz === 'flags' ? name[lang] : `${name[lang]}: ${capital[lang]}`}</h3>
             <p>{detail ? detail(code) : (quiz === 'flags' ? fact : capitalFact)[lang]}</p>

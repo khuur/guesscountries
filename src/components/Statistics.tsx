@@ -1,20 +1,9 @@
 import { useState } from 'react'
 import type { Lang } from '../data/countries'
 import { flagUrl } from '../data/flags'
-import { formatNumber, type Strings } from '../i18n'
+import { describeRegions, formatNumber, type Strings } from '../i18n'
 import { countriesIn } from '../lib/deck'
-import {
-  ANSWERS,
-  bestKey,
-  hasRounds,
-  LENGTHS,
-  QUIZZES,
-  REGIONS,
-  RULES,
-  type Quiz,
-  type Region,
-  type Setup,
-} from '../lib/setup'
+import { CONTINENTS, hasRounds, QUIZZES, setupOf, type Continent, type Quiz, type Setup } from '../lib/setup'
 import { hardest, tallyOf, totals, type Stats } from '../lib/stats'
 import type { Bests } from '../lib/storage'
 import { Choice } from './Choice'
@@ -32,10 +21,12 @@ interface Props {
 }
 
 const HARDEST = 6
+const WHERE: ('world' | Continent)[] = ['world', ...CONTINENTS]
 
 export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, onReset }: Props) {
   const [quiz, setQuiz] = useState<Quiz>(chosen.quiz)
-  const [region, setRegion] = useState<Region>(chosen.region)
+  const [where, setWhere] = useState<'world' | Continent>(chosen.regions.length === 1 ? chosen.regions[0]! : 'world')
+  const regions = where === 'world' ? CONTINENTS : [where]
   const { right, asked } = totals(stats)
 
   if (asked === 0 && Object.keys(bests).length === 0) {
@@ -47,18 +38,19 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
     )
   }
 
-  const countries = countriesIn(region).toSorted((a, b) => a.name[lang].localeCompare(b.name[lang], lang))
+  const countries = countriesIn(regions).toSorted((a, b) => a.name[lang].localeCompare(b.name[lang], lang))
   const known = countries.filter((c) => tallyOf(stats, quiz, c.code)?.known).length
-  const difficult = hardest(stats, quiz, region, HARDEST)
+  const difficult = hardest(stats, quiz, regions, HARDEST)
   const { win, loss, draw } = stats.versus
 
-  const records = ANSWERS.flatMap((answer) =>
-    RULES.filter((rules) => rules !== 'versus').flatMap((rules) =>
-      (hasRounds(rules) ? LENGTHS : LENGTHS.slice(0, 1)).map((length): Setup => ({ quiz, region, answer, rules, length })),
-    ),
-  )
-    .map((setup) => ({ setup, score: bests[bestKey(setup)] }))
-    .filter((record) => record.score !== undefined)
+  // Under one continent also the scores of games that combined it with others.
+  const records = Object.entries(bests)
+    .map(([key, score]) => ({ key, score, setup: setupOf(key) }))
+    .filter(
+      (record): record is { key: string; score: number; setup: Setup } =>
+        record.setup?.quiz === quiz && record.setup.regions.some((region) => regions.includes(region)),
+    )
+    .sort((a, b) => a.setup.regions.length - b.setup.regions.length || a.key.localeCompare(b.key))
 
   return (
     <section className="panel stats">
@@ -101,9 +93,10 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
         />
         <Choice
           label={t.where}
-          value={region}
-          options={REGIONS.map((value) => ({ value, label: t.region[value] }))}
-          onChange={setRegion}
+          wrap
+          value={where}
+          options={WHERE.map((value) => ({ value, label: value === 'world' ? t.world : t.region[value] }))}
+          onChange={setWhere}
         />
       </div>
 
@@ -154,13 +147,15 @@ export function Statistics({ t, lang, stats, bests, setup: chosen, onPractise, o
       ) : (
         <table>
           <tbody>
-            {records.map(({ setup, score }) => (
-              <tr key={bestKey(setup)}>
+            {records.map(({ key, setup, score }) => (
+              <tr key={key}>
                 <th scope="row">
+                  <b>{describeRegions(t, setup.regions)}</b>
+                  <br />
                   {t.rules[setup.rules].name}
                   {hasRounds(setup.rules) && ` (${setup.length === 'all' ? t.all : setup.length})`}, {t.answer[setup.answer].toLowerCase()}
                 </th>
-                <td>{formatNumber(score!, lang)}</td>
+                <td>{formatNumber(score, lang)}</td>
               </tr>
             ))}
           </tbody>

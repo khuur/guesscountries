@@ -9,7 +9,7 @@ interface Props {
   t: Strings
   lang: Lang
   tab: Tab | null
-  /** During 1 v 1, where the clock doesn't wait. */
+  /** In a lobby, where the clock doesn't wait. */
   hideTabs: boolean
   onLang: (lang: Lang) => void
   onHome: () => void

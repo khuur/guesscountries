@@ -8,7 +8,7 @@ interface Props {
 /** One pennant for each question in the round. */
 export function Bunting({ length, results, current = false }: Props) {
   return (
-    <div className="bunting" aria-hidden="true">
+    <div className={length > 60 ? 'bunting many' : 'bunting'} aria-hidden="true">
       {Array.from({ length }, (_, i) => {
         const done = results[i]
         const state = done === undefined ? (current && i === results.length ? 'now' : '') : done ? 'hit' : 'miss'

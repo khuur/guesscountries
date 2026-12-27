@@ -1,9 +1,9 @@
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type D3ZoomEvent, type ZoomTransform } from 'd3-zoom'
-import { use, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { COUNTRIES, nameOf, type Lang } from '../data/countries'
+import { memo, use, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { COUNTRIES, countryByCode, nameOf, type Lang } from '../data/countries'
 import type { Strings } from '../i18n'
-import type { Region } from '../lib/setup'
+import { regionKey, type Continent } from '../lib/setup'
 
 export interface Pin {
   code: string
@@ -14,7 +14,7 @@ export interface Pin {
 interface Props {
   t: Strings
   lang: Lang
-  region: Region
+  regions: Continent[]
   pin: Pin | null
   onPin: (pin: Pin) => void
   /** Countries already tried for this flag. */
@@ -24,25 +24,43 @@ interface Props {
   missed: boolean
 }
 
+interface Shape {
+  code: string
+  d: string
+  center: number[]
+  size: number
+}
+
 interface MapData {
   width: number
   height: number
+  maxZoom: number
+  /** Countries smaller than this many map units get a circle, or they would be impossible to hit. */
+  tiny: number
   /** Countries outside the game, as one shape. */
   land: string
-  countries: { code: string; d: string; center: number[]; size: number }[]
+  countries: Shape[]
 }
 
-const LOADERS: Record<Region, () => Promise<{ default: MapData }>> = {
+const LOADERS = {
   europe: () => import('../data/maps/europe.json'),
   asia: () => import('../data/maps/asia.json'),
-  all: () => import('../data/maps/all.json'),
+  africa: () => import('../data/maps/africa.json'),
+  northAmerica: () => import('../data/maps/northAmerica.json'),
+  southAmerica: () => import('../data/maps/southAmerica.json'),
+  oceania: () => import('../data/maps/oceania.json'),
+  'europe+asia': () => import('../data/maps/eurasia.json'),
 }
-const loaded: Partial<Record<Region, Promise<{ default: MapData }>>> = {}
-const loadMap = (region: Region) => (loaded[region] ??= LOADERS[region]())
+const loadWorld = () => import('../data/maps/world.json')
 
-const MAX_ZOOM: Record<Region, number> = { europe: 14, asia: 24, all: 30 }
-/** Countries smaller than this many map units get a circle, or they would be impossible to hit. */
-const TINY = 9
+/** One continent has its own map. Other combinations use the world map. */
+const loaded = new Map<string, Promise<{ default: MapData }>>()
+function loadMap(regions: Continent[]): Promise<{ default: MapData }> {
+  const load = LOADERS[regionKey(regions) as keyof typeof LOADERS] ?? loadWorld
+  const key = load === loadWorld ? 'world' : regionKey(regions)
+  if (!loaded.has(key)) loaded.set(key, load())
+  return loaded.get(key)!
+}
 
 /** Atlas colours: a number for each country, never the same as a neighbour's. */
 const tints = new Map<string, number>()
@@ -54,12 +72,70 @@ for (const { code, neighbours } of [...COUNTRIES].sort((a, b) => b.neighbours.le
   tints.set(code, tint ?? start)
 }
 
-export default function PinMap({ t, lang, region, pin, onPin, wrong, answer, missed }: Props) {
-  const { width, height, land, countries } = use(loadMap(region)).default
-  const maxZoom = MAX_ZOOM[region]
+/** The view that shows all the given countries, with a small margin. */
+function fitView(shapes: Shape[], { width, height, maxZoom }: MapData): ZoomTransform {
+  const edges = (axis: 0 | 1) => [
+    Math.min(...shapes.map(({ center, size }) => center[axis]! - size / 2)),
+    Math.max(...shapes.map(({ center, size }) => center[axis]! + size / 2)),
+  ]
+  const [left, right] = edges(0) as [number, number]
+  const [top, bottom] = edges(1) as [number, number]
+  const k = Math.min(maxZoom / 3, 0.94 * Math.min(width / (right - left), height / (bottom - top)))
+  if (k <= 1.05) return zoomIdentity
+  const shift = (size: number, middle: number) => Math.min(0, Math.max(size - size * k, size / 2 - k * middle))
+  return zoomIdentity.translate(shift(width, (left + right) / 2), shift(height, (top + bottom) / 2)).scale(k)
+}
+
+type Select = (code: string, event: MouseEvent | null) => void
+
+interface CountryProps {
+  code: string
+  d: string
+  name: string
+  state: string
+  onSelect: Select
+}
+
+/** Drawn again only when its own state changes, so moving the map stays smooth on phones. */
+const CountryShape = memo(function CountryShape({ code, d, name, state, onSelect }: CountryProps) {
+  return (
+    <path
+      className={`country tint-${tints.get(code)} ${state}`}
+      d={d}
+      role="button"
+      tabIndex={0}
+      aria-label={name}
+      aria-pressed={state === 'picked'}
+      onClick={(event) => onSelect(code, event)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        onSelect(code, null)
+      }}
+    />
+  )
+})
+
+export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, missed }: Props) {
+  const data = use(loadMap(regions)).default
+  const { width, height, land, maxZoom, tiny } = data
   const svg = useRef<SVGSVGElement>(null)
-  const [view, setView] = useState<ZoomTransform>(zoomIdentity)
   const [pixels, setPixels] = useState(0.6)
+
+  const key = regionKey(regions)
+  const { shapes, others, home } = useMemo(() => {
+    const inGame = ({ code }: Shape) => regions.includes(countryByCode(code).continent)
+    const chosen = data.countries.filter(inGame)
+    const rest = data.countries.filter((shape) => !inGame(shape))
+    return {
+      shapes: chosen,
+      others: rest.map(({ d }) => d).join(''),
+      home: rest.length ? fitView(chosen, data) : zoomIdentity,
+    }
+    // The key says the same as the list, which can be a new array each time.
+  }, [data, key])
+
+  const [view, setView] = useState<ZoomTransform>(home)
   /** Turns screen pixels into map units, so pins and circles keep their size on every zoom level. */
   const px = 1 / (pixels * view.k)
 
@@ -74,9 +150,10 @@ export default function PinMap({ t, lang, region, pin, onPin, wrong, answer, mis
     [width, height, maxZoom],
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = svg.current!
     select(element).call(behaviour).on('dblclick.zoom', null)
+    behaviour.transform(select(element), home)
     const observer = new ResizeObserver(() => {
       const box = element.getBoundingClientRect()
       if (box.width) setPixels(Math.min(box.width / width, box.height / height))
@@ -86,21 +163,33 @@ export default function PinMap({ t, lang, region, pin, onPin, wrong, answer, mis
       observer.disconnect()
       select(element).on('.zoom', null)
     }
-  }, [behaviour, width, height])
+  }, [behaviour, width, height, home])
 
   // Shows where a missed country is, then goes back to the whole map for the next flag.
   const target = answer && missed ? answer : null
   useEffect(() => {
     if (!target) return
     const element = select(svg.current!)
-    const { center, size } = countries.find((c) => c.code === target)!
-    const k = Math.min(maxZoom * 0.6, Math.max(1, (0.3 * width) / Math.max(size, 12)))
+    const { center, size } = shapes.find((c) => c.code === target)!
+    const k = Math.min(maxZoom * 0.6, Math.max(home.k, (0.3 * width) / Math.max(size, tiny * 1.5)))
     behaviour.scaleTo(element, k)
     behaviour.translateTo(element, center[0]!, center[1]!)
-    return () => behaviour.transform(element, zoomIdentity)
-  }, [target, behaviour, countries, width])
+    return () => behaviour.transform(element, home)
+  }, [target, behaviour, shapes, home, width, maxZoom, tiny])
 
-  const dots = countries.filter(({ size }) => size < TINY && size / px < 24)
+  const tinyShapes = useMemo(() => {
+    const list = shapes.filter(({ size }) => size < tiny)
+    return list.map((shape) => {
+      const away = list
+        .filter((other) => other !== shape)
+        .map(({ center }) => Math.hypot(center[0]! - shape.center[0]!, center[1]! - shape.center[1]!))
+      return { ...shape, nearest: Math.min(Infinity, ...away) }
+    })
+  }, [shapes, tiny])
+  // Circles get smaller where they would cover each other, for example in the Caribbean.
+  const dots = tinyShapes
+    .filter(({ size }) => size / px < 24)
+    .map((shape) => ({ ...shape, r: Math.max(2 * px, Math.min(5 * px, shape.nearest * 0.42)) }))
 
   function pointOf(event: MouseEvent): [number, number] {
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
@@ -115,15 +204,20 @@ export default function PinMap({ t, lang, region, pin, onPin, wrong, answer, mis
   /** The areas around the circles can overlap, so the nearest circle counts, not the topmost. */
   function placeOnDot(event: MouseEvent) {
     const [x, y] = pointOf(event)
-    const far = ({ center }: (typeof dots)[number]) => Math.hypot(center[0]! - x, center[1]! - y)
+    const far = ({ center }: Shape) => Math.hypot(center[0]! - x, center[1]! - y)
     const nearest = dots.reduce((a, b) => (far(b) < far(a) ? b : a))
     place(nearest.code, [nearest.center[0]!, nearest.center[1]!])
   }
 
-  function placeAtCentre(code: string) {
-    const { center } = countries.find((c) => c.code === code)!
-    place(code, [center[0]!, center[1]!])
+  // The shapes keep one function for good. It always runs the newest version of this one.
+  const newest = useRef<Select>(() => {})
+  newest.current = (code: string, event: MouseEvent | null) => {
+    const { center } = shapes.find((c) => c.code === code)!
+    place(code, event ? pointOf(event) : [center[0]!, center[1]!])
   }
+  const [onSelect] = useState(
+    (): Select => (code, event) => newest.current(code, event),
+  )
 
   function stateOf(code: string): string {
     if (code === answer) return 'right'
@@ -138,27 +232,21 @@ export default function PinMap({ t, lang, region, pin, onPin, wrong, answer, mis
       <svg ref={svg} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={t.mapLabel}>
         <g transform={view.toString()}>
           <path className="land" d={land} />
-          {countries.map(({ code, d }) => (
-            <path
+          {others && <path className="land" d={others} />}
+          {shapes.map(({ code, d }) => (
+            <CountryShape
               key={code}
-              className={`country tint-${tints.get(code)} ${stateOf(code)}`}
+              code={code}
               d={d}
-              role="button"
-              tabIndex={0}
-              aria-label={nameOf(code, lang)}
-              aria-pressed={pin?.code === code}
-              onClick={(event) => place(code, pointOf(event))}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' && event.key !== ' ') return
-                event.preventDefault()
-                placeAtCentre(code)
-              }}
+              name={nameOf(code, lang)}
+              state={stateOf(code)}
+              onSelect={onSelect}
             />
           ))}
-          {dots.map(({ code, center }) => (
+          {dots.map(({ code, center, r }) => (
             <g key={code} className={`dot ${stateOf(code)}`} onClick={placeOnDot}>
-              <circle className="reach" cx={center[0]} cy={center[1]} r={11 * px} />
-              <circle cx={center[0]} cy={center[1]} r={5 * px} />
+              <circle className="reach" cx={center[0]} cy={center[1]} r={2.2 * r} />
+              <circle cx={center[0]} cy={center[1]} r={r} />
             </g>
           ))}
           {pin && (

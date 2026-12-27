@@ -1,9 +1,13 @@
+import type { Continent } from '../lib/setup'
+import { AFRICA } from './africa'
 import { ASIA } from './asia'
 import { EUROPE } from './europe'
+import { NORTH_AMERICA } from './north-america'
+import { OCEANIA } from './oceania'
+import { SOUTH_AMERICA } from './south-america'
 
 export type Lang = 'en' | 'sl'
 export type Localized = Record<Lang, string>
-export type Continent = 'europe' | 'asia'
 
 export interface Country {
   /** ISO 3166-1 alpha-2 code in lower case. Also the flag's file name in flag-icons. */
@@ -21,13 +25,18 @@ export interface Country {
   capitalFact: Localized
 }
 
-export const COUNTRIES: Country[] = [...EUROPE, ...ASIA]
+export const COUNTRIES: Country[] = [
+  ...EUROPE,
+  ...ASIA,
+  ...AFRICA,
+  ...NORTH_AMERICA,
+  ...SOUTH_AMERICA,
+  ...OCEANIA,
+]
 
-/** Neighbours that are not in the game yet. Remove an entry once its country is added. */
+/** Neighbours that are not countries themselves, but are a hint worth giving. */
 export const EXTRA_NAMES: Record<string, Localized> = {
-  eg: { en: 'Egypt', sl: 'Egipt' },
-  ma: { en: 'Morocco', sl: 'Maroko' },
-  pg: { en: 'Papua New Guinea', sl: 'Papua Nova Gvineja' },
+  gf: { en: 'French Guiana', sl: 'Francoska Gvajana' },
 }
 
 const BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c]))

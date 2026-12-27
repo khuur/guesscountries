@@ -48,13 +48,22 @@ describe('identify', () => {
     expect(code('Irak')).toBe('iq')
     expect(code('Sirija')).toBe('sy')
     expect(code('Srbija')).toBe('rs')
+    expect(code('Niger')).toBe('ne')
+    expect(code('Nigerija')).toBe('ng')
+    expect(code('Dominika')).toBe('dm')
+    expect(code('Dominikana')).toBe('do')
+    expect(code('Gvineja')).toBe('gn')
+    expect(code('Kongo')).toBe('cg')
+    expect(code('Malavi')).toBe('mw')
+    expect(capital('Kingston')).toBe('jm')
+    expect(capital('Kingstown')).toBe('vc')
   })
 
   it('does not match other words', () => {
-    for (const text of ['', '   ', '?', 'Australia', 'Avstralija', 'Brazil', 'asdf', 'Paris']) {
+    for (const text of ['', '   ', '?', 'Atlantis', 'Greenland', 'Europe', 'asdf', 'Paris']) {
       expect(code(text), text).toBeNull()
     }
-    for (const text of ['France', 'Canberra', 'Dubai']) expect(capital(text), text).toBeNull()
+    for (const text of ['France', 'Sydney', 'Dubai']) expect(capital(text), text).toBeNull()
   })
 
   it('counts a swap as one edit', () => {

@@ -12,7 +12,20 @@ import {
   type Action,
   type Game,
 } from './game'
-import { ANSWERS, bestKey, DEFAULT_SETUP, LENGTHS, QUIZZES, REGIONS, RULES, type Setup } from './setup'
+import {
+  ANSWERS,
+  bestKey,
+  CONTINENTS,
+  DEFAULT_SETUP,
+  isSetup,
+  LENGTHS,
+  QUIZZES,
+  RULES,
+  setupOf,
+  toggleRegion,
+  type Continent,
+  type Setup,
+} from './setup'
 
 function play(setup: Partial<Setup>, deck: string[], actions: Action[]): Game {
   const start: Action = {
@@ -60,6 +73,12 @@ describe('points', () => {
     const game = play({}, ['si'], [guess('Italy'), guess('Italija'), guess('qwerty'), guess('qwerty')])
     expect(game.wrongGuesses).toEqual(['it'])
     expect(game.phase).toBe('asking')
+  })
+
+  it('does not count a country with the same flag', () => {
+    const game = play({}, ['ro'], [guess('Chad')])
+    expect(game).toMatchObject({ wrongGuesses: [], phase: 'asking', feedback: { kind: 'twin', country: { code: 'td' } } })
+    expect(play({ quiz: 'capitals' }, ['ro'], [guess("N'Djamena")]).wrongGuesses).toEqual(['td'])
   })
 
   it('ends after the last question', () => {
@@ -120,7 +139,7 @@ describe('time attack', () => {
   })
 })
 
-describe('1 v 1', () => {
+describe('with friends', () => {
   const versus = { rules: 'versus' } as const
   it('gives more points for a faster answer', () => {
     expect(play(versus, ['si'], [guess('Slovenia')]).score).toBe(160)
@@ -137,7 +156,9 @@ describe('1 v 1', () => {
 describe('helpers', () => {
   it('blocks the capital hint only where it is the answer', () => {
     const blocked = COUNTRIES.filter(capitalGivesItAway).map((c) => c.code)
-    expect(blocked.sort()).toEqual(['ad', 'kw', 'lu', 'mc', 'sg', 'sm', 'va'])
+    expect(blocked.sort()).toEqual([
+      'ad', 'dj', 'dz', 'gt', 'gw', 'kw', 'lu', 'mc', 'mx', 'pa', 'sg', 'sm', 'st', 'sv', 'tn', 'va',
+    ])
     expect(play({}, ['sm'], [{ type: 'hint', kind: 'capital' }]).hints).toEqual([])
   })
 
@@ -154,25 +175,38 @@ describe('helpers', () => {
   })
 
   it('makes decks of the chosen region and length', () => {
-    const asia = newDeck({ ...DEFAULT_SETUP, region: 'asia', length: 20 })
+    const asia = newDeck({ ...DEFAULT_SETUP, regions: ['asia', 'oceania'], length: 20 })
     expect(asia).toHaveLength(20)
-    expect(asia.every((code) => countryByCode(code).continent === 'asia')).toBe(true)
-    expect(newDeck({ ...DEFAULT_SETUP, region: 'all', rules: 'survival' })).toHaveLength(COUNTRIES.length)
+    expect(asia.every((code) => countryByCode(code).continent !== 'europe')).toBe(true)
+    expect(newDeck({ ...DEFAULT_SETUP, regions: CONTINENTS, rules: 'survival' })).toHaveLength(COUNTRIES.length)
     expect(shuffle([1, 2, 3, 4]).sort()).toEqual([1, 2, 3, 4])
   })
 
   it('keeps best scores of different setups apart', () => {
-    const keys = QUIZZES.flatMap((quiz) =>
-      REGIONS.flatMap((region) =>
+    const places: Continent[][] = [['europe'], ['asia'], ['europe', 'asia'], ['northAmerica', 'southAmerica'], CONTINENTS]
+    const setups = QUIZZES.flatMap((quiz) =>
+      places.flatMap((regions) =>
         ANSWERS.flatMap((answer) =>
-          RULES.flatMap((rules) => LENGTHS.map((length) => bestKey({ quiz, region, answer, rules, length }))),
+          RULES.flatMap((rules) => LENGTHS.map((length): Setup => ({ quiz, regions, answer, rules, length }))),
         ),
       ),
     )
+    const keys = setups.map(bestKey)
     // Four kinds of game: two with three lengths each, two where the length doesn't matter.
-    expect(new Set(keys).size).toBe(2 * 3 * 2 * (3 + 3 + 1 + 1))
+    expect(new Set(keys).size).toBe(2 * places.length * 2 * (3 + 3 + 1 + 1))
+    for (const key of keys) expect(bestKey(setupOf(key)!)).toBe(key)
+    for (const key of ['', 'flags-mars-classic-10', 'flags-europe-chess']) expect(setupOf(key)).toBeNull()
     // Scores saved by the first version still count.
     expect(bestKey(DEFAULT_SETUP)).toBe('flags-europe-classic-10')
     expect(bestKey({ ...DEFAULT_SETUP, answer: 'pin' })).toBe('flags-europe-map-10')
+  })
+  it('chooses continents in a fixed order and always keeps one', () => {
+    expect(toggleRegion(['asia'], 'europe')).toEqual(['europe', 'asia'])
+    expect(toggleRegion(['europe', 'asia'], 'europe')).toEqual(['asia'])
+    expect(toggleRegion(['asia'], 'asia')).toEqual(['asia'])
+    expect(toggleRegion(CONTINENTS, 'africa')).toEqual(['africa'])
+    expect(isSetup({ ...DEFAULT_SETUP, regions: [] })).toBe(false)
+    expect(isSetup({ ...DEFAULT_SETUP, regions: ['asia', 'europe'] })).toBe(false)
+    expect(isSetup({ ...DEFAULT_SETUP, regions: ['europe', 'europe'] })).toBe(false)
   })
 })

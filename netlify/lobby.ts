@@ -1,6 +1,7 @@
 import {
   MAX_DECK,
   MAX_NAME,
+  MAX_PLAYERS,
   MIN_CODE,
   normalizeCode,
   type LobbyError,
@@ -8,7 +9,6 @@ import {
   type LobbyRequest,
   type Progress,
   type Room,
-  type Slot,
 } from '../src/lib/lobby'
 import { isSetup, type Setup } from '../src/lib/setup'
 
@@ -22,6 +22,7 @@ export interface Store {
 }
 
 interface Lobby {
+  next: Setup
   setup: Setup
   round: number
   deck: string[]
@@ -29,67 +30,99 @@ interface Lobby {
   createdAt: number
 }
 
-/** Each player is stored under their own key, so the two never overwrite each other. */
-interface Player {
+/** Each player is stored under their own key, so players never overwrite each other. */
+interface Seat {
   token: string
   name: string
+  joinedAt: number
+  /** The round that was on when the player came in. They play from the next one. */
+  since: number
   seen: number
   progress: Progress | null
 }
 
-const COUNTDOWN_MS = 4_000
-const HEARTBEAT_MS = 5_000
-const AWAY_MS = 20_000
-/** Long enough for a host to switch to a chat app and send the code. */
-export const ABANDONED_MS = 15 * 60_000
-
-const lobbyKey = (code: string) => `${code}/lobby`
-const playerKey = (code: string, slot: Slot) => `${code}/${slot}`
-const otherSlot = (slot: Slot): Slot => (slot === 'host' ? 'guest' : 'host')
-
-async function read<T>(store: Store, key: string): Promise<T | null> {
-  return ((await store.get(key))?.data as T | undefined) ?? null
+interface Taken {
+  slot: number
+  seat: Seat
+  etag?: string
 }
 
+const COUNTDOWN_MS = 4_000
+/** Time to read how to play, before the first game and before a different kind of game. */
+const FIRST_COUNTDOWN_MS = 9_000
+const HEARTBEAT_MS = 5_000
+const AWAY_MS = 20_000
+/** After this long the next player may start the games. The leader gets the role back on returning. */
+const LEADER_AWAY_MS = 60_000
+/** After this long a player is no longer shown, and a new one may take the seat. */
+export const GONE_MS = 3 * 60_000
+/** Long enough for a break between two games. */
+export const ABANDONED_MS = 60 * 60_000
+
+const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, slot) => slot)
+const lobbyKey = (code: string) => `${code}/lobby`
+const seatKey = (code: string, slot: number) => `${code}/p${slot}`
+const idOf = ({ slot, seat }: Taken) => `${slot}-${seat.joinedAt}`
+
 async function load(store: Store, code: string) {
-  const [lobby, host, guest] = await Promise.all([
+  const [lobby, ...seats] = await Promise.all([
     store.get(lobbyKey(code)),
-    read<Player>(store, playerKey(code, 'host')),
-    read<Player>(store, playerKey(code, 'guest')),
+    ...SLOTS.map((slot) => store.get(seatKey(code, slot))),
   ])
-  return { lobby: (lobby?.data as Lobby | undefined) ?? null, etag: lobby?.etag, host, guest }
+  return {
+    lobby: (lobby?.data as Lobby | undefined) ?? null,
+    etag: lobby?.etag,
+    taken: SLOTS.flatMap((slot): Taken[] => {
+      const found = seats[slot]
+      return found ? [{ slot, seat: found.data as Seat, etag: found.etag }] : []
+    }),
+  }
 }
 
 type Loaded = Awaited<ReturnType<typeof load>>
 
-function isAbandoned({ lobby, host, guest }: Loaded, now: number): boolean {
-  const lastSeen = Math.max(lobby?.createdAt ?? 0, host?.seen ?? 0, guest?.seen ?? 0)
-  return now - lastSeen > ABANDONED_MS
+function isAbandoned({ lobby, taken }: Loaded, now: number): boolean {
+  return now - Math.max(lobby?.createdAt ?? 0, ...taken.map(({ seat }) => seat.seen)) > ABANDONED_MS
 }
 
+/** Deletes the lobby last, so nobody can open a new one while old seats are still there. */
 async function remove(store: Store, code: string): Promise<void> {
-  await Promise.all([
-    store.delete(playerKey(code, 'host')),
-    store.delete(playerKey(code, 'guest')),
-    store.delete(lobbyKey(code)),
-  ])
+  await Promise.all(SLOTS.map((slot) => store.delete(seatKey(code, slot))))
+  await store.delete(lobbyKey(code))
 }
 
-function roomFor(code: string, slot: Slot, lobby: Lobby, other: Player | null, now: number): Room {
-  const progress = other?.progress?.round === lobby.round ? other.progress : null
+const present = (taken: Taken[], now: number) =>
+  taken
+    .filter(({ seat }) => now - seat.seen <= GONE_MS)
+    .sort((a, b) => a.seat.joinedAt - b.seat.joinedAt || a.slot - b.slot)
+
+const leaderOf = (players: Taken[], now: number): Taken =>
+  players.find(({ seat }) => now - seat.seen <= LEADER_AWAY_MS) ?? players[0]!
+
+function roomFor(code: string, me: Taken, lobby: Lobby, taken: Taken[], now: number): Room {
+  const mine: Taken = { ...me, seat: { ...me.seat, seen: now } }
+  const players = present([...taken.filter(({ slot }) => slot !== me.slot), mine], now)
   return {
     code,
-    slot,
-    setup: lobby.setup,
+    players: players.map((player) => {
+      const { name, seen, since, progress } = player.seat
+      const current = progress?.round === lobby.round ? progress : null
+      return {
+        id: idOf(player),
+        name,
+        away: now - seen > AWAY_MS,
+        playing: since < lobby.round,
+        results: current?.results ?? [],
+        score: current?.score ?? 0,
+      }
+    }),
+    you: idOf(mine),
+    leader: idOf(leaderOf(players, now)),
+    next: lobby.next,
     round: lobby.round,
+    setup: lobby.setup,
     deck: lobby.deck,
     startsIn: Math.max(0, lobby.startsAt - now),
-    opponent: other && {
-      name: other.name,
-      away: now - other.seen > AWAY_MS,
-      results: progress?.results ?? [],
-      score: progress?.score ?? 0,
-    },
   }
 }
 
@@ -98,6 +131,21 @@ const isCount = (value: unknown, max: number): value is number =>
 
 function cleanName(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\p{C}/gu, '').trim().slice(0, MAX_NAME) : ''
+}
+
+/** The second Ana becomes "Ana 2". */
+function freeName(name: string, others: Taken[]): string {
+  const used = new Set(others.map(({ seat }) => seat.name.toLowerCase()))
+  let free = name
+  for (let n = 2; used.has(free.toLowerCase()); n++) free = `${name.slice(0, MAX_NAME - 2)} ${n}`
+  return free
+}
+
+/** Copied field by field, so nothing else from the request is stored. */
+function cleanSetup(value: unknown): Setup | null {
+  if (!isSetup(value) || value.rules !== 'versus') return null
+  const { quiz, regions, answer, rules, length } = value
+  return { quiz, regions, answer, rules, length }
 }
 
 function isDeck(value: unknown): value is string[] {
@@ -130,67 +178,92 @@ export async function handleLobby(
 
   if (request.action === 'create') {
     const name = cleanName(request.name)
-    if (!name || !isSetup(request.setup) || request.setup.rules !== 'versus') return fail('invalid')
-    // Copied field by field, so nothing else from the request is stored.
-    const { quiz, region, answer, rules, length } = request.setup
-    const setup: Setup = { quiz, region, answer, rules, length }
+    const setup = cleanSetup(request.setup)
+    if (!name || !setup) return fail('invalid')
     const old = await load(store, code)
-    if (old.lobby || old.host || old.guest) {
+    if (old.lobby || old.taken.length) {
       if (!isAbandoned(old, now)) return fail('taken')
       await remove(store, code)
     }
-    const lobby: Lobby = { setup, round: 0, deck: [], startsAt: 0, createdAt: now }
+    const lobby: Lobby = { next: setup, setup, round: 0, deck: [], startsAt: 0, createdAt: now }
     if (!(await store.set(lobbyKey(code), lobby, { onlyIfNew: true }))) return fail('taken')
-    const token = newToken()
-    const host: Player = { token, name, seen: now, progress: null }
-    await store.set(playerKey(code, 'host'), host)
-    return { token, room: roomFor(code, 'host', lobby, null, now) }
+    const seat: Seat = { token: newToken(), name, joinedAt: now, since: 0, seen: now, progress: null }
+    await store.set(seatKey(code, 0), seat)
+    return { token: seat.token, room: roomFor(code, { slot: 0, seat }, lobby, [], now) }
   }
 
   const loaded = await load(store, code)
-  const { lobby } = loaded
+  const { lobby, taken } = loaded
 
   if (request.action === 'join') {
     const name = cleanName(request.name)
     if (!name) return fail('invalid')
-    if (!lobby || !loaded.host || isAbandoned(loaded, now)) return fail('missing')
-    const token = newToken()
-    const guest: Player = { token, name, seen: now, progress: null }
-    // Only one of two people joining at the same moment gets the place.
-    if (!(await store.set(playerKey(code, 'guest'), guest, { onlyIfNew: true }))) return fail('full')
-    return { token, room: roomFor(code, 'guest', lobby, loaded.host, now) }
+    if (!lobby || !taken.length || isAbandoned(loaded, now)) return fail('missing')
+    const here = present(taken, now)
+    const seat: Seat = {
+      token: newToken(),
+      name: freeName(name, here),
+      joinedAt: now,
+      since: lobby.round,
+      seen: now,
+      progress: null,
+    }
+    for (const slot of SLOTS) {
+      if (here.some((player) => player.slot === slot)) continue
+      const gone = taken.find((player) => player.slot === slot)
+      // Only one of two people joining at the same moment gets a seat. The other tries the next one.
+      const condition = gone?.etag ? { onlyIfMatch: gone.etag } : ({ onlyIfNew: true } as const)
+      if (await store.set(seatKey(code, slot), seat, condition)) {
+        return { token: seat.token, room: roomFor(code, { slot, seat }, lobby, taken, now) }
+      }
+    }
+    return fail('full')
   }
 
   if (typeof request.token !== 'string' || !request.token) return fail('invalid')
   const { token } = request
-  const slot = (['host', 'guest'] as const).find((s) => loaded[s]?.token === token)
-  if (!lobby || !slot) return fail('closed')
-  const me = loaded[slot]!
-  const other = loaded[otherSlot(slot)]
+  const me = taken.find(({ seat }) => seat.token === token)
+  if (!lobby || !me) return fail('closed')
+
+  const others = present(taken, now).filter((player) => player !== me)
+  const isLeader = () => roomFor(code, me, lobby, taken, now).leader === idOf(me)
+  const reply = (current: Lobby, mine = me): LobbyReply => ({ token, room: roomFor(code, mine, current, taken, now) })
+  /** If the lobby changed in the meantime, the earlier change stays and is what the player gets back. */
+  async function change(next: Lobby): Promise<LobbyReply> {
+    if (loaded.etag && (await store.set(lobbyKey(code), next, { onlyIfMatch: loaded.etag }))) return reply(next)
+    const current = (await store.get(lobbyKey(code)))?.data as Lobby | undefined
+    return current ? reply(current) : fail('closed')
+  }
 
   switch (request.action) {
     case 'sync': {
-      const progress = cleanProgress(request.progress) ?? me.progress
-      const changed = JSON.stringify(progress) !== JSON.stringify(me.progress)
-      if (changed || now - me.seen > HEARTBEAT_MS) {
-        await store.set(playerKey(code, slot), { ...me, progress, seen: now })
-      }
-      return { token, room: roomFor(code, slot, lobby, other, now) }
+      const progress = cleanProgress(request.progress) ?? me.seat.progress
+      const changed = JSON.stringify(progress) !== JSON.stringify(me.seat.progress)
+      const seat: Seat = { ...me.seat, progress, seen: now }
+      if (changed || now - me.seat.seen > HEARTBEAT_MS) await store.set(seatKey(code, me.slot), seat)
+      return reply(lobby, { ...me, seat })
+    }
+    case 'choose': {
+      const setup = cleanSetup(request.setup)
+      if (!setup) return fail('invalid')
+      return isLeader() ? change({ ...lobby, next: setup }) : reply(lobby)
     }
     case 'start': {
-      if (!isDeck(request.deck)) return fail('invalid')
-      const allowed = other !== null && (lobby.round > 0 || slot === 'host')
-      // If both ask for a rematch, the first one wins and the other just gets the new round.
-      if (!allowed || request.round !== lobby.round || !loaded.etag) {
-        return { token, room: roomFor(code, slot, lobby, other, now) }
-      }
-      const next: Lobby = { ...lobby, round: lobby.round + 1, deck: request.deck, startsAt: now + COUNTDOWN_MS }
-      const written = await store.set(lobbyKey(code), next, { onlyIfMatch: loaded.etag })
-      const current = written ? next : await read<Lobby>(store, lobbyKey(code))
-      return current ? { token, room: roomFor(code, slot, current, other, now) } : fail('closed')
+      const setup = cleanSetup(request.setup)
+      if (!setup || !isDeck(request.deck)) return fail('invalid')
+      if (!others.length || request.round !== lobby.round || !isLeader()) return reply(lobby)
+      const familiar = lobby.round > 0 && setup.quiz === lobby.setup.quiz && setup.answer === lobby.setup.answer
+      return change({
+        ...lobby,
+        next: setup,
+        setup,
+        round: lobby.round + 1,
+        deck: request.deck,
+        startsAt: now + (familiar ? COUNTDOWN_MS : FIRST_COUNTDOWN_MS),
+      })
     }
     case 'leave':
-      if (other) await store.delete(playerKey(code, slot))
+      if (others.length) await store.delete(seatKey(code, me.slot))
       else await remove(store, code)
       return fail('closed')
     default:
@@ -200,11 +273,13 @@ export async function handleLobby(
 
 /** Deletes lobbies nobody is in any more, together with the players' names. */
 export async function cleanUp(store: Store, now: number): Promise<number> {
-  const codes = new Set((await store.list()).map((key) => key.slice(0, key.lastIndexOf('/'))))
+  const keys = await store.list()
+  const codes = new Set(keys.map((key) => key.slice(0, key.lastIndexOf('/'))))
   let removed = 0
   for (const code of codes) {
     if (!isAbandoned(await load(store, code), now)) continue
-    await remove(store, code)
+    // By the listed keys, so seats stored by an older version go as well.
+    await Promise.all(keys.filter((key) => key.startsWith(`${code}/`)).map((key) => store.delete(key)))
     removed++
   }
   return removed

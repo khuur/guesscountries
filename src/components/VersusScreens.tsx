@@ -3,24 +3,68 @@ import type { Lang } from '../data/countries'
 import { describeSetup, formatNumber, type Strings } from '../i18n'
 import type { Game } from '../lib/game'
 import type { Room } from '../lib/lobby'
+import { isDecided, outcomeOf, type Standing } from '../lib/standings'
 import type { Outcome } from '../lib/stats'
-import type { Rival, Versus } from '../lib/useVersus'
+import type { Versus } from '../lib/useVersus'
 import { Bunting } from './Bunting'
+import { HowTo } from './HowTo'
 import { MissedList } from './MissedList'
+import { SetupFields } from './SetupFields'
 
-interface WaitingProps {
+interface Props {
   t: Strings
+  lang: Lang
   versus: Versus
   room: Room
   onLeave: () => void
 }
 
-export function WaitingRoom({ t, versus, room, onLeave }: WaitingProps) {
+const nameIn = (room: Room, id: string) => room.players.find((player) => player.id === id)?.name ?? ''
+
+export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
+  const { leading, standings } = versus
+  // Somebody who came in during a game, or reloaded the page and lost it, waits for the next one.
+  const gameOn = room.round > 0 && !isDecided(standings)
+  return (
+    <section className="panel lobby">
+      <h1>{t.versus.lobby}</h1>
+      <Invite t={t} code={room.code} large />
+      <h2>{t.versus.players(room.players.length)}</h2>
+      <ul className="players">
+        {room.players.map(({ id, name, away }) => (
+          <li key={id} className={away ? 'away' : undefined}>
+            <b>{name}</b>
+            {id === room.you && <span> {t.versus.you}</span>}
+            {id === room.leader && <span> {t.versus.chooses}</span>}
+            {away && <span> {t.versus.awayMark}</span>}
+          </li>
+        ))}
+      </ul>
+      {gameOn && (
+        <>
+          <p className="status" role="status">
+            {t.versus.gameOn}
+          </p>
+          <Ranking t={t} lang={lang} standings={standings} length={room.deck.length} />
+        </>
+      )}
+      <NextGame t={t} versus={versus} room={room} open />
+      <h2>{t.howTo.title}</h2>
+      <HowTo t={t} setup={room.next} />
+      <div className={leading ? 'go' : 'actions'}>
+        {leading && <StartButton t={t} versus={versus} room={room} label={t.versus.start} />}
+        <button type="button" className="quiet" onClick={onLeave}>
+          {t.versus.leave}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** The code and the link, to let more friends in at any time. */
+function Invite({ t, code, large = false }: { t: Strings; code: string; large?: boolean }) {
   const [copied, setCopied] = useState(false)
-  const { rival } = versus
-  const hosting = room.slot === 'host'
-  const link = `${location.origin}/?join=${room.code}`
-  const here = rival && !rival.left
+  const link = `${location.origin}/?join=${code}`
 
   async function share() {
     try {
@@ -36,51 +80,86 @@ export function WaitingRoom({ t, versus, room, onLeave }: WaitingProps) {
     }
   }
 
-  return (
-    <section className="panel lobby">
-      <h1>{hosting ? t.versus.lobby : t.versus.joinTitle}</h1>
-      <p className="setup-line">{describeSetup(t, room.setup)}</p>
-      <p className="big-code">{room.code}</p>
-      {hosting && !here && (
-        <>
-          <p>{t.versus.share}</p>
-          <p className="link">{link}</p>
-          <button type="button" className="secondary" onClick={share}>
-            {copied ? t.versus.copied : t.versus.copy}
-          </button>
-        </>
-      )}
-      <p className="status" role="status">
-        {rival?.left
-          ? t.versus.left(rival.name)
-          : !rival
-            ? t.versus.waiting
-            : hosting
-              ? t.versus.joined(rival.name)
-              : t.versus.waitingHost(rival.name)}
+  const button = (
+    <button type="button" className="secondary" onClick={share}>
+      {copied ? t.versus.copied : t.versus.copy}
+    </button>
+  )
+  if (!large) {
+    return (
+      <p className="invite">
+        <span>
+          {t.versus.inviteMore}: <b>{code}</b>
+        </span>
+        {button}
       </p>
-      <div className="actions">
-        {hosting && (
-          <button type="button" className="primary large" disabled={!here || versus.busy} onClick={versus.start}>
-            {t.versus.start}
-          </button>
-        )}
-        <button type="button" className="quiet" onClick={onLeave}>
-          {t.versus.leave}
+    )
+  }
+  return (
+    <>
+      <p className="big-code">{code}</p>
+      <p>{t.versus.share}</p>
+      <p className="link">{link}</p>
+      {button}
+    </>
+  )
+}
+
+interface NextGameProps {
+  t: Strings
+  versus: Versus
+  room: Room
+  /** Shows the choices at once, not only after a button. */
+  open?: boolean
+}
+
+/** The leader chooses what comes next, the others see it. */
+function NextGame({ t, versus, room, open = false }: NextGameProps) {
+  const [changing, setChanging] = useState(open)
+  const alone = room.players.length < 2
+  return (
+    <div className="next-game">
+      <h2>{t.versus.nextGame}</h2>
+      {versus.leading && changing ? (
+        <SetupFields t={t} setup={room.next} withQuiz onSetup={versus.choose} />
+      ) : (
+        <p className="setup-line">{describeSetup(t, room.next)}</p>
+      )}
+      {versus.leading && !changing && (
+        <button type="button" className="secondary" onClick={() => setChanging(true)}>
+          {t.versus.change}
         </button>
-      </div>
-    </section>
+      )}
+      {(alone || !versus.leading) && (
+        <p className="status" role="status">
+          {alone ? t.versus.waiting : t.versus.waitingHost(nameIn(room, room.leader))}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function StartButton({ t, versus, room, label }: { t: Strings; versus: Versus; room: Room; label: string }) {
+  function start() {
+    const waiting = versus.standings.some(({ finished, left, away }) => !finished && !left && !away)
+    if (waiting && !window.confirm(t.versus.startNow)) return
+    versus.start()
+  }
+  return (
+    <button type="button" className="primary large" disabled={room.players.length < 2 || versus.busy} onClick={start}>
+      {label}
+    </button>
   )
 }
 
 interface CountdownProps {
   t: Strings
   at: number
-  rival: Rival | null
+  room: Room
   onDone: () => void
 }
 
-export function Countdown({ t, at, rival, onDone }: CountdownProps) {
+export function Countdown({ t, at, room, onDone }: CountdownProps) {
   const [left, setLeft] = useState(() => at - performance.now())
   useEffect(() => {
     const id = setInterval(() => setLeft(at - performance.now()), 100)
@@ -95,86 +174,90 @@ export function Countdown({ t, at, rival, onDone }: CountdownProps) {
 
   const seconds = Math.max(1, Math.ceil(left / 1000))
   return (
-    <div className="countdown" role="status">
+    <div className="countdown">
       <p>{t.versus.ready}</p>
       <b key={seconds}>{seconds}</b>
-      {rival && <p>{t.versus.against(rival.name)}</p>}
+      <p>{describeSetup(t, room.setup)}</p>
+      <section className="panel">
+        <h2>{t.howTo.title}</h2>
+        <HowTo t={t} setup={room.setup} />
+      </section>
     </div>
   )
 }
 
-interface VersusResultsProps {
+interface RankingProps {
   t: Strings
   lang: Lang
-  game: Game
-  versus: Versus
-  onOutcome: (outcome: Outcome) => void
-  onLeave: () => void
+  standings: Standing[]
+  length: number
 }
 
-export function VersusResults({ t, lang, game, versus, onOutcome, onLeave }: VersusResultsProps) {
-  const { rival } = versus
-  const finished = rival !== null && rival.results.length >= game.deck.length
-  const outcome: Outcome | null = !finished
-    ? null
-    : game.score > rival.score
-      ? 'win'
-      : game.score < rival.score
-        ? 'loss'
-        : 'draw'
+function Ranking({ t, lang, standings, length }: RankingProps) {
+  return (
+    <ol className="ranking">
+      {standings.map(({ id, me, name, place, score, results, left, away, finished }) => (
+        <li key={id} className={me ? 'me' : undefined}>
+          <span className="place">{place}</span>
+          <div>
+            <p>
+              <b>{me ? `${name} (${t.versus.you.toLowerCase()})` : name}</b>
+              {left ? <small>{t.versus.leftMark}</small> : away && !finished && <small>{t.versus.awayMark}</small>}
+            </p>
+            <Bunting length={length} results={results} current={!left} />
+          </div>
+          <div className="points">
+            <b>{formatNumber(score, lang)}</b>
+            <small>
+              {results.filter(Boolean).length}/{length}
+            </small>
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+interface ResultsProps extends Props {
+  game: Game
+  onOutcome: (outcome: Outcome) => void
+}
+
+export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave }: ResultsProps) {
+  const { standings, leading } = versus
+  const decided = isDecided(standings)
+  const outcome = outcomeOf(standings)
 
   useEffect(() => {
     if (outcome) onOutcome(outcome)
     // Counted once per game by its id, so the callback doesn't matter.
   }, [outcome])
 
+  const best = Math.max(...standings.filter(({ finished }) => finished).map(({ score }) => score))
+  const names = (players: Standing[]) => players.map(({ name }) => name).join(', ')
   const missed = game.results.filter((r) => !r.correct).map((r) => r.code)
-  const title = !rival
-    ? t.versus.offline
+  const title = !decided
+    ? t.versus.stillPlaying(names(standings.filter(({ finished, left }) => !finished && !left)))
     : outcome === 'win'
       ? t.versus.win
       : outcome === 'loss'
-        ? t.versus.loss(rival.name)
+        ? t.versus.loss(names(standings.filter(({ score, finished }) => finished && score === best)))
         : outcome === 'draw'
           ? t.versus.draw
-          : rival.left
-            ? t.versus.left(rival.name)
-            : t.versus.stillPlaying(rival.name)
-
-  const players = [
-    { key: 'me', name: t.versus.you, score: game.score, results: game.results.map((r) => r.correct) },
-    ...(rival ? [{ key: 'rival', name: rival.name, score: rival.score, results: rival.results }] : []),
-  ]
-  // When the other player left before the end, the title says so already.
-  const status =
-    rival?.left && finished ? t.versus.left(rival.name) : rival?.away && !rival.left ? t.versus.away(rival.name) : null
+          : t.versus.alone
 
   return (
-    <section className="panel results">
+    <section className="panel results lobby">
       <h1 role="status">{title}</h1>
-      {status && <p className="status">{status}</p>}
-      <div className="duel">
-        {players.map((player) => (
-          <div key={player.key}>
-            <p>{player.name}</p>
-            <b>{formatNumber(player.score, lang)}</b>
-            <p>
-              {t.correctCount}: {player.results.filter(Boolean).length}/{game.deck.length}
-            </p>
-            <Bunting length={game.deck.length} results={player.results} />
-          </div>
-        ))}
-      </div>
+      <Ranking t={t} lang={lang} standings={standings} length={game.deck.length} />
+      <NextGame t={t} versus={versus} room={room} />
       <div className="actions">
-        {finished && !rival.left && (
-          <button type="button" className="primary large" disabled={versus.busy} onClick={versus.start}>
-            {t.versus.rematch}
-          </button>
-        )}
+        {leading && <StartButton t={t} versus={versus} room={room} label={t.versus.rematch} />}
         <button type="button" className="quiet" onClick={onLeave}>
           {t.versus.leave}
         </button>
       </div>
+      <Invite t={t} code={room.code} />
       {missed.length > 0 && (
         <>
           <h2>{t.missedTitle}</h2>
@@ -182,5 +265,27 @@ export function VersusResults({ t, lang, game, versus, onOutcome, onLeave }: Ver
         </>
       )}
     </section>
+  )
+}
+
+/** One line during the game: the players just before and after this one. */
+export function StandingsLine({ t, lang, standings, length }: RankingProps) {
+  const mine = Math.max(0, standings.findIndex(({ me }) => me))
+  const first = Math.max(0, Math.min(mine - 1, standings.length - 3))
+  return (
+    <ol className="standings">
+      {standings.map(({ id, me, name, place, score, results, left }, i) => (
+        <li
+          key={id}
+          className={[me && 'me', left && 'left', (i < first || i > first + 2) && 'far'].filter(Boolean).join(' ')}
+        >
+          <span>
+            {place}. {me ? t.versus.you : name}
+          </span>
+          <b>{formatNumber(score, lang)}</b>
+          <i style={{ width: `${(results.length / length) * 100}%` }} />
+        </li>
+      ))}
+    </ol>
   )
 }

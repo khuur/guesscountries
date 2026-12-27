@@ -6,11 +6,11 @@ import { Play } from './components/Play'
 import { Results } from './components/Results'
 import { Statistics } from './components/Statistics'
 import { Countdown, VersusResults, WaitingRoom } from './components/VersusScreens'
-import type { Lang } from './data/countries'
+import { countryByCode, type Lang } from './data/countries'
 import { STRINGS } from './i18n'
 import { newDeck, shuffle } from './lib/deck'
 import { hasClock, reducer, START_MS } from './lib/game'
-import { bestKey, type Setup } from './lib/setup'
+import { bestKey, inOrder, type Setup } from './lib/setup'
 import { loadBests, loadLang, loadSetup, saveBests, saveLang, saveSetup } from './lib/storage'
 import { useStats } from './lib/useStats'
 import { restoreVersus, useVersus } from './lib/useVersus'
@@ -93,7 +93,8 @@ export function App() {
     dispatch({
       type: 'start',
       id: String(Date.now()),
-      setup: { ...chosen, rules: 'classic' },
+      // The map shows only the continents that are needed.
+      setup: { ...chosen, rules: 'classic', regions: inOrder(codes.map((code) => countryByCode(code).continent)) },
       deck: shuffle(codes),
       bestKey: null,
       bestBefore: 0,
@@ -102,11 +103,11 @@ export function App() {
     setTab(chosen.quiz)
   }
 
-  /** Returns false when the player decides to stay in a 1 v 1 game. */
+  /** Returns false when the player decides to stay in the lobby. */
   function leaveVersus(): boolean {
     if (versus.active) {
-      const playing = game !== null && game.phase !== 'over'
-      if (playing && !window.confirm(t.versus.confirmLeave)) return false
+      const others = (versus.room?.players.length ?? 0) > 1
+      if (others && !window.confirm(t.versus.confirmLeave)) return false
       versus.leave()
     }
     return true
@@ -121,12 +122,12 @@ export function App() {
   }
 
   function versusScreen() {
-    const { room, rival } = versus
+    const { room } = versus
     if (!room) return versus.offline ? <p className="panel notice">{t.versus.offline}</p> : null
     if (versus.startsAt !== null) {
-      return <Countdown key={room.round} t={t} at={versus.startsAt} rival={rival} onDone={versus.begin} />
+      return <Countdown key={room.round} t={t} at={versus.startsAt} room={room} onDone={versus.begin} />
     }
-    if (!game) return <WaitingRoom t={t} versus={versus} room={room} onLeave={leaveVersus} />
+    if (!game) return <WaitingRoom t={t} lang={lang} versus={versus} room={room} onLeave={leaveVersus} />
     if (game.phase === 'over') {
       return (
         <VersusResults
@@ -134,12 +135,13 @@ export function App() {
           lang={lang}
           game={game}
           versus={versus}
+          room={room}
           onOutcome={(outcome) => addOutcome(game.id, outcome)}
           onLeave={leaveVersus}
         />
       )
     }
-    return <Play t={t} lang={lang} game={game} dispatch={dispatch} onQuit={leaveVersus} rival={rival} />
+    return <Play t={t} lang={lang} game={game} dispatch={dispatch} onQuit={leaveVersus} standings={versus.standings} />
   }
 
   function screen() {
@@ -168,7 +170,7 @@ export function App() {
           stats={stats}
           bests={bests}
           setup={setup}
-          onPractise={(codes, chosenQuiz) => practise(codes, { ...setup, quiz: chosenQuiz, region: 'all' })}
+          onPractise={(codes, chosenQuiz) => practise(codes, { ...setup, quiz: chosenQuiz })}
           onReset={() => {
             if (!window.confirm(t.stats.confirmReset)) return
             reset()
@@ -185,6 +187,7 @@ export function App() {
           lang={lang}
           setup={chosen}
           best={bests[bestKey(chosen)]}
+          isNew={stats.games === 0}
           notice={versus.error && t.versus.errors[versus.error]}
           onSetup={(next) => {
             versus.clearError()
@@ -220,6 +223,8 @@ export function App() {
     return <Play t={t} lang={lang} game={visibleGame} dispatch={dispatch} onQuit={() => dispatch({ type: 'quit' })} />
   }
 
+  // On phones the game takes the whole space above the keyboard, see "The game on phones" in styles.css.
+  const playing = visibleGame !== null && visibleGame.phase !== 'over' && versus.startsAt === null
   const rules = versus.active || form ? 'versus' : visibleGame ? visibleGame.setup.rules : tab !== 'stats' && setup.rules
   // In time attack the sky turns to sunset as the clock runs down.
   const dusk = visibleGame?.setup.rules === 'time' ? 1 - Math.min(1, visibleGame.timeLeft / START_MS) : 0
@@ -228,6 +233,7 @@ export function App() {
     <div
       className="app"
       data-rules={rules || undefined}
+      data-playing={playing || undefined}
       style={{ '--dusk': `${Math.round(dusk * 100)}%` } as CSSProperties}
     >
       <Header

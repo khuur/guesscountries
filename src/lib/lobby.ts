@@ -2,8 +2,6 @@
 
 import type { Setup } from './setup'
 
-export type Slot = 'host' | 'guest'
-
 export interface Progress {
   round: number
   /** One entry per finished question, true for a correct answer. */
@@ -11,36 +9,48 @@ export interface Progress {
   score: number
 }
 
-export interface Opponent {
+export interface Player {
+  id: string
   name: string
   /** Not heard from for a while. They may be offline or in another app. */
   away: boolean
+  /** False for somebody who came in after the round had started. They play the next one. */
+  playing: boolean
   results: boolean[]
   score: number
 }
 
 export interface Room {
   code: string
-  slot: Slot
-  setup: Setup
-  /** 0 until the host starts the first game. A rematch is a new round. */
+  /** Everybody in the lobby, in the order they came. */
+  players: Player[]
+  /** The id of the player this answer is for. */
+  you: string
+  /** The id of the player who chooses the games and starts them. */
+  leader: string
+  /** What will be played next. Everybody sees it while the leader is choosing. */
+  next: Setup
+  /** 0 until the first game starts. Each game is a new round in the same lobby. */
   round: number
+  /** The game of this round. */
+  setup: Setup
   deck: string[]
   /** Milliseconds until the round starts, by the server's clock. */
   startsIn: number
-  opponent: Opponent | null
 }
 
 export type LobbyRequest =
   | { action: 'create'; name: string; setup: Setup }
   | { action: 'join'; name: string }
   | { action: 'sync'; token: string; progress: Progress | null }
-  | { action: 'start'; token: string; round: number; deck: string[] }
+  | { action: 'choose'; token: string; setup: Setup }
+  | { action: 'start'; token: string; round: number; setup: Setup; deck: string[] }
   | { action: 'leave'; token: string }
 
 export type LobbyError = 'taken' | 'missing' | 'full' | 'closed' | 'invalid'
 export type LobbyReply = { room: Room; token: string } | { error: LobbyError }
 
+export const MAX_PLAYERS = 8
 export const MIN_CODE = 3
 export const MAX_CODE = 40
 export const MAX_NAME = 20

@@ -1,4 +1,5 @@
 import { COUNTRIES, countryByCode, type Country } from '../data/countries'
+import { looksLike } from '../data/flags'
 import { identify, normalize } from './match'
 import { hasRounds, type Setup } from './setup'
 
@@ -25,13 +26,15 @@ export const CORRECT_MS = 4_000
 export const SKIP_MS = 5_000
 /** Points for each second left if every question is answered before the time is up. */
 export const SECOND_BONUS = 10
-/** In 1 v 1 each question has its own clock, so nobody waits forever for the other. */
+/** With friends each question has its own clock, so nobody waits forever for the others. */
 export const QUESTION_MS = 30_000
 export const SPEED_BONUS = 60
 
 export type Feedback =
   | { kind: 'wrong'; country: Country }
   | { kind: 'repeat'; country: Country }
+  /** The flag of this country looks the same. Costs nothing. */
+  | { kind: 'twin'; country: Country }
   | { kind: 'unknown' }
 
 export interface Result {
@@ -54,13 +57,13 @@ export interface Game {
   lives: number
   timeLeft: number
   timeBonus: number
-  /** Time spent on the current question. Only counted in 1 v 1. */
+  /** Time spent on the current question. Only counted in games with friends. */
   questionMs: number
   hints: HintKind[]
   wrongGuesses: string[]
   feedback: Feedback | null
   results: Result[]
-  /** Where the best score is stored. Null for practice and 1 v 1, which are not ranked. */
+  /** Where the best score is stored. Null for practice and games with friends, which are not ranked. */
   bestKey: string | null
   bestBefore: number
 }
@@ -104,7 +107,7 @@ export function multiplier(streak: number): number {
   return 1 + Math.min(streak, 10) / 10
 }
 
-/** In 1 v 1 the bonus shrinks to nothing while the question's clock runs. */
+/** With friends the bonus shrinks to nothing while the question's clock runs. */
 export function speedBonus(game: Pick<Game, 'setup' | 'questionMs'>): number {
   if (game.setup.rules !== 'versus') return 0
   return Math.max(0, Math.round(SPEED_BONUS * (1 - game.questionMs / QUESTION_MS)))
@@ -159,6 +162,9 @@ function answer(game: Game, country: Country, exact: boolean): Game {
     }
   }
 
+  if (game.setup.quiz === 'flags' && looksLike(country.code, game.deck[game.index]!)) {
+    return { ...game, feedback: { kind: 'twin', country } }
+  }
   if (game.wrongGuesses.includes(country.code)) return { ...game, feedback: { kind: 'repeat', country } }
 
   const next: Game = {

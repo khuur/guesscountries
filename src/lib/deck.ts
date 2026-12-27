@@ -1,5 +1,5 @@
 import { COUNTRIES, type Country } from '../data/countries'
-import { hasRounds, type Region, type Setup } from './setup'
+import { hasRounds, type Continent, type Setup } from './setup'
 
 export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {
   const out = [...items]
@@ -10,11 +10,11 @@ export function shuffle<T>(items: readonly T[], random: () => number = Math.rand
   return out
 }
 
-export function countriesIn(region: Region): Country[] {
-  return region === 'all' ? COUNTRIES : COUNTRIES.filter((c) => c.continent === region)
+export function countriesIn(regions: readonly Continent[]): Country[] {
+  return COUNTRIES.filter((c) => regions.includes(c.continent))
 }
 
 export function newDeck(setup: Setup): string[] {
-  const deck = shuffle(countriesIn(setup.region).map((c) => c.code))
+  const deck = shuffle(countriesIn(setup.regions).map((c) => c.code))
   return hasRounds(setup.rules) && setup.length !== 'all' ? deck.slice(0, setup.length) : deck
 }

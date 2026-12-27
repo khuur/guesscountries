@@ -44,7 +44,11 @@ export const saveLang = (lang: Lang) => write(local, 'lang', lang)
 
 export function loadBests(): Bests {
   const saved = read(local, 'bests')
-  return isObject(saved) ? (saved as Bests) : {}
+  if (!isObject(saved)) return {}
+  // "All" used to mean Europe and Asia.
+  return Object.fromEntries(
+    Object.entries(saved as Bests).map(([key, score]) => [key.replace(/^(flags|capitals)-all-/, '$1-europe+asia-'), score]),
+  )
 }
 export const saveBests = (bests: Bests) => write(local, 'bests', bests)
 
@@ -57,7 +61,11 @@ export const saveStats = (stats: Stats) => write(local, 'stats', stats)
 
 export function loadSetup(): Setup {
   const saved = read(local, 'setup')
-  return isSetup(saved) ? saved : DEFAULT_SETUP
+  if (isSetup(saved)) return saved
+  // Until there were more than two continents, only one region could be chosen.
+  const region = isObject(saved) ? saved.region : null
+  const old = { ...(saved as object), regions: region === 'all' ? ['europe', 'asia'] : [region] }
+  return isSetup(old) ? old : DEFAULT_SETUP
 }
 export const saveSetup = (setup: Setup) => write(local, 'setup', setup)
 
@@ -67,6 +75,6 @@ export function loadName(): string {
 }
 export const saveName = (name: string) => write(local, 'name', name)
 
-/** A 1 v 1 game survives a reload of the tab. Phones often reload tabs after switching apps. */
+/** A game with friends survives a reload of the tab. Phones often reload tabs after switching apps. */
 export const loadVersus = <T>(): T | null => read(session, 'versus') as T | null
 export const saveVersus = (value: unknown) => write(session, 'versus', value)
