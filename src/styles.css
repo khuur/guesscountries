@@ -339,7 +339,7 @@ main:has(> .home) { max-width: none; padding: 0; }
 .hero .text-link { margin-top: var(--s2); color: var(--on-band); }
 
 /* Three flags behind the hills. All sizes are parts of the same drawing, --u is one of its pixels. */
-.masts { --u: 1px; position: relative; width: calc(388 * var(--u)); height: calc(246 * var(--u)); }
+.masts { --u: 1px; position: relative; isolation: isolate; width: calc(388 * var(--u)); height: calc(246 * var(--u)); }
 .mast { position: absolute; bottom: -42px; left: calc(var(--x) * var(--u)); width: calc(var(--pole) * var(--u)); height: calc(var(--tall) * var(--u) + 42px); background: var(--on-band); }
 .mast::before { content: ''; position: absolute; bottom: calc(100% - 4 * var(--u)); left: 50%; width: calc(var(--ball) * var(--u)); height: calc(var(--ball) * var(--u)); border-radius: 50%; background: var(--ochre); translate: -50%; }
 .mast .waving { position: absolute; top: calc(var(--from) * var(--u)); left: 100%; height: calc(var(--high) * var(--u)); }
