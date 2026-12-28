@@ -17,8 +17,9 @@ import {
 } from './lib/setup'
 
 const en = {
-  title: 'Guess the country',
-  toHome: 'Guess the country, first page',
+  title: 'Zastavice',
+  description: 'Guess countries by their flags, capitals and shapes.',
+  toHome: 'Zastavice, first page',
   tabs: { flags: 'Flags', capitals: 'Capitals', more: 'More games', rooms: 'Rooms', stats: 'Statistics' },
   language: 'Language',
   cancel: 'Cancel',
@@ -235,7 +236,7 @@ const en = {
     share: 'Send the challenge',
     copied: 'Link copied',
     message: (name: string, points: string, game: string) =>
-      `${name} got ${points} points in “Guess the country” (${game}). Can you do better?`,
+      `${name} got ${points} points in “Zastavice” (${game}). Can you do better?`,
   },
 
   daily: {
@@ -261,7 +262,7 @@ const en = {
     older: 'Show older days',
     legend: 'Green: at once. Yellow: with a hint or more tries. Red: missed.',
     message: (date: string, right: number, all: number, points: string) =>
-      `Guess the country, ${date}: ${right}/${all}, ${points} points`,
+      `Zastavice, ${date}: ${right}/${all}, ${points} points`,
   },
   learn: {
     title: 'Learn the weak ones',
@@ -663,8 +664,9 @@ const en = {
 export type Strings = typeof en
 
 const sl: Strings = {
-  title: 'Ugani državo',
-  toHome: 'Ugani državo, prva stran',
+  title: 'Zastavice',
+  description: 'Ugani države po zastavah, glavnih mestih in obrisih.',
+  toHome: 'Zastavice, prva stran',
   tabs: { flags: 'Zastave', capitals: 'Glavna mesta', more: 'Več iger', rooms: 'Sobe', stats: 'Statistika' },
   language: 'Jezik',
   cancel: 'Prekliči',
@@ -878,7 +880,7 @@ const sl: Strings = {
     help: 'Prijatelj dobi povezavo z istimi vprašanji ter vidi tvoje ime in točke. Igra lahko, kadar želi.',
     share: 'Pošlji izziv',
     copied: 'Povezava je kopirana',
-    message: (name, points, game) => `${name} te izziva v igri »Ugani državo« (${game}). Točke, ki jih moraš preseči: ${points}`,
+    message: (name, points, game) => `${name} te izziva v igri »Zastavice« (${game}). Točke, ki jih moraš preseči: ${points}`,
   },
 
   daily: {
@@ -903,7 +905,7 @@ const sl: Strings = {
     lastDay: 'Zadnja priložnost',
     older: 'Pokaži starejše dni',
     legend: 'Zeleno: takoj. Rumeno: z namigom ali več poskusi. Rdeče: zgrešeno.',
-    message: (date, right, all, points) => `Ugani državo, ${date}: ${right}/${all}, točke: ${points}`,
+    message: (date, right, all, points) => `Zastavice, ${date}: ${right}/${all}, točke: ${points}`,
   },
   learn: {
     title: 'Vadi, kar ti ne gre',

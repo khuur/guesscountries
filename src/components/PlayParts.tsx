@@ -1,4 +1,4 @@
-import { ArrowUp, Clock, Flag as Goal } from 'lucide-react'
+import { ArrowUp, Check, Clock, Flag as Goal, X } from 'lucide-react'
 import { nameOf, type Lang } from '../data/countries'
 import { describeNumber, formatNumber, type Strings } from '../i18n'
 import { bearing, kilometres, warmth } from '../lib/distance'
@@ -71,6 +71,7 @@ export function OrderList({ t, lang, game, question, chosen, onChosen }: OrderPr
               <i>{place || ''}</i>
               <Flag code={code} />
               <b>{nameOf(code, lang)}</b>
+              {state === 'is-right' ? <Check /> : state === 'is-wrong' && <X />}
               {revealed && <span>{describeNumber(t, lang, numberOf(code, measure!), measure!)}</span>}
             </button>
           </li>

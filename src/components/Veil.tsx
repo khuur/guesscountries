@@ -32,10 +32,10 @@ export function Veil({ code, pieces, revealed }: Props) {
   useLayoutEffect(() => {
     const element = canvas.current!
     const context = element.getContext('2d')!
-    // Slightly different purples, so it looks like a mosaic. Almost no flag has any.
+    // Slightly different dark browns, so it looks like a mosaic. Almost no flag has any.
     const covers = turns.map((turn) => {
       const tone = ((turn * 7919) % 97) / 97
-      return `rgb(${74 + tone * 14} ${36 + tone * 12} ${84 + tone * 16})`
+      return `rgb(${66 + tone * 16} ${44 + tone * 12} ${28 + tone * 10})`
     })
     let frame = 0
 

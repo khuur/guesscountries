@@ -74,7 +74,10 @@ export function Album({ t, lang, stats, topic, title, countries }: Props) {
                 >
                   <Flag code={code} lazy />
                   <b>{name[lang]}</b>
-                  <ChevronDown />
+                  <span className="album-state">
+                    {tally && <Icon />}
+                    <ChevronDown />
+                  </span>
                 </button>
               </li>
               {/* The next flags fill up the row, so this comes right below it. */}

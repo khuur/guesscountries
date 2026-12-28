@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Check, Copy, Download, Monitor, Moon, Settings as Gear, Sun, X } from 'lucide-react'
+import { Check, Copy, Download, Monitor, Moon, Settings2 as Gear, Sun, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'

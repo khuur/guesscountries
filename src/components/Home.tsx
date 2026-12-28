@@ -6,10 +6,11 @@ import { newDeck } from '../lib/deck'
 import { canPin, MORE_QUIZZES, regionKey, RULES, withQuiz, type Setup } from '../lib/setup'
 import { loadKnown, saveKnown } from '../lib/storage'
 import { HowToDialog } from './Dialogs'
-import { FlagStage } from './FlagStage'
-import { QUIZ_ICONS } from './Icon'
+import { QUIZ_ICONS, RULE_ICONS } from './Icon'
 import { SetupFields } from './SetupFields'
-import { Version } from './Version'
+import { Tick } from './Tick'
+import { Hills, Wave } from './Wave'
+import { Masts } from './WavingFlag'
 
 interface Props {
   t: Strings
@@ -27,8 +28,8 @@ interface Props {
 }
 
 export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSetup, onStart, onRooms }: Props) {
-  // The flag changes only when the chosen continents do.
-  const example = useMemo(() => newDeck(setup)[0]!, [setup.quiz, regionKey(setup.regions)])
+  // The flags change only when the chosen continents do.
+  const flags = useMemo(() => newDeck(setup).slice(0, 3), [setup.quiz, regionKey(setup.regions)])
   const [helping, setHelping] = useState(false)
   const friends = setup.rules === 'versus'
 
@@ -42,86 +43,101 @@ export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSet
 
   return (
     <div className="home">
-      <div className="hero">
-        <div>
-          <h1>{t.homeTitle[setup.quiz]}</h1>
-          <button type="button" className="text-link" onClick={() => setHelping(true)}>
-            {t.howTo.title}
-          </button>
+      <section className="hero">
+        <div className="hero-inside">
+          <div className="hero-text">
+            <h1>{t.homeTitle[setup.quiz]}</h1>
+            <button type="button" className="text-link" onClick={() => setHelping(true)}>
+              {t.howTo.title}
+            </button>
+          </div>
+          <Masts codes={flags} />
         </div>
-        <FlagStage code={example} alt="" />
-      </div>
+        <Hills />
+      </section>
+      <Wave className="hill-last" />
       <section className="setup">
-        {notice && (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        )}
-        {chooseQuiz && (
+        <div className="modes">
+          {notice && (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          )}
+          {chooseQuiz && (
+            <div className="field">
+              {/* Only about the chosen one, so there is less to read. */}
+              <h2>
+                {t.chooseQuiz} <small>{t.quiz[setup.quiz].text}</small>
+              </h2>
+              <div className="rules quizzes" role="group" aria-label={t.chooseQuiz}>
+                {MORE_QUIZZES.map((quiz) => {
+                  const Icon = QUIZ_ICONS[quiz]
+                  return (
+                    <button
+                      key={quiz}
+                      type="button"
+                      aria-pressed={setup.quiz === quiz}
+                      onClick={() => onSetup(withQuiz(setup, quiz))}
+                    >
+                      <Icon />
+                      <b>{t.quiz[quiz].name}</b>
+                      <Tick on={setup.quiz === quiz} />
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           <div className="field">
-            <h2>{t.chooseQuiz}</h2>
-            <div className="rules quizzes" role="group" aria-label={t.chooseQuiz}>
-              {MORE_QUIZZES.map((quiz) => {
-                const Icon = QUIZ_ICONS[quiz]
+            <h2>
+              {t.game} <small>{t.rules[setup.rules].text}</small>
+            </h2>
+            <div className="rules" role="group" aria-label={t.game}>
+              {RULES.map((rules) => {
+                const Icon = RULE_ICONS[rules]
                 return (
                   <button
-                    key={quiz}
+                    key={rules}
                     type="button"
-                    aria-pressed={setup.quiz === quiz}
-                    onClick={() => onSetup(withQuiz(setup, quiz))}
+                    aria-pressed={setup.rules === rules}
+                    onClick={() => onSetup({ ...setup, rules })}
                   >
                     <Icon />
-                    <b>{t.quiz[quiz].name}</b>
+                    <b>{t.rules[rules].name}</b>
+                    <Tick on={setup.rules === rules} />
                   </button>
                 )
               })}
             </div>
-            {/* Only about the chosen one, so there is less to read. */}
-            <p className="about">{t.quiz[setup.quiz].text}</p>
           </div>
-        )}
-        <div className="field">
-          <h2>{t.game}</h2>
-          <div className="rules" role="group" aria-label={t.game}>
-            {RULES.map((rules) => (
-              <button
-                key={rules}
-                type="button"
-                aria-pressed={setup.rules === rules}
-                onClick={() => onSetup({ ...setup, rules })}
-              >
-                <b>{t.rules[rules].name}</b>
-              </button>
-            ))}
+        </div>
+        <Wave className="to-choices" />
+        <div className="choices">
+          <div className="fields">
+            <SetupFields t={t} setup={setup} onSetup={onSetup} />
           </div>
-          <p className="about">{t.rules[setup.rules].text}</p>
-        </div>
-        <div className="fields">
-          <SetupFields t={t} setup={setup} onSetup={onSetup} />
-        </div>
-
-        <div className="go">
-          <button type="button" className="primary large" onClick={start}>
-            {friends && <UserPlus />}
-            {friends ? t.startVersus : t.start}
-            {!friends && <ArrowRight />}
-          </button>
-          {friends ? (
-            <button type="button" className="secondary large" onClick={onRooms}>
-              <Users />
-              {t.openRooms}
-            </button>
-          ) : (
-            best !== undefined && (
+          <div className="go">
+            {!friends && best !== undefined && (
               <p className="best">
                 {t.best} <b>{formatNumber(best, lang)}</b>
               </p>
-            )
-          )}
+            )}
+            <button type="button" className="primary large" onClick={start}>
+              {friends && <UserPlus />}
+              {friends ? t.startVersus : t.start}
+              {!friends && <ArrowRight />}
+            </button>
+            {friends && (
+              <button type="button" className="secondary large" onClick={onRooms}>
+                <Users />
+                {t.openRooms}
+              </button>
+            )}
+          </div>
         </div>
       </section>
+      <Wave className="to-foot" />
       {children}
-      <Version t={t} lang={lang} />
       <HowToDialog
         t={t}
         setup={setup}

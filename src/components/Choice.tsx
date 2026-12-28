@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Fold } from './Fold'
+import { Tick } from './Tick'
 
 interface Props<T> {
   label: string
@@ -27,7 +28,8 @@ export function Choice<T extends string | number>({ label, wrap, value, options,
             disabled={!onChange}
             onClick={() => onChange?.(option.value)}
           >
-            {option.icon}
+            {/* The tick takes the place of the icon, so the button stays as wide as it was. */}
+            {option.value === value ? <Tick on /> : option.icon}
             {option.label}
           </button>
         ))}

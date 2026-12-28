@@ -5,16 +5,25 @@ import { dateText, type Strings } from '../i18n'
 import { archiveDays, DAILY_LENGTH, type Archive as Games } from '../lib/daily'
 import type { Result } from '../lib/game'
 
-/** One square for each flag of the day, in the colours of the result. */
+const CLOTH = 'M1 3.6Q6 .6 11 3.6T21 3.6V16.4Q16 19.4 11 16.4T1 16.4Z'
+const RIGHT = 'M7 10.2l2.8 2.8 5-5.6'
+const WRONG = 'M8 7l6 6M14 7l-6 6'
+
+/** One small flag for each question of the day, in the colours of the result. */
 export function DaySquares({ results, length, started }: { results: Result[]; length: number; started?: boolean }) {
   return (
-    <i className={started ? 'day-squares started' : 'day-squares'} aria-hidden="true">
+    <span className={started ? 'day-squares started' : 'day-squares'} aria-hidden="true">
       {Array.from({ length }, (_, i) => {
         const result = results[i]
         const state = !result ? undefined : !result.correct ? 'miss' : result.tries === 1 && !result.hints.length ? 'hit' : 'almost'
-        return <i key={i} className={state} />
+        return (
+          <svg key={i} className={state} viewBox="0 0 22 20">
+            <path d={CLOTH} />
+            {result && <path d={result.correct ? RIGHT : WRONG} />}
+          </svg>
+        )
       })}
-    </i>
+    </span>
   )
 }
 

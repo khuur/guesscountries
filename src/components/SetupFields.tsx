@@ -30,6 +30,7 @@ import {
 } from '../lib/setup'
 import { Choice } from './Choice'
 import { Fold } from './Fold'
+import { Tick } from './Tick'
 
 interface Props {
   t: Strings
@@ -69,19 +70,24 @@ export function SetupFields({ t, setup, inRoom, onSetup }: Props) {
               disabled={!change}
               onClick={() => change?.({ regions: wholeWorld(regions) })}
             >
+              <Tick on={world} />
               {t.world}
             </button>
-            {regionsFor(quiz).map((region) => (
-              <button
-                key={region}
-                type="button"
-                aria-pressed={(!world || region === 'territories') && regions.includes(region)}
-                disabled={!change}
-                onClick={() => change?.({ regions: toggleRegion(regions, region) })}
-              >
-                {t.region[region]}
-              </button>
-            ))}
+            {regionsFor(quiz).map((region) => {
+              const chosen = (!world || region === 'territories') && regions.includes(region)
+              return (
+                <button
+                  key={region}
+                  type="button"
+                  aria-pressed={chosen}
+                  disabled={!change}
+                  onClick={() => change?.({ regions: toggleRegion(regions, region) })}
+                >
+                  <Tick on={chosen} />
+                  {t.region[region]}
+                </button>
+              )
+            })}
           </div>
         </div>
       </Fold>

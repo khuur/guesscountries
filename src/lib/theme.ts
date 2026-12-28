@@ -34,8 +34,8 @@ export function useTheme(): ThemeState {
   }
 }
 
-/** Every section of the site has its own colour, see the top of styles.css. The bar of the phone gets it too. */
-export function useSectionColour(section: string, theme: Theme): void {
+/** The section decides which pattern is on the dark bands, see styles.css. The bar of the phone gets their colour. */
+export function useSection(section: string, theme: Theme): void {
   useLayoutEffect(() => {
     const { dataset } = document.documentElement
     dataset.section = section

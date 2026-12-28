@@ -20,7 +20,7 @@ import {
   ListChecks,
   MapPinned,
   Tag,
-  Target,
+  Star,
   Timer,
   Users,
   type LucideIcon,
@@ -29,7 +29,7 @@ import type { HintKind } from '../lib/game'
 import type { Quiz, Rules } from '../lib/setup'
 
 export const RULE_ICONS: Record<Rules, LucideIcon> = {
-  classic: Target,
+  classic: Star,
   time: Timer,
   survival: Heart,
   versus: Users,

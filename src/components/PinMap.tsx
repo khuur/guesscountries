@@ -266,6 +266,13 @@ export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, mi
               <circle cx={center[0]} cy={center[1]} r={r} />
             </g>
           ))}
+          {/* Not only in colour: a tick on the right country, a cross on the wrong ones. */}
+          {shapes.filter(({ code }) => code === answer || wrong.includes(code)).map(({ code, center }) => (
+            <g key={code} className={`verdict ${stateOf(code)}`} transform={`translate(${center[0]} ${center[1]}) scale(${px})`}>
+              <circle r="8" />
+              <path d={code === answer ? 'M-3.6 .2l2.6 2.6 4.6-5.2' : 'M-3 -3l6 6M3 -3l-6 6'} />
+            </g>
+          ))}
           {pin && (
             <g className="pin" transform={`translate(${pin.x} ${pin.y}) scale(${px})`}>
               <path d="M0 0C-3-9-11-14-11-23a11 11 0 0 1 22 0C11-14 3-9 0 0Z" />

@@ -16,6 +16,7 @@ import { Results } from './components/Results'
 import { Rooms, Watch } from './components/Rooms'
 import { Statistics } from './components/Statistics'
 import { Study } from './components/Study'
+import { Version } from './components/Version'
 import { Countdown, VersusResults, WaitingRoom } from './components/VersusScreens'
 import { countryByCode, type Lang } from './data/countries'
 import { STRINGS, type Strings } from './i18n'
@@ -40,7 +41,7 @@ import {
   saveLang,
   saveSetup,
 } from './lib/storage'
-import { useSectionColour, useTheme } from './lib/theme'
+import { useSection, useTheme } from './lib/theme'
 import { useBadges } from './lib/useBadges'
 import { useStats } from './lib/useStats'
 import { restoreVersus, useVersus, type Versus } from './lib/useVersus'
@@ -114,6 +115,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   useEffect(() => {
     document.documentElement.lang = lang
     document.title = t.title
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t.description)
     saveLang(lang)
   }, [lang, t])
   useEffect(() => saveSetup(setup), [setup])
@@ -445,7 +447,9 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
               setNotice(null)
               setStudying(true)
             }}
-          />
+          >
+            <Version t={t} lang={lang} />
+          </Extras>
         </Home>
       )
     }
@@ -478,7 +482,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   const playing = visibleGame !== null && visibleGame.phase !== 'over' && versus.startsAt === null
   // A game with friends looks like the same game alone, the room around it like the rooms.
   const inGame = visibleGame && (playing || !versus.active)
-  useSectionColour(inGame ? tabOf(visibleGame.setup.quiz) : versus.active || form ? 'rooms' : tab, theme)
+  useSection(inGame ? tabOf(visibleGame.setup.quiz) : versus.active || form ? 'rooms' : tab, theme)
   // In time attack the page warms up as the clock runs down.
   const dusk = visibleGame?.setup.rules === 'time' ? 1 - Math.min(1, visibleGame.timeLeft / START_MS) : 0
 

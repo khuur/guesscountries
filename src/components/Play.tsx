@@ -310,7 +310,10 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
             >
               <img src={flagUrl(code)} alt={topic === 'pick' && !revealed ? t.pickFlag(i + 1) : ''} draggable={false} />
               {/* The space for the name is there from the start, so the flags don't move. */}
-              <b>{topic === 'bigger' || revealed ? nameOf(code, lang) : '\u00a0'}</b>
+              <b>
+                {state === 'is-right' ? <Check /> : state === 'is-wrong' && <X />}
+                {topic === 'bigger' || revealed ? nameOf(code, lang) : '\u00a0'}
+              </b>
               {topic === 'bigger' && (
                 <span>{revealed ? describeNumber(t, lang, numberOf(code, measure!), measure!) : '\u00a0'}</span>
               )}

@@ -1,4 +1,5 @@
 import { ChartNoAxesColumn, Flag, Landmark, LayoutGrid, Users, type LucideIcon } from 'lucide-react'
+import logo from '../assets/logo-dark.svg'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import type { ThemeState } from '../lib/theme'
@@ -30,7 +31,7 @@ export function Header({ t, lang, tab, hideTabs, appearance, onLang, onHome, onT
   return (
     <header className="header">
       <button type="button" className="wordmark" aria-label={t.toHome} onClick={onHome}>
-        {t.title}
+        <img src={logo} alt="" width="149" height="38" draggable={false} />
       </button>
       {!hideTabs && (
         <nav className="tabs">
