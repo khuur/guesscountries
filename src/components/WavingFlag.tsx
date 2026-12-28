@@ -3,7 +3,7 @@ import { flagUrl, isCutOut, ratioOf } from '../data/flags'
 
 const SLICES = 28
 /** How far the cloth goes up and down, as a part of its height. */
-const HEIGHT = 0.1
+const HEIGHT = 0.045
 const TURN = 2 * Math.PI
 
 /**

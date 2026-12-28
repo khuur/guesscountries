@@ -71,10 +71,10 @@
   --pad: clamp(1.25rem, 5vw, 2.5rem);
   /* What is as wide as the window keeps its contents in the middle. */
   --side-pad: max(var(--pad), calc(50% - 35rem + var(--pad)));
-  /* Flags never have round corners, so this stays small. Cards and pills have their own. */
+  /* Flags never have round corners, so this stays small. Cards and what can be chosen have their own. */
   --round: 2px;
-  --card: 18px;
-  --pill: 999px;
+  --card: 8px;
+  --choice: 6px;
   /* How high the header is, and the bar with the tabs where it is at the bottom. */
   --head: 4.75rem;
   --bar: 0rem;
@@ -423,7 +423,7 @@ main:has(> .home) { max-width: none; padding: 0; }
 .rules .tick { width: 1.375rem; height: 1.375rem; color: var(--tick); }
 .segments { display: flex; gap: var(--s2); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
-:is(.segments, .chips) button { border: 2px solid var(--border); border-radius: var(--pill); background: var(--option); }
+:is(.segments, .chips) button { border: 2px solid var(--border); border-radius: var(--choice); background: var(--option); }
 .segments button { flex: 1; padding-inline: var(--s2); }
 :is(.segments, .chips) .tick { width: 1em; height: 1em; }
 @media (hover: hover) { :is(.rules, .segments, .chips) button:hover:enabled:not([aria-pressed='true']) { background: color-mix(in srgb, var(--tint) 55%, var(--option)); } }
@@ -433,7 +433,7 @@ main:has(> .home) { max-width: none; padding: 0; }
 
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); }
 .go .primary { min-width: 13rem; }
-.go > button { border-radius: var(--pill); }
+.go > button { border-radius: var(--choice); }
 .best { color: var(--ink-soft); }
 .best b { margin-left: var(--s1); font: 800 1.625rem/1 var(--display); color: var(--accent); }
 
@@ -441,12 +441,13 @@ main:has(> .home) { max-width: none; padding: 0; }
 .foot { position: relative; display: grid; gap: var(--s5); padding-block: var(--s4) var(--s4); background: var(--band); color: var(--on-band); isolation: isolate; }
 .today { display: grid; align-content: start; }
 .today > * { justify-content: flex-start; text-align: left; font-weight: 400; }
-.today-play { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s4); padding: var(--s2) 0; }
-.today-play > :not(.lucide) { grid-column: 1; }
-.today-play > .lucide { grid-area: 1 / 2 / 5 / 3; align-self: center; width: 1.75rem; height: 1.75rem; transition: transform 0.15s; }
-@media (hover: hover) { .today-play:hover > .lucide { transform: translateX(4px); } }
+.today-play { display: grid; justify-items: start; gap: var(--s1); padding: var(--s2) 0; }
+/* Right after the words that say what a tap does. */
+.today-play .lucide { width: 1.1em; height: 1.1em; margin-left: 0.3em; vertical-align: -0.2em; transition: transform 0.15s; }
+.today-play b .lucide { width: 0.8em; height: 0.8em; vertical-align: -0.08em; }
+@media (hover: hover) { .today-play:hover .lucide { transform: translateX(4px); } }
 .today-play b { font: 800 2.125rem/1.1 var(--display); }
-.today-play .day-squares { margin-top: var(--s2); }
+.today-play .day-squares { width: 100%; margin-top: var(--s2); }
 .today-archive { width: fit-content; padding: 0 var(--s2) 0 0; }
 @media (hover: hover) { .today-archive:hover { text-decoration: underline; text-underline-offset: 0.25em; } }
 /* Ten small flags. They are painted when they are played, with a tick or a cross. */
@@ -1167,14 +1168,13 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .home > .hill-last { order: -1; }
   .hill-near-ground { height: 1px; margin-bottom: -1px; }
   .today :focus-visible { outline-color: var(--on-bright); }
-  .today-play { padding: var(--s1) var(--s3) var(--s1) 0; gap: 0 var(--s3); }
+  .today-play { padding: var(--s1) var(--s3) var(--s1) 0; gap: 0; align-content: center; }
   .today-play b { font-size: 1.625rem; }
   .today-date, .today-text { font-size: 0.875rem; line-height: 1.3; }
   .today-text:not(.started), .today-play .day-squares:not(.started) { display: none; }
   .today-play .day-squares { --mark: 18px; margin-top: var(--s1); }
   /* Ochre on ochre could not be seen. */
   .today .day-squares .almost path:first-child { fill: #fbe9c0; }
-  .today-play > .lucide { width: 1.5rem; height: 1.5rem; }
   .today > .today-archive { width: auto; flex-direction: column; gap: var(--s1); padding: var(--s1) 0 var(--s1) var(--s4); border-left: 1px solid rgb(30 43 33 / 0.35); border-radius: 0; font-size: 0.8125rem; justify-content: center; }
   .today-archive .lucide { width: 1.375rem; height: 1.375rem; }
   .extras { position: relative; padding: var(--s2) var(--pad) calc(var(--bar) + var(--s4)); background: var(--band); isolation: isolate; }

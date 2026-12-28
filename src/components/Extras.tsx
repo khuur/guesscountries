@@ -27,16 +27,22 @@ interface Props {
 export function Extras({ t, lang, today, daily, due, onLearn, onDaily, onArchive, onStudy, children }: Props) {
   const results = daily?.game.results ?? []
   const over = daily?.game.phase === 'over'
+  const started = !!daily && !over
   const right = results.filter(({ correct }) => correct).length
   return (
     <div className="foot">
       <section className="today">
         <button type="button" className="today-play" onClick={onDaily}>
           <span className="today-date">{dateText(today, lang, { day: 'numeric', month: 'long' })}</span>
-          <b>{t.daily.title}</b>
-          <span className={daily ? 'today-text started' : 'today-text'}>{over ? t.daily.done(right, results.length) : daily ? t.daily.resume : t.daily.text}</span>
+          <b>
+            {t.daily.title}
+            {!started && <ArrowRight />}
+          </b>
+          <span className={daily ? 'today-text started' : 'today-text'}>
+            {over ? t.daily.done(right, results.length) : daily ? t.daily.resume : t.daily.text}
+            {started && <ArrowRight />}
+          </span>
           <DaySquares results={results} length={10} started={!!daily} />
-          <ArrowRight />
         </button>
         <button type="button" className="today-archive" onClick={onArchive}>
           <CalendarDays />
