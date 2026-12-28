@@ -1,4 +1,3 @@
-import NumberFlow from '@number-flow/react'
 import { CalendarDays, Check, Dumbbell, LayoutGrid, RotateCcw, Share2, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Lang } from '../data/countries'
@@ -9,6 +8,7 @@ import { isLate, squares, type Daily } from '../lib/daily'
 import type { Game } from '../lib/game'
 import { questionOf } from '../lib/question'
 import { Duel, SendChallenge } from './Challenge'
+import { Counter } from './Counter'
 import { MissedList } from './MissedList'
 
 interface Props {
@@ -51,7 +51,7 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome, onA
     <section className="panel narrow results">
       <h1>{title}</h1>
       <p className="final">
-        <NumberFlow value={score} locales={lang} />
+        <Counter value={score} lang={lang} />
         <span>{t.score}</span>
         {isRecord && (
           <mark>

@@ -1,7 +1,8 @@
 import { ChartNoAxesColumn, Flag, Landmark, LayoutGrid, Users, type LucideIcon } from 'lucide-react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
-import type { Theme } from '../lib/theme'
+import type { ThemeState } from '../lib/theme'
+import { Language } from './Language'
 import { Settings } from './Settings'
 
 export type Tab = 'flags' | 'capitals' | 'more' | 'rooms' | 'stats'
@@ -19,19 +20,13 @@ interface Props {
   tab: Tab | null
   /** In a lobby, where the clock doesn't wait. */
   hideTabs: boolean
-  theme: Theme
-  onTheme: () => void
+  appearance: ThemeState
   onLang: (lang: Lang) => void
   onHome: () => void
   onTab: (tab: Tab) => void
 }
 
-const LANGS: { code: Lang; label: string; name: string }[] = [
-  { code: 'en', label: 'EN', name: 'English' },
-  { code: 'sl', label: 'SL', name: 'Slovenščina' },
-]
-
-export function Header({ t, lang, tab, hideTabs, theme, onTheme, onLang, onHome, onTab }: Props) {
+export function Header({ t, lang, tab, hideTabs, appearance, onLang, onHome, onTab }: Props) {
   return (
     <header className="header">
       <button type="button" className="wordmark" aria-label={t.toHome} onClick={onHome}>
@@ -47,22 +42,8 @@ export function Header({ t, lang, tab, hideTabs, theme, onTheme, onLang, onHome,
           ))}
         </nav>
       )}
-      <Settings t={t} lang={lang} theme={theme} onTheme={onTheme} inRoom={hideTabs} />
-      <div className="langs" role="group" aria-label={t.language}>
-        {LANGS.map(({ code, label, name }) => (
-          <button
-            key={code}
-            type="button"
-            lang={code}
-            title={name}
-            aria-label={name}
-            aria-pressed={lang === code}
-            onClick={() => onLang(code)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Settings t={t} lang={lang} appearance={appearance} inRoom={hideTabs} />
+      <Language t={t} lang={lang} onLang={onLang} />
     </header>
   )
 }

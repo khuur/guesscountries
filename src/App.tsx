@@ -100,7 +100,8 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   const [challenge, setChallenge] = useState<Challenge | null>(
     received === 'broken' || savedVersus ? null : received,
   )
-  const [theme, switchTheme] = useTheme()
+  const appearance = useTheme()
+  const { theme } = appearance
   const newVersion = useNewVersion()
   const versus = useVersus(savedVersus, game, dispatch)
   const { stats, addOutcome, reset } = useStats(game)
@@ -493,8 +494,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           lang={lang}
           tab={form || versus.active ? null : tab}
           hideTabs={versus.active}
-          theme={theme}
-          onTheme={switchTheme}
+          appearance={appearance}
           onLang={setLang}
           onHome={goHome}
           onTab={show}

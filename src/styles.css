@@ -175,11 +175,20 @@ main { padding-block: var(--s5) var(--s7); }
 @media (hover: hover) { .tabs button:hover { color: var(--on-band); } }
 .tabs button[aria-current] { color: var(--on-band); font-weight: 700; }
 .tabs button[aria-current]::after { background: var(--yellow); }
+.gear, .lang { flex: none; }
 .gear { margin-left: auto; }
-.langs { display: flex; margin-left: calc(-1 * var(--s5)); }
-.langs button { min-width: 40px; padding-inline: var(--s1); color: var(--band-soft); font-size: 0.9375rem; }
-.langs button[aria-pressed='true'] { color: var(--yellow); font-weight: 800; }
-@media (hover: hover) { .header .icon-button:hover { background: rgb(255 255 255 / 0.14); } }
+.lang { gap: 0.375rem; margin-left: calc(-1 * var(--s5)); padding-inline: var(--s3); background: rgb(255 255 255 / 0.14); font-size: 0.9375rem; font-weight: 700; }
+.lang > :last-child { width: 1em; height: 1em; transition: transform 0.2s; }
+.lang[data-state='open'] > :last-child { transform: rotate(180deg); }
+@media (hover: hover) {
+  .header .icon-button:hover { background: rgb(255 255 255 / 0.14); }
+  .lang:hover { background: rgb(255 255 255 / 0.24); }
+}
+/* What a button opens below it. */
+.menu { z-index: 12; min-width: 11rem; padding: var(--s1); border-radius: var(--round); background: var(--panel); box-shadow: 0 6px 24px rgb(0 0 0 / 0.28); animation: appear 0.15s; }
+.menu [role='menuitemradio'] { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 48px; padding: var(--s2) var(--s3); cursor: pointer; user-select: none; }
+.menu [data-highlighted] { outline: none; background: var(--tint); }
+.menu [data-state='checked'] { color: var(--accent); font-weight: 700; }
 
 .panel { position: relative; }
 .narrow { max-width: 46rem; margin-inline: auto; }
@@ -652,6 +661,12 @@ number-flow-react { --number-flow-mask-height: 0.08em; line-height: 1; }
 .transfer :is(.ticket, .secondary, .notice) { margin-top: var(--s3); }
 .transfer form .secondary { margin: 0; }
 .transfer .big-code { font-size: 2.75rem; }
+.switches { border-top: 1px solid var(--line); }
+.switch { width: 100%; min-height: 56px; justify-content: space-between; padding: 0; border-bottom: 1px solid var(--line); }
+.switch i { position: relative; width: 3rem; height: 1.75rem; border-radius: var(--round); background: var(--faint); transition: background-color 0.15s; }
+.switch i::after { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 1.375rem; border-radius: 1px; background: var(--panel); transition: transform 0.15s; }
+.switch[aria-checked='true'] i { background: var(--accent); }
+.switch[aria-checked='true'] i::after { transform: translateX(1.25rem); }
 .settings .help { margin-top: 0; }
 .settings .help + .secondary { margin-top: var(--s3); }
 .results > h2, .stats > h2 { margin-top: var(--s7); }
@@ -1004,14 +1019,13 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .on-map .stage-text { min-height: 7rem; }
 }
 
-/* The tabs at the bottom, where the thumb is. */
-@media (max-width: 48rem) {
+/* The tabs at the bottom, where the thumb is; also on tablets, where they don't fit next to the title. */
+@media (max-width: 57.5rem) {
   .app:has(.tabs), body:has(.tabs) { --bar: calc(3.75rem + env(safe-area-inset-bottom)); }
   .header { padding-block: var(--s3); }
   main { padding-block: var(--s5) calc(var(--bar) + var(--s6)); }
   main:has(> .home) { padding-top: var(--s2); }
-  .langs { margin-left: calc(-1 * var(--s2)); }
-  .gear { margin-right: calc(-1 * var(--s2)); }
+  .lang { margin-left: calc(-1 * var(--s2)); }
   .tabs {
     position: fixed;
     z-index: 8;
@@ -1046,6 +1060,8 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .fields { gap: 0; border-top: 1px solid var(--line); }
   .fields > .field, .fields > div:not(.fold) { padding-block: var(--s4); border-bottom: 1px solid var(--line); }
   .fields > div:not(.fold) > .fold { border: 0; }
+  .fields > div.switches:not(.fold) { padding-block: 0; border-top: 0; }
+  .switch:last-child { border: 0; }
   .setup { gap: var(--s5); }
   /* A narrow line at the top, where it can be seen at once. */
   .home { gap: var(--s5); }
@@ -1077,15 +1093,20 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .days button { grid-template-columns: 2.75rem minmax(0, 1fr) auto 5rem; gap: var(--s3); }
 }
 
+/* The title, the settings and the language in one line */
+@media (max-width: 28rem) {
+  .header { gap: var(--s2); }
+  .wordmark { font-size: 1.625rem; }
+  .lang { margin-left: 0; padding-inline: var(--s2); }
+}
+
 /* The smallest phones */
 @media (max-width: 22.5rem) {
-  .header { gap: var(--s2); }
+  .settings .segments .lucide { display: none; }
   .wordmark { font-size: 1.5rem; }
   .wordmark::before { display: none; }
   .hero .stage { width: 7.75rem; height: 7.5rem; }
   .gear { flex: none; }
-  .langs { margin-left: 0; }
-  .langs button { min-width: 36px; padding-inline: 0; }
   .order button { gap: var(--s2); }
   .order i { width: 1.5rem; height: 1.5rem; font-size: 1rem; }
   .order img { width: 32px; height: 24px; }
@@ -1293,6 +1314,5 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
 
 @keyframes zoom { from { transform: scale(0.5); transform-origin: 20% 0; opacity: 0; } }
 
-@media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation: none !important; transition: none !important; }
-}
+/* Turned off in the settings, or by the device. See lib/options.ts. */
+[data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; }

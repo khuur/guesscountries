@@ -7,9 +7,11 @@ import { App } from './App'
 import { reloadWhenFilesAreGone } from './lib/version'
 import { followViewport } from './lib/viewport'
 import { waitForInstall } from './lib/install'
+import { followOptions } from './lib/options'
 import { unlockSound } from './lib/sound'
 
 followViewport()
+followOptions()
 reloadWhenFilesAreGone()
 waitForInstall()
 unlockSound()

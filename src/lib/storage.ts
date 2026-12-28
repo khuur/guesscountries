@@ -4,7 +4,7 @@ import { BADGES, type Badge } from './badges'
 import { checkArchive, checkDaily, type Archive, type Daily } from './daily'
 import type { Options } from './options'
 import { NO_STATS, type Stats } from './stats'
-import type { Theme } from './theme'
+import type { ThemeChoice } from './theme'
 
 export type Bests = Record<string, number>
 
@@ -109,17 +109,18 @@ export function loadBadges(): Badge[] | null {
 }
 export const saveBadges = (badges: Badge[]) => write(local, 'badges', badges)
 
-/** Null until the player chooses. The page follows the device then. */
-export function loadTheme(): Theme | null {
+/** Like the device, until the player chooses. */
+export function loadTheme(): ThemeChoice {
   const saved = read(local, 'theme')
-  return saved === 'light' || saved === 'dark' ? saved : null
+  return saved === 'light' || saved === 'dark' ? saved : 'system'
 }
-export const saveTheme = (theme: Theme) => write(local, 'theme', theme)
+export const saveTheme = (theme: ThemeChoice) => write(local, 'theme', theme === 'system' ? null : theme)
 
-/** Both are on until the player turns them off. */
-export function loadOptions(): Options {
+/** Only what the player has changed. */
+export function loadOptions(): Partial<Options> {
   const saved = read(local, 'options')
-  const { sound, vibration } = isObject(saved) ? saved : {}
-  return { sound: sound !== false, vibration: vibration !== false }
+  if (!isObject(saved)) return {}
+  const names = ['sound', 'vibration', 'animations', 'confetti'] as const
+  return Object.fromEntries(names.filter((name) => typeof saved[name] === 'boolean').map((name) => [name, saved[name]]))
 }
-export const saveOptions = (options: Options) => write(local, 'options', options)
+export const saveOptions = (options: Partial<Options>) => write(local, 'options', options)

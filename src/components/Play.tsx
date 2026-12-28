@@ -1,4 +1,3 @@
-import NumberFlow from '@number-flow/react'
 import { Check, ChevronRight, Clock, Flame, SkipForward, Tv, X } from 'lucide-react'
 import {
   lazy,
@@ -51,6 +50,7 @@ import type { Standing } from '../lib/standings'
 import { PIECES } from '../lib/veil'
 import { useShortView } from '../lib/viewport'
 import { Bunting } from './Bunting'
+import { Counter } from './Counter'
 import { FlagStage } from './FlagStage'
 import { International } from './Names'
 import { HINT_ICONS } from './Icon'
@@ -438,7 +438,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
           <div>
             <dt>{t.score}</dt>
             <dd>
-              <NumberFlow value={game.score} locales={lang} />
+              <Counter value={game.score} lang={lang} />
             </dd>
           </div>
           {rules !== 'versus' && (

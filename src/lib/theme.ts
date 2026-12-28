@@ -2,12 +2,20 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { loadTheme, saveTheme } from './storage'
 
 export type Theme = 'light' | 'dark'
+export type ThemeChoice = 'system' | Theme
 
 const system = () => matchMedia('(prefers-color-scheme: dark)')
 
-/** Like the device, until the player chooses. */
-export function useTheme(): [Theme, () => void] {
-  const [chosen, setChosen] = useState<Theme | null>(loadTheme)
+export interface ThemeState {
+  /** What is on the screen. */
+  theme: Theme
+  choice: ThemeChoice
+  choose: (choice: ThemeChoice) => void
+}
+
+/** Light or dark, or whatever the device has at the moment. */
+export function useTheme(): ThemeState {
+  const [choice, setChoice] = useState(loadTheme)
   const [dark, setDark] = useState(() => system().matches)
   useEffect(() => {
     const query = system()
@@ -16,15 +24,14 @@ export function useTheme(): [Theme, () => void] {
     return () => query.removeEventListener('change', update)
   }, [])
 
-  const theme: Theme = chosen ?? (dark ? 'dark' : 'light')
-  return [
-    theme,
-    () => {
-      const next = theme === 'dark' ? 'light' : 'dark'
-      setChosen(next)
+  return {
+    theme: choice !== 'system' ? choice : dark ? 'dark' : 'light',
+    choice,
+    choose: (next) => {
+      setChoice(next)
       saveTheme(next)
     },
-  ]
+  }
 }
 
 /** Every section of the site has its own colour, see the top of styles.css. The bar of the phone gets it too. */

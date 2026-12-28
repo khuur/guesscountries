@@ -1,41 +1,31 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Check, Copy, Download, Settings as Gear, X } from 'lucide-react'
+import { Check, Copy, Download, Monitor, Moon, Settings as Gear, Sun, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import { useInstall } from '../lib/install'
+import { celebrate } from '../lib/celebrate'
 import { setOptions, useOptions } from '../lib/options'
 import { canVibrate, feel, play } from '../lib/sound'
-import type { Theme } from '../lib/theme'
+import type { ThemeChoice, ThemeState } from '../lib/theme'
 import { bringHere, takeAway, type TransferError } from '../lib/transfer'
 import { Choice } from './Choice'
+import { Switch } from './Switch'
 import { Version } from './Version'
 
 interface Props {
   t: Strings
   lang: Lang
-  theme: Theme
-  onTheme: () => void
+  appearance: ThemeState
   /** In a room the page can't be loaded again, so the statistics stay where they are. */
   inRoom: boolean
 }
 
 /** The button in the header with everything that is about this device. */
-export function Settings({ t, lang, theme, onTheme, inRoom }: Props) {
-  const { sound, vibration } = useOptions()
+export function Settings({ t, lang, appearance, inRoom }: Props) {
+  const { sound, vibration, animations, confetti } = useOptions()
   const { way, install } = useInstall()
   const s = t.settings
-  const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
-    <Choice
-      label={label}
-      value={on ? 'on' : 'off'}
-      options={[
-        { value: 'on', label: s.on },
-        { value: 'off', label: s.off },
-      ]}
-      onChange={(value) => change(value === 'on')}
-    />
-  )
   return (
     <Dialog.Root>
       <Dialog.Trigger className="icon-button gear" aria-label={s.title} title={s.title}>
@@ -46,18 +36,46 @@ export function Settings({ t, lang, theme, onTheme, inRoom }: Props) {
         <Dialog.Content className="dialog settings" aria-describedby={undefined}>
           <Dialog.Title>{s.title}</Dialog.Title>
           <div className="fields">
-            {toggle(s.sound, sound, (on) => {
-              setOptions({ sound: on })
-              play('right')
-            })}
-            {canVibrate() &&
-              toggle(s.vibration, vibration, (on) => {
-                setOptions({ vibration: on })
-                feel('right')
-              })}
-            {toggle(s.dark, theme === 'dark', (on) => {
-              if (on !== (theme === 'dark')) onTheme()
-            })}
+            <Choice<ThemeChoice>
+              label={s.look}
+              value={appearance.choice}
+              options={[
+                { value: 'system', label: s.looks.system, icon: <Monitor /> },
+                { value: 'light', label: s.looks.light, icon: <Sun /> },
+                { value: 'dark', label: s.looks.dark, icon: <Moon /> },
+              ]}
+              onChange={appearance.choose}
+            />
+            {/* What is turned on shows itself at once. */}
+            <div className="switches">
+              <Switch
+                label={s.sound}
+                on={sound}
+                onChange={(on) => {
+                  setOptions({ sound: on })
+                  play('right')
+                }}
+              />
+              {canVibrate() && (
+                <Switch
+                  label={s.vibration}
+                  on={vibration}
+                  onChange={(on) => {
+                    setOptions({ vibration: on })
+                    feel('right')
+                  }}
+                />
+              )}
+              <Switch label={s.animations} on={animations} onChange={(on) => setOptions({ animations: on })} />
+              <Switch
+                label={s.confetti}
+                on={confetti}
+                onChange={(on) => {
+                  setOptions({ confetti: on })
+                  void celebrate()
+                }}
+              />
+            </div>
             {way && (
               <div className="field">
                 <h2>{s.install}</h2>

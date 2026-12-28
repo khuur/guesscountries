@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { flagUrl, isCutOut, ratioOf } from '../data/flags'
+import { currentOptions } from '../lib/options'
 import { gridOf, openingOrder } from '../lib/veil'
 
 /** How long one square takes to go. */
@@ -31,7 +32,6 @@ export function Veil({ code, pieces, revealed }: Props) {
   useLayoutEffect(() => {
     const element = canvas.current!
     const context = element.getContext('2d')!
-    const calm = matchMedia('(prefers-reduced-motion: reduce)')
     // Slightly different purples, so it looks like a mosaic. Almost no flag has any.
     const covers = turns.map((turn) => {
       const tone = ((turn * 7919) % 97) / 97
@@ -42,7 +42,7 @@ export function Veil({ code, pieces, revealed }: Props) {
     function draw(now: number) {
       frame = 0
       const { width, height } = element
-      const still = calm.matches
+      const still = !currentOptions().animations
       const line = Math.max(1, Math.round(width / 500))
       let moving = false
       context.clearRect(0, 0, width, height)
