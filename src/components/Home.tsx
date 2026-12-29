@@ -1,16 +1,29 @@
-import { ArrowRight, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
 import { formatNumber, type Strings } from '../i18n'
 import { newDeck } from '../lib/deck'
-import { canPin, MORE_QUIZZES, regionKey, RULES, withQuiz, type Setup } from '../lib/setup'
+import {
+  ANSWERS,
+  canPin,
+  hasRounds,
+  LENGTHS,
+  MORE_QUIZZES,
+  regionKey,
+  RULES,
+  tidy,
+  withQuiz,
+  type Answer,
+  type Length,
+  type Quiz,
+  type Setup,
+} from '../lib/setup'
 import { loadKnown, saveKnown } from '../lib/storage'
+import { Choice } from './Choice'
 import { HowToDialog } from './Dialogs'
-import { QUIZ_ICONS, RULE_ICONS } from './Icon'
-import { SetupFields } from './SetupFields'
-import { Tick } from './Tick'
-import { Hills, Wave } from './Wave'
-import { Masts } from './WavingFlag'
+import { QUIZ_ICONS } from './Icon'
+import { Hills, PixelChevron, PixelMap, TicketButton } from './Pixel'
+import { RegionPicker } from './RegionPicker'
+import { WavingFlag } from './WavingFlag'
 
 interface Props {
   t: Strings
@@ -18,126 +31,101 @@ interface Props {
   setup: Setup
   best: number | undefined
   notice: string | null
-  /** Under the "More games" tab the player also chooses what to guess. */
-  chooseQuiz: boolean
-  /** The daily challenge and the other ways to play. */
+  /** The daily challenge, right under the hills. */
   children: ReactNode
+  /** Which version is open, in the corner at the bottom. */
+  version: ReactNode
   onSetup: (setup: Setup) => void
   onStart: () => void
-  onRooms: () => void
 }
 
-export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSetup, onStart, onRooms }: Props) {
+/** Games with friends start in the rooms, so here are only the games alone. */
+const ALONE = RULES.filter((rules) => rules !== 'versus')
+
+export function Home({ t, lang, setup, best, notice, children, version, onSetup, onStart }: Props) {
   // The flags change only when the chosen continents do.
   const flags = useMemo(() => newDeck(setup).slice(0, 3), [setup.quiz, regionKey(setup.regions)])
   const [helping, setHelping] = useState(false)
-  const friends = setup.rules === 'versus'
-
   const help = canPin(setup.quiz) ? setup.answer : setup.quiz
 
-  /** Typing, pinning and each of the other games are explained once. With friends the lobby shows the instructions anyway. */
+  /** Typing, pinning and each of the other games are explained once. */
   function start() {
-    if (friends || loadKnown().includes(help)) onStart()
+    if (loadKnown().includes(help)) onStart()
     else setHelping(true)
   }
 
   return (
     <div className="home">
       <section className="hero">
-        <div className="hero-inside">
-          <div className="hero-text">
-            <h1>{t.homeTitle[setup.quiz]}</h1>
-            <button type="button" className="text-link" onClick={() => setHelping(true)}>
-              {t.howTo.title}
-            </button>
-          </div>
+        <div className="hero-art" aria-hidden="true">
+          <PixelMap />
           <Masts codes={flags} />
+        </div>
+        <div className="hero-text">
+          <h1>{t.homeTitle[setup.quiz]}</h1>
+          <button type="button" className="text-link" onClick={() => setHelping(true)}>
+            {t.howTo.title}
+          </button>
         </div>
         <Hills />
       </section>
-      <Wave className="hill-last" />
-      <section className="setup">
-        <div className="modes">
-          {notice && (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          )}
-          {chooseQuiz && (
-            <div className="field">
-              {/* Only about the chosen one, so there is less to read. */}
-              <h2>
-                {t.chooseQuiz} <small>{t.quiz[setup.quiz].text}</small>
-              </h2>
-              <div className="rules quizzes" role="group" aria-label={t.chooseQuiz}>
-                {MORE_QUIZZES.map((quiz) => {
-                  const Icon = QUIZ_ICONS[quiz]
-                  return (
-                    <button
-                      key={quiz}
-                      type="button"
-                      aria-pressed={setup.quiz === quiz}
-                      onClick={() => onSetup(withQuiz(setup, quiz))}
-                    >
-                      <Icon />
-                      <b>{t.quiz[quiz].name}</b>
-                      <Tick on={setup.quiz === quiz} />
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-          <div className="field">
-            <h2>
-              {t.game} <small>{t.rules[setup.rules].text}</small>
-            </h2>
-            <div className="rules" role="group" aria-label={t.game}>
-              {RULES.map((rules) => {
-                const Icon = RULE_ICONS[rules]
-                return (
-                  <button
-                    key={rules}
-                    type="button"
-                    aria-pressed={setup.rules === rules}
-                    onClick={() => onSetup({ ...setup, rules })}
-                  >
-                    <Icon />
-                    <b>{t.rules[rules].name}</b>
-                    <Tick on={setup.rules === rules} />
-                  </button>
-                )
-              })}
-            </div>
+      <div className="home-body">
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
+        {children}
+        <QuizChips t={t} setup={setup} onSetup={onSetup} />
+        <div className="rules-row">
+          <div className="rules" role="group" aria-label={t.game}>
+            {ALONE.map((rules) => (
+              <button
+                key={rules}
+                type="button"
+                className="px"
+                aria-pressed={setup.rules === rules}
+                title={t.rules[rules].text}
+                onClick={() => onSetup({ ...setup, rules })}
+              >
+                {t.rules[rules].name}
+              </button>
+            ))}
           </div>
+          <RegionPicker t={t} setup={setup} onSetup={onSetup} />
         </div>
-        <Wave className="to-choices" />
-        <div className="choices">
-          <div className="fields">
-            <SetupFields t={t} setup={setup} onSetup={onSetup} />
-          </div>
+        <div className="last-row">
+          {canPin(setup.quiz) && (
+            <Choice<Answer>
+              label={t.how}
+              wrap
+              value={setup.answer}
+              options={ANSWERS.map((value) => ({ value, label: t.answer[value] }))}
+              onChange={(answer) => onSetup(tidy({ ...setup, answer }))}
+            />
+          )}
+          {hasRounds(setup.rules) && (
+            <Choice<Length>
+              label={t.length}
+              wrap
+              value={setup.length}
+              options={LENGTHS.map((value) => ({ value, label: value === 'all' ? t.all : String(value) }))}
+              onChange={(length) => onSetup({ ...setup, length })}
+            />
+          )}
           <div className="go">
-            {!friends && best !== undefined && (
+            {best !== undefined && (
               <p className="best">
                 {t.best} <b>{formatNumber(best, lang)}</b>
               </p>
             )}
-            <button type="button" className="primary large" onClick={start}>
-              {friends && <UserPlus />}
-              {friends ? t.startVersus : t.start}
-              {!friends && <ArrowRight />}
-            </button>
-            {friends && (
-              <button type="button" className="secondary large" onClick={onRooms}>
-                <Users />
-                {t.openRooms}
-              </button>
-            )}
+            <TicketButton className="large" onClick={start}>
+              {t.start}
+            </TicketButton>
           </div>
         </div>
-      </section>
-      <Wave className="to-foot" />
-      {children}
+        {version}
+      </div>
       <HowToDialog
         t={t}
         setup={setup}
@@ -150,5 +138,67 @@ export function Home({ t, lang, setup, best, notice, chooseQuiz, children, onSet
         }}
       />
     </div>
+  )
+}
+
+/** Flags and capitals have a chip each. All the other games are behind the third one, which then carries the chosen name. */
+function QuizChips({ t, setup, onSetup }: { t: Strings; setup: Setup; onSetup: (setup: Setup) => void }) {
+  const more = MORE_QUIZZES.includes(setup.quiz)
+  const [open, setOpen] = useState(false)
+  const choose = (quiz: Quiz) => {
+    onSetup(withQuiz(setup, quiz))
+    setOpen(false)
+  }
+  return (
+    <div className="quiz-pick">
+      <div className="chips" role="group" aria-label={t.chooseQuiz}>
+        {(['flags', 'capitals'] as const).map((quiz) => (
+          <button key={quiz} type="button" aria-pressed={setup.quiz === quiz} onClick={() => choose(quiz)}>
+            {t.quiz[quiz].name}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="more-games"
+          aria-pressed={more}
+          aria-expanded={open}
+          aria-controls="more-games"
+          onClick={() => setOpen(!open)}
+        >
+          {more ? t.quiz[setup.quiz].name : t.tabs.more}
+          <PixelChevron />
+        </button>
+      </div>
+      {open && (
+        <ul id="more-games" className="game-list">
+          {MORE_QUIZZES.map((quiz) => {
+            const Icon = QUIZ_ICONS[quiz]
+            return (
+              <li key={quiz}>
+                <button type="button" className="px" aria-pressed={setup.quiz === quiz} onClick={() => choose(quiz)}>
+                  <Icon />
+                  <b>{t.quiz[quiz].name}</b>
+                  <span>{t.quiz[quiz].text}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Up to three flags on their poles behind the hills, waving a little and bobbing in turn: the first is the big one in the middle. */
+function Masts({ codes }: { codes: string[] }) {
+  const places = ['main', 'left', 'right']
+  return (
+    <>
+      {codes.slice(0, 3).map((code, i) => (
+        <div key={places[i]} className={`mast ${places[i]}`}>
+          <WavingFlag key={code} code={code} moving />
+        </div>
+      ))}
+    </>
   )
 }

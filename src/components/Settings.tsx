@@ -28,7 +28,7 @@ export function Settings({ t, lang, appearance, inRoom }: Props) {
   const s = t.settings
   return (
     <Dialog.Root>
-      <Dialog.Trigger className="icon-button gear" aria-label={s.title} title={s.title}>
+      <Dialog.Trigger className="icon-button gear px" aria-label={s.title} title={s.title}>
         <Gear />
       </Dialog.Trigger>
       <Dialog.Portal>

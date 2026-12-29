@@ -1,5 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronDown, Globe } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 
@@ -16,10 +16,8 @@ interface Props {
 export function Language({ t, lang, onLang }: Props) {
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger className="lang" aria-label={`${t.language}: ${LANGS[lang]}`} title={t.language}>
-        <Globe />
+      <Menu.Trigger className="lang px" aria-label={`${t.language}: ${LANGS[lang]}`} title={t.language}>
         {lang.toUpperCase()}
-        <ChevronDown />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="menu" align="end" sideOffset={6} collisionPadding={8}>

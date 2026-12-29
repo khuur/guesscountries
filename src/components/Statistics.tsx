@@ -1,5 +1,5 @@
 import { Dumbbell, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
 import { describeRegions, formatNumber, type Strings } from '../i18n'
 import { poolOf } from '../lib/deck'
@@ -25,6 +25,8 @@ interface Props {
   setup: Setup
   onPractise: (codes: string[], quiz: AlbumTopic) => void
   onReset: () => void
+  /** Learning and flash cards, at the top. */
+  practice: ReactNode
 }
 
 const HARDEST = 6
@@ -34,7 +36,7 @@ type Part = 'overview' | 'album' | 'badges'
 const PARTS: Part[] = ['overview', 'album', 'badges']
 const ALBUMS: AlbumTopic[] = ['flags', 'capitals', 'shapes', 'neighbours']
 
-export function Statistics({ t, lang, stats, bests, badges, progress, setup: chosen, onPractise, onReset }: Props) {
+export function Statistics({ t, lang, stats, bests, badges, progress, setup: chosen, onPractise, onReset, practice }: Props) {
   const [part, setPart] = useState<Part>('overview')
   const [quiz, setQuiz] = useState<AlbumTopic>(ALBUMS.find((album) => album === topicOf(chosen)) ?? 'flags')
   const [where, setWhere] = useState<'world' | Region>(chosen.regions.length === 1 ? chosen.regions[0]! : 'world')
@@ -163,7 +165,8 @@ export function Statistics({ t, lang, stats, bests, badges, progress, setup: cho
 
   return (
     <section className="panel narrow stats">
-      <h1>{t.stats.title}</h1>
+      <h1>{t.tabs.me}</h1>
+      {practice}
       <div className="parts" role="tablist">
         {PARTS.map((value) => (
           <button key={value} type="button" role="tab" aria-selected={part === value} onClick={() => setPart(value)}>

@@ -54,16 +54,3 @@ export function WavingFlag({ code, moving = false }: { code: string; moving?: bo
   )
 }
 
-/** Up to three flags on their poles behind the hills: the first is the big one in the middle. */
-export function Masts({ codes }: { codes: string[] }) {
-  const places = ['main', 'left', 'right']
-  return (
-    <div className="masts" aria-hidden="true">
-      {codes.slice(0, 3).map((code, i) => (
-        <div key={places[i]} className={`mast ${places[i]}`}>
-          <WavingFlag key={code} code={code} moving />
-        </div>
-      ))}
-    </div>
-  )
-}

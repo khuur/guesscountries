@@ -1,6 +1,6 @@
 import { CircleCheckBig, Maximize, Tv } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import logo from '../assets/logo-dark.svg'
+import { Logo } from './Pixel'
 import { countryByCode, nameOf, type Lang } from '../data/countries'
 import { describeNumber, describeSetup, formatNumber, type Strings } from '../i18n'
 import { useWatch } from '../lib/api'
@@ -47,7 +47,9 @@ export function BigScreen({ t, lang, code }: Props) {
   return (
     <div className="tv">
       <header>
-        <img className="wordmark" src={logo} alt={t.title} />
+        <h1 className="wordmark" aria-label={t.title}>
+          <Logo />
+        </h1>
         <p>
           {location.host} · {t.versus.code}: <b>{code}</b>
         </p>
