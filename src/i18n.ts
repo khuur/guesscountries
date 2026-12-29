@@ -20,7 +20,7 @@ const en = {
   title: 'Zastavice',
   description: 'Guess countries by their flags, capitals and shapes.',
   toHome: 'Zastavice, first page',
-  tabs: { play: 'Play', rooms: 'Rooms', me: 'Me', flags: 'Flags', capitals: 'Capitals', more: 'More games' },
+  tabs: { play: 'Play', rooms: 'Rooms', me: 'Profile', flags: 'Flags', capitals: 'Capitals', more: 'More games' },
   language: 'Language',
   cancel: 'Cancel',
   close: 'Close',
@@ -70,6 +70,7 @@ const en = {
     territories: 'Territories',
   } satisfies Record<Region, string>,
   how: 'How you answer',
+  howPlay: 'How you play',
   answer: { type: 'Type it', pin: 'Pin on the map' } satisfies Record<Answer, string>,
   game: 'Game',
   rules: {
@@ -78,7 +79,7 @@ const en = {
     survival: { name: 'Three lives', text: 'Each mistake costs a life.' },
     versus: { name: 'With friends', text: '2 to 10 players, each on their own device.' },
   } satisfies Record<Rules, { name: string; text: string }>,
-  length: 'How many',
+  length: 'Number of questions',
   all: 'All',
   start: 'Start',
   startVersus: 'Invite friends',
@@ -241,6 +242,7 @@ const en = {
 
   daily: {
     title: 'Daily challenge',
+    stamp: 'Done',
     text: 'Ten flags, the same for everybody.',
     start: 'Play today’s flags',
     resume: 'Go on with today’s flags',
@@ -669,7 +671,7 @@ const sl: Strings = {
   title: 'Zastavice',
   description: 'Ugani države po zastavah, glavnih mestih in obrisih.',
   toHome: 'Zastavice, prva stran',
-  tabs: { play: 'Igraj', rooms: 'Sobe', me: 'Jaz', flags: 'Zastave', capitals: 'Glavna mesta', more: 'Več iger' },
+  tabs: { play: 'Igraj', rooms: 'Sobe', me: 'Profil', flags: 'Zastave', capitals: 'Glavna mesta', more: 'Več iger' },
   language: 'Jezik',
   cancel: 'Prekliči',
   close: 'Zapri',
@@ -719,6 +721,7 @@ const sl: Strings = {
     territories: 'Ozemlja',
   },
   how: 'Kako odgovarjaš',
+  howPlay: 'Kako igraš',
   answer: { type: 'S tipkanjem', pin: 'Na zemljevidu' },
   game: 'Igra',
   rules: {
@@ -727,7 +730,7 @@ const sl: Strings = {
     survival: { name: 'Tri življenja', text: 'Vsaka napaka stane življenje.' },
     versus: { name: 'S prijatelji', text: 'Od 2 do 10 igralcev, vsak na svoji napravi.' },
   },
-  length: 'Koliko',
+  length: 'Število vprašanj',
   all: 'Vse',
   start: 'Začni',
   startVersus: 'Povabi prijatelje',
@@ -887,6 +890,7 @@ const sl: Strings = {
 
   daily: {
     title: 'Dnevni izziv',
+    stamp: 'Opravljeno',
     text: 'Deset zastav, za vse enakih.',
     start: 'Igraj današnje zastave',
     resume: 'Nadaljuj današnje zastave',

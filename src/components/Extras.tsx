@@ -4,6 +4,7 @@ import { flagUrl } from '../data/flags'
 import { dateText, type Strings } from '../i18n'
 import type { Daily } from '../lib/daily'
 import { DaySquares } from './Archive'
+import { Postmark } from './Pixel'
 
 interface DailyProps {
   t: Strings
@@ -35,6 +36,7 @@ export function DailyTicket({ t, lang, today, daily, onDaily, onArchive }: Daily
           </span>
           <DaySquares results={results} length={10} started={!!daily} />
         </button>
+        {over && <Postmark label={t.daily.stamp} date={dateText(today, lang, { day: 'numeric', month: 'numeric' })} />}
         <p className="today-date" aria-hidden="true">
           <b>{day}</b>
           <b>{month}</b>

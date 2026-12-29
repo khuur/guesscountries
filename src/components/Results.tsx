@@ -10,6 +10,8 @@ import { questionOf } from '../lib/question'
 import { Duel, SendChallenge } from './Challenge'
 import { Counter } from './Counter'
 import { MissedList } from './MissedList'
+import { DaySquares } from './Archive'
+import { Postmark } from './Pixel'
 
 interface Props {
   t: Strings
@@ -161,11 +163,20 @@ function DailyResult({ t, lang, game, date, run }: DailyProps) {
   }
 
   return (
-    <div className="ticket daily">
+    <div className="daily-card">
+      <Postmark label={t.daily.stamp} date={dateText(date, lang, { day: 'numeric', month: 'numeric' })} />
       <h2>
         <CalendarDays /> {t.daily.title}
       </h2>
-      <p className="share-text">{text}</p>
+      <p className="daily-day">{day}</p>
+      <p className="daily-score">
+        <b>
+          {right}
+          <small>/{game.deck.length}</small>
+        </b>
+        <span>{formatNumber(game.score, lang)} {t.score.toLowerCase()}</span>
+      </p>
+      <DaySquares results={game.results} length={game.deck.length} />
       <p className="help">{t.daily.legend}</p>
       <p>
         {run === null ? (

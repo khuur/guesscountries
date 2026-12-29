@@ -1,33 +1,18 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
-import { formatNumber, type Strings } from '../i18n'
+import { type Strings } from '../i18n'
 import { newDeck } from '../lib/deck'
-import {
-  ANSWERS,
-  canPin,
-  hasRounds,
-  LENGTHS,
-  MORE_QUIZZES,
-  regionKey,
-  RULES,
-  tidy,
-  withQuiz,
-  type Answer,
-  type Length,
-  type Quiz,
-  type Setup,
-} from '../lib/setup'
-import { loadKnown, saveKnown } from '../lib/storage'
-import { Choice } from './Choice'
-import { HowToDialog } from './Dialogs'
+import { MORE_QUIZZES, regionKey, withQuiz, type Quiz, type Setup } from '../lib/setup'
+import { GameOptions, useHowTo } from './GameOptions'
 import { QUIZ_ICONS } from './Icon'
-import { Hills, PixelChevron, PixelMap, TicketButton } from './Pixel'
-import { RegionPicker } from './RegionPicker'
+import { Flag } from './Flag'
+import { Hills, Passport, PixelArrow, PixelMap } from './Pixel'
 import { WavingFlag } from './WavingFlag'
 
 interface Props {
   t: Strings
   lang: Lang
+  /** Always flags or capitals: the other games have a page of their own. */
   setup: Setup
   best: number | undefined
   notice: string | null
@@ -37,23 +22,16 @@ interface Props {
   version: ReactNode
   onSetup: (setup: Setup) => void
   onStart: () => void
+  /** To the profile, from the banner at the bottom. */
+  onProfile: () => void
+  /** To the rooms, from the banner next to it. */
+  onRooms: () => void
 }
 
-/** Games with friends start in the rooms, so here are only the games alone. */
-const ALONE = RULES.filter((rules) => rules !== 'versus')
-
-export function Home({ t, lang, setup, best, notice, children, version, onSetup, onStart }: Props) {
+export function Home({ t, lang, setup, best, notice, children, version, onSetup, onStart, onProfile, onRooms }: Props) {
   // The flags change only when the chosen continents do.
   const flags = useMemo(() => newDeck(setup).slice(0, 3), [setup.quiz, regionKey(setup.regions)])
-  const [helping, setHelping] = useState(false)
-  const help = canPin(setup.quiz) ? setup.answer : setup.quiz
-
-  /** Typing, pinning and each of the other games are explained once. */
-  function start() {
-    if (loadKnown().includes(help)) onStart()
-    else setHelping(true)
-  }
-
+  const howTo = useHowTo(t, setup, onStart)
   return (
     <div className="home">
       <section className="hero">
@@ -63,7 +41,7 @@ export function Home({ t, lang, setup, best, notice, children, version, onSetup,
         </div>
         <div className="hero-text">
           <h1>{t.homeTitle[setup.quiz]}</h1>
-          <button type="button" className="text-link" onClick={() => setHelping(true)}>
+          <button type="button" className="text-link" onClick={howTo.open}>
             {t.howTo.title}
           </button>
         </div>
@@ -76,116 +54,95 @@ export function Home({ t, lang, setup, best, notice, children, version, onSetup,
           </p>
         )}
         {children}
-        <QuizChips t={t} setup={setup} onSetup={onSetup} />
-        <div className="rules-row">
-          <div className="rules" role="group" aria-label={t.game}>
-            {ALONE.map((rules) => (
-              <button
-                key={rules}
-                type="button"
-                className="px"
-                aria-pressed={setup.rules === rules}
-                title={t.rules[rules].text}
-                onClick={() => onSetup({ ...setup, rules })}
-              >
-                {t.rules[rules].name}
-              </button>
-            ))}
-          </div>
-          <RegionPicker t={t} setup={setup} onSetup={onSetup} />
-        </div>
-        <div className="last-row">
-          {canPin(setup.quiz) && (
-            <Choice<Answer>
-              label={t.how}
-              wrap
-              value={setup.answer}
-              options={ANSWERS.map((value) => ({ value, label: t.answer[value] }))}
-              onChange={(answer) => onSetup(tidy({ ...setup, answer }))}
-            />
-          )}
-          {hasRounds(setup.rules) && (
-            <Choice<Length>
-              label={t.length}
-              wrap
-              value={setup.length}
-              options={LENGTHS.map((value) => ({ value, label: value === 'all' ? t.all : String(value) }))}
-              onChange={(length) => onSetup({ ...setup, length })}
-            />
-          )}
-          <div className="go">
-            {best !== undefined && (
-              <p className="best">
-                {t.best} <b>{formatNumber(best, lang)}</b>
-              </p>
-            )}
-            <TicketButton className="large" onClick={start}>
-              {t.start}
-            </TicketButton>
-          </div>
+        <QuizStamps t={t} setup={setup} onSetup={onSetup} />
+        <GameOptions t={t} lang={lang} setup={setup} best={best} onSetup={onSetup} onStart={onStart} />
+        <div className="banners">
+          <Banner codes={['jp', 'br']} onClick={onProfile}>
+            {t.tabs.me}
+          </Banner>
+          <Banner
+            className="friends"
+            art={
+              <>
+                <Passport />
+                <Passport />
+              </>
+            }
+            onClick={onRooms}
+          >
+            {t.rules.versus.name}
+          </Banner>
         </div>
         {version}
       </div>
-      <HowToDialog
-        t={t}
-        setup={setup}
-        open={helping}
-        onClose={() => setHelping(false)}
-        onStart={() => {
-          saveKnown([...new Set([...loadKnown(), help])])
-          setHelping(false)
-          onStart()
-        }}
-      />
+      {howTo.dialog}
     </div>
   )
 }
 
-/** Flags and capitals have a chip each. All the other games are behind the third one, which then carries the chosen name. */
-function QuizChips({ t, setup, onSetup }: { t: Strings; setup: Setup; onSetup: (setup: Setup) => void }) {
-  const more = MORE_QUIZZES.includes(setup.quiz)
-  const [open, setOpen] = useState(false)
-  const choose = (quiz: Quiz) => {
-    onSetup(withQuiz(setup, quiz))
-    setOpen(false)
-  }
-  return (
-    <div className="quiz-pick">
-      <div className="chips" role="group" aria-label={t.chooseQuiz}>
-        {(['flags', 'capitals'] as const).map((quiz) => (
-          <button key={quiz} type="button" aria-pressed={setup.quiz === quiz} onClick={() => choose(quiz)}>
-            {t.quiz[quiz].name}
-          </button>
-        ))}
+/** Every game as a postage stamp: flags and capitals big, the others smaller right under them. */
+function QuizStamps({ t, setup, onSetup }: { t: Strings; setup: Setup; onSetup: (setup: Setup) => void }) {
+  const stamp = (quiz: Quiz) => {
+    const Icon = QUIZ_ICONS[quiz]
+    return (
+      <li key={quiz}>
         <button
           type="button"
-          className="more-games"
-          aria-pressed={more}
-          aria-expanded={open}
-          aria-controls="more-games"
-          onClick={() => setOpen(!open)}
+          className="stamp"
+          aria-pressed={setup.quiz === quiz}
+          title={t.quiz[quiz].text}
+          onClick={() => onSetup(withQuiz(setup, quiz))}
         >
-          {more ? t.quiz[setup.quiz].name : t.tabs.more}
-          <PixelChevron />
+          <Icon />
+          <span>{t.quiz[quiz].name}</span>
         </button>
-      </div>
-      {open && (
-        <ul id="more-games" className="game-list">
-          {MORE_QUIZZES.map((quiz) => {
-            const Icon = QUIZ_ICONS[quiz]
-            return (
-              <li key={quiz}>
-                <button type="button" className="px" aria-pressed={setup.quiz === quiz} onClick={() => choose(quiz)}>
-                  <Icon />
-                  <b>{t.quiz[quiz].name}</b>
-                  <span>{t.quiz[quiz].text}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      </li>
+    )
+  }
+  return (
+    <div className="quiz-pick field">
+      <h2 id="quiz-title">{t.chooseQuiz}</h2>
+      <ul className="stamps main" aria-labelledby="quiz-title">
+        {(['flags', 'capitals'] as const).map(stamp)}
+      </ul>
+      <ul className="stamps" aria-label={t.tabs.more}>
+        {MORE_QUIZZES.map(stamp)}
+      </ul>
     </div>
+  )
+}
+
+/** A way to another page at the bottom of the first one: two postcards with a band across. */
+function Banner({
+  codes,
+  art,
+  className = '',
+  children,
+  onClick,
+}: {
+  /** Two flags, each on a postcard with the map, unless there is a drawing instead. */
+  codes?: [string, string]
+  art?: ReactNode
+  className?: string
+  children: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className={`more-banner ${className}`} onClick={onClick}>
+      {art}
+      {codes?.map((code, i) => (
+        <span key={code} className={`postcard ${i ? 'second' : 'first'}`} aria-hidden="true">
+          <PixelMap />
+          <span className="postcard-stamp">
+            <Flag code={code} />
+          </span>
+        </span>
+      ))}
+      <span className="more-band">
+        {children}
+        <PixelArrow />
+      </span>
+    </button>
   )
 }
 

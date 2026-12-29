@@ -449,6 +449,14 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
             setSetup(chosen)
             start(chosen)
           }}
+          onProfile={() => {
+            show('me')
+            scrollTo(0, 0)
+          }}
+          onRooms={() => {
+            show('rooms')
+            scrollTo(0, 0)
+          }}
         >
           <DailyTicket
             t={t}
