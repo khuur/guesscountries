@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ArrowLeftRight, Check, Crown, Ellipsis, Lightbulb, Timer, UserMinus, X } from 'lucide-react'
+import { ArrowLeftRight, Check, Crown, Ellipsis, Lightbulb, Timer, Trophy, UserMinus, X } from 'lucide-react'
 import { useState } from 'react'
 import type { Strings } from '../i18n'
 import type { Boost } from '../lib/game'
@@ -196,7 +196,12 @@ export function Series({ t, room }: { t: Strings; room: Room }) {
           <ul>
             {players.map(({ id, name, wins }) => (
               <li key={id}>
-                {name} <b>{wins}</b>
+                <Avatar id={id} name={name} />
+                <span>{name}</span>
+                <b>
+                  <Trophy aria-hidden="true" />
+                  {wins}
+                </b>
               </li>
             ))}
           </ul>

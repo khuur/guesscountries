@@ -468,14 +468,19 @@ export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave 
         </p>
       )}
       <Ranking t={t} lang={lang} standings={standings} length={game.deck.length} />
-      <Chat t={t} room={room} onSay={versus.say} onReact={versus.react} />
+      <div className="room-pair">
+        <div className="room-players">
+          <h2>{t.versus.players(room.players.length)}</h2>
+          <Players t={t} versus={versus} room={room} />
+        </div>
+        <div className="room-talk">
+          <Invite t={t} code={room.code} />
+          <Chat t={t} room={room} onSay={versus.say} onReact={versus.react} />
+        </div>
+      </div>
       <Series t={t} room={room} />
       <NextGame t={t} versus={versus} room={room} />
       <ScreenInvite t={t} room={room} />
-      <div className="room-players">
-        <h2>{t.versus.players(room.players.length)}</h2>
-        <Players t={t} versus={versus} room={room} />
-      </div>
       <div className="go">
         <ReadyCount t={t} room={room} />
         {leading ? (
@@ -486,7 +491,6 @@ export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave 
         <LeaveButton t={t} onLeave={onLeave} />
       </div>
       <Review t={t} lang={lang} setup={game.setup} deck={game.deck} standings={standings} />
-      <Invite t={t} code={room.code} />
       {missed.length > 0 && (
         <>
           <h2>{t.missedTitle}</h2>

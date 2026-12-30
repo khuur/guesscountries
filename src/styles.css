@@ -1851,3 +1851,81 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   .count-tag { max-width: 100%; font-size: 0.9375rem; }
   .count-how { padding: var(--s4); }
 }
+
+/* The ranking: a card for every player, the place on a stamp (gold, silver, bronze), and the marks as little stamps. */
+.ranking { gap: var(--s3); border-top: 0; }
+.ranking li { position: relative; padding: var(--s3) var(--s4); border-bottom: 0; background: var(--card); box-shadow: 4px 4px 0 var(--hard), var(--soft); animation: rank-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.ranking li:nth-child(2) { animation-delay: 0.08s; }
+.ranking li:nth-child(3) { animation-delay: 0.16s; }
+.ranking li:nth-child(n + 4) { animation-delay: 0.24s; }
+@keyframes rank-in { from { opacity: 0; transform: translateY(0.75rem); } }
+.ranking .me { background: var(--card); box-shadow: inset 0 0 0 2px var(--action), 4px 4px 0 var(--hard), var(--soft); }
+.ranking .place {
+  --hole: 2.5px; --step: 9px;
+  min-width: 3rem; height: 3.25rem; padding: 6px; background: var(--tint); color: var(--ink); font-size: 1.75rem; rotate: -3deg;
+  mask: linear-gradient(#000 0 0) center / calc(100% - 9px) calc(100% - 9px) no-repeat, radial-gradient(circle, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) calc(var(--step) / -2) calc(var(--step) / -2) / var(--step) var(--step) round;
+}
+.ranking li:nth-child(1) .place { background: var(--select); color: var(--on-select); }
+.ranking li:nth-child(2) .place { background: color-mix(in srgb, var(--sky-pattern) 70%, var(--card)); color: var(--ink); rotate: 2deg; }
+.ranking li:nth-child(3) .place { background: color-mix(in srgb, var(--action) 75%, #c98a4b); color: var(--on-action); }
+.ranking p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.ranking p small { margin: 0; }
+.ranking p small:not(.still-mark) { padding: 0 var(--s2); border: 1.5px solid currentColor; color: var(--muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; rotate: -2deg; }
+.ranking .side { box-shadow: inset 6px 0 0 var(--team), 4px 4px 0 var(--hard), var(--soft); }
+.ranking .points b { font-size: 2.25rem; }
+@media (prefers-reduced-motion: reduce) { .ranking li { animation: none; } }
+
+/* Games won in the room: a little card for each player with a trophy. */
+.series ul { gap: var(--s3); }
+.series li { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s3) var(--s1) var(--s1); border-radius: 0; background: var(--card); box-shadow: 3px 3px 0 var(--hard), var(--soft); font-weight: 600; }
+.series li b { display: inline-flex; align-items: center; gap: 4px; padding: 0 var(--s2); background: var(--select); color: var(--on-select); font: 800 1.25rem/1.4 var(--display); }
+.series li b .lucide { width: 1rem; height: 1rem; }
+.versus-score b { border-radius: 0; background: var(--select); color: var(--on-select); box-shadow: 3px 3px 0 var(--hard); }
+
+/* The next game: a card with what is played on a luggage tag. */
+.next-game { padding: var(--s4) var(--s5) var(--s5); background: var(--card); box-shadow: 4px 4px 0 var(--hard), var(--soft); }
+.next-game > h2 { margin: 0; }
+.next-game .setup-line { position: relative; display: inline-block; margin-top: var(--s3); padding: var(--s2) var(--s4) var(--s2) var(--s6); background: var(--select); color: var(--on-select); font-weight: 700; clip-path: polygon(1rem 0, 100% 0, 100% 100%, 1rem 100%, 0 50%); }
+.next-game .setup-line::before { content: ''; position: absolute; top: 50%; left: 1.125rem; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--card); }
+.next-game > .secondary { display: flex; margin-top: var(--s4); }
+.next-game .status { display: flex; align-items: center; gap: var(--s2); color: var(--muted); }
+.next-game .status::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--action); animation: still-blink 1.2s ease-in-out infinite; }
+
+/* The players: cards with little labels. */
+.players li { border-radius: 0; background: var(--card); box-shadow: 3px 3px 0 var(--hard), var(--soft); }
+.players li > span:not(.avatar) { border-radius: 0; background: var(--tint); font-weight: 600; }
+.players li > b + span:not(.avatar) { background: var(--action); color: var(--on-action); }
+
+/* Who knew what: a card with stripes, the flags as little stamps, the answers as postmarks, and the most points in yellow. */
+.review .scroller { margin-top: var(--s3); padding: var(--s2) var(--s3); background: var(--card); box-shadow: 4px 4px 0 var(--hard), var(--soft); }
+.review table { margin-top: 0; }
+.review tr { border-bottom: 0; }
+.review tbody tr:nth-child(odd) { background: color-mix(in srgb, var(--tint) 60%, transparent); }
+.review :is(th, td) { padding: var(--s2) 0; }
+.review th[scope='row'] > div { padding-left: var(--s2); }
+.review tbody img { width: 40px; height: 30px; padding: 3px; background: #fff; filter: drop-shadow(0 1px 2px rgb(26 18 77 / 0.3)); rotate: -2deg; }
+.review tbody tr:nth-child(even) img { rotate: 1.5deg; }
+.review .mark { width: 1.875rem; height: 1.875rem; border-radius: 50%; font: 800 1.125rem/1 var(--display); rotate: -10deg; }
+.review .mark.hit { background: none; color: var(--hit); box-shadow: inset 0 0 0 2.5px currentColor; }
+.review .mark.miss { background: none; color: var(--miss); box-shadow: inset 0 0 0 2px currentColor; opacity: 0.55; }
+.review .mark .lucide { width: 0.9rem; height: 0.9rem; stroke-width: 3; }
+.review td.best { position: relative; }
+.review td.best::before { content: ''; position: absolute; z-index: 0; inset: 3px 2px; background: color-mix(in srgb, var(--select) 75%, transparent); }
+.review td > * { position: relative; z-index: 1; }
+.review td.best small { color: var(--on-select); font-weight: 700; }
+.best-swatch { flex: none; width: 1rem; height: 1rem; background: var(--select); }
+.review thead .avatar { width: 1.75rem; height: 1.75rem; box-shadow: 2px 2px 0 var(--hard); }
+/* After a game: who is in the room on the left, the chat on the right. */
+.room-pair { display: grid; align-items: start; gap: var(--s5); margin-top: var(--s6); }
+.room-pair > .room-players, .room-pair > .chat { margin-top: 0; }
+.room-pair .room-players h2 { margin: 0; }
+@media (min-width: 48rem) {
+  .results.narrow { max-width: 60rem; }
+  .room-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  .room-pair .chat-lines { height: 11rem; }
+}
+/* The code of the room above the chat, so friends can still be invited after a game. */
+.room-talk { display: grid; gap: var(--s3); }
+.room-talk .chat { margin-top: 0; }
+.room-talk .invite { margin: 0; padding: var(--s3) var(--s3) var(--s3) var(--s4); border-top: 0; background: var(--select); color: var(--on-select); box-shadow: 4px 4px 0 var(--hard), var(--soft); }
+.room-talk .invite b { font: 800 1.75rem/1 var(--display); vertical-align: -0.1em; }

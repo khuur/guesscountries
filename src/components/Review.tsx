@@ -36,6 +36,11 @@ export function Review({ t, lang, setup, deck, standings }: Props) {
         <li>
           <span className="mark hit">1</span> {t.review.tries}
         </li>
+        {standings.length > 1 && (
+          <li>
+            <span className="best-swatch" /> {t.review.best}
+          </li>
+        )}
         {used.length > 0 && <li>{t.review.hints}</li>}
         {used.map((kind) => (
           <li key={kind}>
@@ -56,7 +61,10 @@ export function Review({ t, lang, setup, deck, standings }: Props) {
             </tr>
           </thead>
           <tbody>
-            {asked.map((_, i) => questionOf(setup, deck, i)).map((question, i) => (
+            {asked.map((_, i) => questionOf(setup, deck, i)).map((question, i) => {
+              // The most points for this question, when somebody knew it.
+              const top = Math.max(0, ...standings.map(({ results, points }) => (results[i] ? (points[i] ?? 0) : 0)))
+              return (
               <tr key={question.country.code}>
                 <th scope="row">
                   <div>
@@ -75,14 +83,15 @@ export function Review({ t, lang, setup, deck, standings }: Props) {
                   </div>
                 </th>
                 {standings.map(({ id, results, points, tries, hints }) => (
-                  <td key={id}>
+                  <td key={id} className={standings.length > 1 && top > 0 && results[i] && points[i] === top ? 'best' : undefined}>
                     <Mark t={t} correct={results[i]} tries={tries[i] ?? 0} />
                     {points[i] !== undefined && <small>{formatNumber(points[i], lang)}</small>}
                     <Hints t={t} kinds={hints[i] ?? []} />
                   </td>
                 ))}
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>
