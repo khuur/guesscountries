@@ -33,3 +33,16 @@ export const useShortView = (): boolean =>
     listeners.add(tell)
     return () => listeners.delete(tell)
   }, isShort)
+
+/** A computer screen with room to spare, where the game looks like the trip in the design. */
+const WIDE = '(min-width: 60rem) and (min-height: 34.01rem) and (pointer: fine)'
+
+export const useWideView = (): boolean =>
+  useSyncExternalStore(
+    (tell) => {
+      const query = window.matchMedia(WIDE)
+      query.addEventListener('change', tell)
+      return () => query.removeEventListener('change', tell)
+    },
+    () => window.matchMedia(WIDE).matches,
+  )

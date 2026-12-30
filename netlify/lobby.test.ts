@@ -389,6 +389,20 @@ describe('the leader and the players', () => {
     expect((await ok(sync(ana.token))).room.players[1]!.reaction).toEqual({ kind: 'clap', n: 1 })
   })
 
+  it('keeps the chat of every player', async () => {
+    const { ana, bor } = await three()
+    await ok({ ...sync(bor.token), say: { n: 1, text: '  Hello\u0000 there  ' } })
+    // Sent again before the reply came: kept once.
+    await ok({ ...sync(bor.token), say: { n: 1, text: 'Hello there' } })
+    await ok({ ...sync(bor.token), say: { n: 2, text: 'x'.repeat(500) } })
+    await ok({ ...sync(bor.token), say: { n: 3, text: '   ' } })
+    const said = (await ok(sync(ana.token))).room.players[1]!.said!
+    expect(said.map(({ n, text }) => [n, text.length])).toEqual([[1, 11], [2, 200]])
+    expect(said[0]!.text).toBe('Hello there')
+    for (let n = 3; n < 15; n++) await ok({ ...sync(bor.token), say: { n, text: String(n) } })
+    expect((await ok(sync(ana.token))).room.players[1]!.said!.map(({ text }) => text)).toEqual(['7', '8', '9', '10', '11', '12', '13', '14'])
+  })
+
   it('takes the rules of a game, but nothing else', async () => {
     const { ana } = await three()
     const rules = { seconds: 15, hints: false, tries: 1, teams: false }

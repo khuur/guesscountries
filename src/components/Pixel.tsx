@@ -1,6 +1,7 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 import logo from '../assets/logo.svg?raw'
 import map from '../assets/pixel-map.svg?raw'
+import globe from '../assets/trip-globe.svg?raw'
 
 /**
  * Drawings from the design, put into the page as they are, so that styles.css can colour them for light and dark.
@@ -36,7 +37,7 @@ export function PixelArrow() {
 }
 
 /** The button for what the player does next: a ticket with a torn-off end and an arrow on it. */
-export function TicketButton({ children, className = '', type = 'button', ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function TicketButton({ children, className = '', type = 'button', ...rest }: ComponentProps<'button'>) {
   return (
     <button type={type} className={`ticket-button ${className}`} {...rest}>
       <span>{children}</span>
@@ -90,6 +91,54 @@ export function Passport() {
 }
 
 /** A round green postmark that lands on what is done, with the day under the word. */
+/** The lines of a globe, faint in the sky of the game. */
+export function Globe() {
+  return <div className="globe" aria-hidden="true" dangerouslySetInnerHTML={{ __html: globe }} />
+}
+
+const PLANE =
+  'M107 23H109L114 15H119.5C120.33 15 121 14.33 121 13.5C121 12.67 120.33 12 119.5 12H114L109 4H107L109.5 12L104 12L102.5 10H101L102 13.5L101 17H102.5L104 15L109.5 15L107 23Z'
+
+/** How far the round has come: a plane on a dotted line, with the end of the trip at the right. */
+export function FlightPath({ part, label }: { part: number; label: string }) {
+  // The plane flies in front of the line it has made, and stops before the end.
+  const end = 2 + 304 * Math.min(1, Math.max(0, part))
+  return (
+    <svg className="flight-path" viewBox="0 0 342 28" role="img" aria-label={label}>
+      <path className="flight-way" d="M2 14H336" />
+      <path className="flight-done" d="M2 14H336" pathLength={334} style={{ strokeDasharray: `${end - 2} 400` }} />
+      <path className="flight-plane" d={PLANE} style={{ transform: `translateX(${end - 99}px)` }} />
+      <circle className="flight-end" cx="336" cy="14" r="5" />
+    </svg>
+  )
+}
+
+/** A winding road with a dashed middle line, far away in the sky. */
+export function Road() {
+  const way = 'M-40 250C120 170 260 290 420 220S700 90 880 150 1180 230 1480 120'
+  return (
+    <svg className="road" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path className="road-edge" d={way} />
+      <path className="road-top" d={way} />
+      <path className="road-line" d={way} />
+    </svg>
+  )
+}
+
+/** One little flag for each try, the used ones without colour. */
+export function TryFlags({ left, all }: { left: number; all: number }) {
+  return (
+    <span className="try-flags" aria-hidden="true">
+      {Array.from({ length: all }, (_, i) => (
+        <svg key={i} viewBox="0 0 22 24" className={i < left ? undefined : 'used'}>
+          <path className="pole" d="M0 0h4v24H0z" />
+          <path className="cloth" d="M4 1h18v14H4z" />
+        </svg>
+      ))}
+    </span>
+  )
+}
+
 export function Postmark({ label, date }: { label: string; date: string }) {
   return (
     <span className="postmark" aria-hidden="true">

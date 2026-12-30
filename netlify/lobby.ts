@@ -2,6 +2,8 @@ import {
   MAX_DECK,
   MAX_NAME,
   MAX_PLAYERS,
+  MAX_SAID,
+  KEPT_SAID,
   MIN_CODE,
   normalizeCode,
   type LobbyError,
@@ -11,6 +13,7 @@ import {
   type Progress,
   type Reaction,
   type Room,
+  type Said,
   type RoomOptions,
   type Team,
   type Tournament,
@@ -84,6 +87,7 @@ interface Seat {
   /** The smaller team when the player came in. */
   team?: Team
   reaction?: Reaction | null
+  said?: Said[]
 }
 
 interface Taken {
@@ -268,7 +272,7 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
   return {
     code,
     players: players.map((player) => {
-      const { name, seen, since, ready, reaction } = player.seat
+      const { name, seen, since, ready, reaction, said } = player.seat
       const current = progressIn(player, lobby)
       const id = idOf(player)
       return {
@@ -289,6 +293,7 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
         boost: lobby.boosts?.[id] ?? null,
         wins: wins[id] ?? 0,
         reaction: reaction ?? null,
+        said: said ?? [],
         out: live?.out[id] ?? null,
       }
     }),
@@ -331,6 +336,13 @@ function cleanSetup(value: unknown): Setup | null {
   if (!isSetup(value) || value.rules !== 'versus') return null
   const { quiz, regions, answer, rules, length } = tidy(value)
   return { quiz, regions, answer, rules, length, ...limitsOf(value) }
+}
+
+function cleanSay(value: unknown): { n: number; text: string } | null {
+  const { n, text } = (value ?? {}) as { n?: unknown; text?: unknown }
+  if (!isCount(n, 1_000_000) || n < 1 || typeof text !== 'string') return null
+  const clean = text.replace(/\p{C}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_SAID)
+  return clean ? { n, text: clean } : null
 }
 
 function cleanReaction(value: unknown): Reaction | null {
@@ -473,11 +485,15 @@ export async function handleLobby(
       const { ready = me.seat.ready ?? null } = request
       const reaction = cleanReaction(request.reaction) ?? me.seat.reaction ?? null
       if (ready !== null && !isCount(ready, 10_000)) return fail('invalid')
+      const say = cleanSay(request.say)
+      const old = me.seat.said ?? []
+      const said = say && say.n > (old.at(-1)?.n ?? 0) ? [...old, { ...say, at: now }].slice(-KEPT_SAID) : old
       const changed =
+        said !== old ||
         ready !== (me.seat.ready ?? null) ||
         reaction?.n !== me.seat.reaction?.n ||
         JSON.stringify(progress) !== JSON.stringify(me.seat.progress)
-      const seat: Seat = { ...me.seat, progress, ready, reaction, seen: now }
+      const seat: Seat = { ...me.seat, progress, ready, reaction, said, seen: now }
       if (changed || now - me.seat.seen > HEARTBEAT_MS) {
         // With the condition a player who was removed a moment ago doesn't come back. What is lost comes with the next sync.
         await store.set(seatKey(code, me.slot), seat, me.etag ? { onlyIfMatch: me.etag } : undefined)

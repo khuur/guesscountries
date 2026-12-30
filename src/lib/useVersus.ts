@@ -3,6 +3,7 @@ import { send } from './api'
 import { newDeck } from './deck'
 import { restored, type Action, type Boost, type Game } from './game'
 import {
+  MAX_SAID,
   normalizeCode,
   type LobbyError,
   type LobbyRequest,
@@ -71,6 +72,8 @@ export interface Versus {
   /** Moves a player to a team. Everybody may move themselves, the leader also the others. */
   setTeam: (player: string, team: Team) => void
   react: (kind: Reaction['kind']) => void
+  /** Writes in the chat of the room. */
+  say: (text: string) => void
   /** Only for the leader: */
   setBoost: (player: string, boost: Boost | null) => void
   handOver: (player: string) => void
@@ -98,6 +101,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   const [readyAfter, setReadyAfter] = useState<number | null>()
   /** What this player sent last. */
   const [reaction, setReaction] = useState<Reaction | null>(null)
+  /** The message this player is sending, until the room has it. */
+  const [saying, setSaying] = useState<{ n: number; text: string } | null>(null)
   /** The round the local game belongs to. */
   const [round, setRound] = useState(saved?.round ?? 0)
   const [pending, setPending] = useState<{ round: number; at: number } | null>(null)
@@ -121,6 +126,8 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
   latestReady.current = readyAfter
   const latestReaction = useRef(reaction)
   latestReaction.current = reaction
+  const latestSaying = useRef(saying)
+  latestSaying.current = saying
   const latestSession = useRef(session)
   latestSession.current = session
   /** When the question everybody is at starts, in performance.now() time. */
@@ -138,6 +145,9 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     // The first answer about it was the quickest after the server's decision, so the later ones don't move the start.
     if (next.live && opens.current.key !== key) opens.current = { key, at: performance.now() + next.live.opensIn }
     setRoom(next)
+    // Sent: no need to send it again.
+    const sent = latestSaying.current
+    if (sent && next.players.find(({ id }) => id === next.you)?.said?.some(({ n }) => n >= sent.n)) setSaying(null)
   }, [])
 
   const close = useCallback(
@@ -148,6 +158,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
       setChoice(null)
       setReadyAfter(undefined)
       setReaction(null)
+      setSaying(null)
       setRound(0)
       setPending(null)
       setOffline(false)
@@ -174,7 +185,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
       if (running) return
       if (Date.now() - lastActivity.current > IDLE_MS) return
       running = true
-      const reply = await send(session!.code, { action: 'sync', token: session!.token, progress: latest.current, ready: latestReady.current, reaction: latestReaction.current })
+      const reply = await send(session!.code, { action: 'sync', token: session!.token, progress: latest.current, ready: latestReady.current, reaction: latestReaction.current, say: latestSaying.current })
       running = false
       if (stopped) return
       if ('room' in reply) {
@@ -279,6 +290,7 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     setChoice(null)
     setReadyAfter(undefined)
     setReaction(null)
+    setSaying(null)
     // A game that is already on goes on without the new player, who plays the next one.
     accept(reply.room, true)
     setSession({ code: reply.room.code, token: reply.token })
@@ -360,6 +372,15 @@ export function useVersus(saved: SavedVersus | null, game: Game | null, dispatch
     },
     setTeam: (player, team) => {
       if (session) void act({ action: 'team', token: session.token, player, team })
+    },
+    say: (text) => {
+      const clean = text.trim()
+      if (!session || !clean) return
+      const last = Math.max(seated?.said?.at(-1)?.n ?? 0, latestSaying.current?.n ?? 0)
+      const next = { n: last + 1, text: clean.slice(0, MAX_SAID) }
+      setSaying(next)
+      latestSaying.current = next
+      void act({ action: 'sync', token: session.token, progress: latest.current, ready: latestReady.current, reaction: latestReaction.current, say: next })
     },
     react: (kind) => {
       if (!session) return

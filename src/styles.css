@@ -910,6 +910,11 @@ number-flow-react { --number-flow-mask-height: 0.08em; line-height: 1; }
 /* The nearer, the longer. */
 .guesses i { position: absolute; inset: 0 auto 0 0; background: color-mix(in oklab, var(--ochre) 55%, var(--tint)); }
 .guesses .newest { box-shadow: 0 0 0 2px var(--accent); }
+/* A guess right next to the hidden country. */
+.guesses em { position: relative; z-index: 1; padding: 1px var(--s2); background: var(--green); color: #fff; font-size: 0.8125rem; font-style: normal; font-weight: 700; white-space: nowrap; }
+.guesses .borders { box-shadow: inset 4px 0 0 var(--green); }
+.guesses .borders.newest { box-shadow: inset 4px 0 0 var(--green), 0 0 0 2px var(--accent); }
+.feedback .borders { color: var(--hit); }
 .way { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); }
 .way li { display: inline-flex; align-items: center; gap: var(--s2); min-height: 2.375rem; padding: var(--s1) var(--s3); border-radius: var(--round); background: var(--tint); line-height: 1.2; }
 .way .here { background: var(--accent); color: var(--on-accent); }
@@ -1070,8 +1075,12 @@ body:has(.lobby .go) .toast-place { bottom: 8rem; }
 .toast > .lucide { width: 2rem; height: 2rem; }
 .new-version { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin-bottom: var(--s5); padding: var(--s2) var(--s2) var(--s2) var(--s4); background: var(--note); font-weight: 600; }
 .bubbles { position: fixed; z-index: 9; top: calc(var(--view-top, 0px) + 6.5rem); left: 0; right: 0; display: grid; justify-items: center; gap: var(--s2); pointer-events: none; }
-.bubbles p { padding: var(--s1) var(--s4); border-radius: var(--round); background: var(--band); color: #fff; font-weight: 700; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); animation: rise 0.3s; }
-.bubbles span { font-size: 1.625rem; vertical-align: -0.1em; }
+/* What the others send: a white card with dark letters, so it reads on the sky and on the page. */
+.bubbles p { display: flex; align-items: center; gap: var(--s2); max-width: min(26rem, calc(100vw - 2 * var(--pad))); padding: var(--s2) var(--s4) var(--s2) var(--s2); background: var(--card); color: var(--ink); font-weight: 700; box-shadow: 4px 4px 0 var(--hard), 0 6px 18px rgb(26 18 77 / 0.25); animation: bubble-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.bubbles .emoji { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: var(--select); font-size: 1.75rem; line-height: 1; }
+.bubbles .avatar { flex: none; }
+.bubbles q { overflow: hidden; color: var(--ink); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; quotes: none; }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(-0.75rem) scale(0.8); } }
 .reaction-bar { display: flex; justify-content: center; gap: var(--s2); margin-top: var(--s4); }
 .reaction-bar button { width: 54px; min-height: 48px; padding: 0; border-radius: var(--round); background: var(--tint); font-size: 1.625rem; line-height: 1; }
 @media (hover: hover) { .reaction-bar button:hover { transform: scale(1.12); } }
@@ -1301,9 +1310,6 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
 .points { min-width: 3.5rem; text-align: right; }
 .points b { display: block; font: 800 2rem/1 var(--display); font-variant-numeric: tabular-nums; }
 
-.countdown { display: grid; justify-items: center; padding-top: var(--s5); font-size: 1.25rem; font-weight: 600; text-align: center; }
-.countdown b { color: var(--accent); font: 800 clamp(5rem, 18svh, 10rem)/1 var(--display); animation: pop 0.3s ease-out; }
-.countdown .panel { width: 100%; margin-top: var(--s5); color: var(--ink); font-size: 1.0625rem; font-weight: 400; text-align: left; }
 @keyframes pop { from { transform: scale(1.4); opacity: 0; } }
 
 @media (min-width: 60rem) {
@@ -1638,3 +1644,210 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
 
 /* Turned off in the settings, or by the device. See lib/options.ts. */
 [data-still] *, [data-still] ::before, [data-still] ::after { animation: none !important; transition: none !important; }
+
+/*
+ * The game as a trip, on a computer (frames 11 to 13 of the design): the flag as a stamp in the sky with a plane over it
+ * for how far the round has come, the hills, and below them the question, the answer and the hints in one narrow column.
+ */
+.play.classic { --column: 21.375rem; margin-top: calc(var(--s2) - var(--s6)); }
+.trip-sky { position: relative; isolation: isolate; display: grid; justify-items: center; padding-bottom: 84px; }
+.trip-sky::before { content: ''; position: absolute; z-index: -3; inset: -12rem -100vmax 0; background: var(--sky); }
+.trip-sky .globe { position: absolute; z-index: -2; top: calc(-84px - 20px + var(--s2)); left: calc(50% + 220px); color: var(--sky-pattern); pointer-events: none; }
+.trip-hills.hills { --u: 1px; inset: auto -100vmax 0; }
+.trip-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); width: var(--column); font: 800 1.625rem/1 var(--display); color: var(--sky-ink); font-variant-numeric: tabular-nums; }
+.trip-top p { margin: 0; }
+.trip-count small { font-size: 1em; font-weight: inherit; }
+.trip-stats { display: flex; gap: var(--s4); margin: 0 auto; font-size: 1.25rem; }
+.trip-stats dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.trip-stats dd { display: flex; align-items: center; gap: var(--s1); margin: 0; }
+.trip-stats .lucide { width: 0.8em; height: 0.8em; }
+.trip-stats .hot { color: var(--ochre); fill: var(--ochre); }
+.trip-stats .urgent dd { color: var(--ochre); }
+.flight-path { position: relative; z-index: 2; width: var(--column); height: 28px; margin: var(--s2) 0 -14px; overflow: visible; }
+.flight-way { fill: none; stroke: var(--card); stroke-width: 3; stroke-dasharray: 0 9; stroke-linecap: round; }
+.flight-done { fill: none; stroke: var(--action); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 0.8s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.flight-plane { fill: var(--ink); transition: transform 0.8s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.flight-end { fill: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .flight-done, .flight-plane { transition: none; } }
+
+/* The flag as a stamp: a white edge with holes around it, and a postmark on it when the answer is right. */
+.trip-stamp { position: relative; z-index: 1; filter: drop-shadow(0 6px 6px rgb(26 18 77 / 0.22)); }
+.trip-stamp .stage {
+  --hole: 4px; --step: 14px;
+  display: grid; place-items: center; width: 332px; height: 232px; padding: 16px; background: var(--card);
+  mask: linear-gradient(#000 0 0) center / calc(100% - 20px) calc(100% - 20px) no-repeat, radial-gradient(circle, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) calc(var(--step) / -2) calc(var(--step) / -2) / var(--step) var(--step) round;
+}
+.trip-stamp :is(.pole, .zoom-flag) { display: none; }
+.trip-stamp .flag { width: auto; height: 200px; max-width: 300px; margin: 0; animation: stamp-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.trip-stamp .flag.veiled { height: 200px; max-width: 300px; }
+.trip-stamp .outline { inset: 20px; width: calc(100% - 40px); height: calc(100% - 40px); }
+.trip-stamp .postmark { right: -2.5rem; bottom: -2.25rem; z-index: 2; background: color-mix(in srgb, var(--card) 40%, transparent); }
+@keyframes stamp-in { from { opacity: 0; transform: translateY(10%) rotate(-2deg); } }
+.trip-quit { position: absolute; top: 0; left: 0; display: flex; gap: var(--s2); }
+.trip-quit .ghost { min-height: 40px; padding-inline: var(--s3); font-size: 0.9375rem; }
+
+.trip-panel { display: grid; justify-items: center; width: var(--column); margin: var(--s5) auto 0; text-align: center; }
+.trip-title p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.trip-title h1 { font-size: 2.5625rem; line-height: 1.1; animation: appear 0.25s; }
+.trip-title h1.hit { color: var(--hit); }
+.trip-title h1.miss { color: var(--miss); }
+.trip-title h1.miss:not(:only-child) { margin-block: var(--s1); }
+.trip-title h1 .international { color: var(--muted); }
+.trip-result { display: grid; justify-items: center; color: var(--muted); font-size: 0.9375rem; }
+.trip-points { margin: var(--s1) 0 0; color: var(--ink); font: 800 5.125rem/1 var(--display); font-variant-numeric: tabular-nums; animation: pop 0.35s ease-out; }
+.trip-points.loss { color: var(--miss); }
+.trip-panel .found { margin-top: var(--s3); }
+.trip-answer { position: relative; display: grid; gap: 0; width: 100%; margin-top: var(--s5); }
+.trip-answer input {
+  min-height: 60px; padding: 0 var(--s4); border: 0; border-radius: 0; background: var(--card); color: var(--ink); font-size: 1.1875rem;
+  box-shadow: 4px 4px 0 var(--hard), var(--soft);
+}
+.trip-answer input::placeholder { color: var(--muted); }
+.trip-answer input:focus { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* Focused after every answer, so Enter goes on: a darker ticket instead of a frame around it. */
+.trip-answer .ticket-button:focus-visible { outline: none; }
+.trip-answer .ticket-button:focus-visible::before { background: var(--action-more); }
+.trip-tries { display: grid; justify-items: center; gap: var(--s1); margin: var(--s3) 0 0; color: var(--muted); font-size: 0.875rem; }
+.try-flags { display: flex; gap: 14px; }
+.try-flags svg { width: 22px; height: 24px; }
+.try-flags .pole { fill: var(--muted); }
+.try-flags .cloth { fill: var(--action); transition: fill 0.3s; }
+.try-flags .used .cloth { fill: color-mix(in srgb, var(--muted) 25%, transparent); }
+.trip-answer .ticket-button { width: 100%; min-height: 60px; margin-top: var(--s5); font-size: 1.8125rem; }
+.revealed .trip-answer .ticket-button { margin-top: var(--s3); }
+.trip-answer .hold { margin-top: var(--s2); color: var(--muted); }
+.trip-hints { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); width: 100%; margin-top: var(--s5); }
+.trip-hints button { min-height: 40px; padding: var(--s1) var(--s2); font: 800 1.1875rem/1.1 var(--display); }
+.trip-hints small { font: inherit; }
+.trip-hints button:disabled:not(.chosen) { opacity: 0.5; }
+.trip-hints .skip { grid-column: span 1; }
+.trip-hints > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.trip-hints.options .option { min-height: 44px; padding: var(--s2); background: var(--card); color: var(--ink); box-shadow: 4px 4px 0 var(--hard), var(--soft); font: 700 1rem/1.15 var(--body); }
+.trip-info { width: 100%; margin-top: var(--s4); text-align: left; }
+.trip-info .feedback:not(:empty) { margin-bottom: var(--s3); text-align: center; }
+.trip-info .feedback .wrong img { display: block; height: 3rem; margin: var(--s2) auto 0; }
+.trip-info .worth { text-align: center; font-size: 0.9375rem; }
+
+/* Who is still playing, in the ranking: a yellow mark with a blinking dot, and the row a little paler until they finish. */
+.ranking .still-mark { display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--s2); background: var(--select); color: var(--on-select); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
+.still-mark i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: still-blink 1.2s ease-in-out infinite; }
+.ranking .still .points b { opacity: 0.55; }
+.ranking .still .bunting .now { animation: still-blink 1.2s ease-in-out infinite; }
+@keyframes still-blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .still-mark i, .ranking .still .bunting .now { animation: none; } }
+
+/* The chat of a room */
+.chat { display: grid; gap: var(--s3); margin-top: var(--s5); padding: var(--s4); background: var(--card); box-shadow: 4px 4px 0 var(--hard), var(--soft); }
+.chat h2 { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: 1.5rem; }
+.chat h2 .lucide { width: 1.25rem; height: 1.25rem; }
+.chat-lines { display: grid; align-content: start; gap: var(--s2); height: 13rem; overflow-y: auto; overscroll-behavior: contain; padding-right: var(--s1); }
+.chat-lines li { display: flex; align-items: flex-end; gap: var(--s2); max-width: 85%; }
+.chat-lines li.me { justify-self: end; }
+.chat-lines p { padding: var(--s2) var(--s3); background: var(--tint); color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; animation: appear 0.2s; }
+.chat-lines .me p { background: var(--action); color: var(--on-action); }
+.chat-lines b { display: block; font-size: 0.8125rem; color: var(--muted); }
+.chat-lines .avatar { flex: none; }
+.chat-empty { align-self: center; justify-self: center; max-width: none; color: var(--muted); }
+.chat-form { display: flex; gap: var(--s3); }
+.chat-form input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--s3); border: 2px solid var(--line); background: var(--ground); color: var(--ink); font-size: 1rem; }
+.chat-form input:focus { outline: none; border-color: var(--ink); }
+.chat-form button { width: 52px; min-height: 48px; padding: 0; --fill: var(--action); color: var(--on-action); }
+.chat-form button:disabled { --fill: var(--tint); --lift: 0px; color: var(--muted); }
+/* In a column the gap is there already, so the chat starts level with the code of the room. */
+.stack > .chat { margin-top: 0; }
+
+/*
+ * The waiting room: the sky with a globe and the hills, and the code of the room on a boarding pass.
+ * Its stub shows who is on board.
+ */
+.lobby-sky { --u: 1px; position: relative; isolation: isolate; padding: var(--s2) 0 calc(108 * var(--u) + var(--s3)); }
+.lobby-sky::before { content: ''; position: absolute; z-index: -3; inset: -12rem -100vmax 0; background: var(--sky); }
+.lobby-sky .globe { position: absolute; z-index: -2; top: -4.5rem; right: -6rem; color: var(--sky-pattern); pointer-events: none; }
+.lobby-hills.hills { inset: auto -100vmax 0; }
+.boarding { position: relative; z-index: 1; max-width: 46rem; filter: drop-shadow(0 1px 1px rgb(26 18 77 / 0.16)) drop-shadow(0 10px 16px rgb(26 18 77 / 0.14)); rotate: -0.6deg; }
+.boarding-card {
+  --stub: 12rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--stub); background: var(--card);
+  mask: radial-gradient(circle 12px at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 12px at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+.boarding-main { min-width: 0; padding: var(--s5) var(--s6); }
+.boarding h1, .boarding h2 { margin: 0; color: var(--muted); font: 700 0.8125rem/1.2 var(--body); letter-spacing: 0.12em; text-transform: uppercase; }
+.boarding .big-code { margin-top: var(--s1); color: var(--ink); font-size: clamp(3rem, 7vw, 5.5rem); line-height: 1; }
+.boarding-main > p:not(.big-code) { margin-top: var(--s2); }
+.boarding .secondary { margin-top: var(--s4); }
+.boarding-stub { display: grid; align-content: center; justify-items: center; gap: var(--s2); padding: var(--s5) var(--s4); text-align: center; }
+.boarding-stub { position: relative; background: color-mix(in srgb, var(--select) 55%, var(--card)); }
+/* The torn line, kept out of the bites. */
+.boarding-stub::before { content: ''; position: absolute; top: 18px; bottom: 18px; left: -1px; width: 2px; background: linear-gradient(var(--muted) 6px, #0000 0) 0 0 / 2px 12px repeat-y; opacity: 0.6; }
+.aboard-count { font: 800 3.5rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.aboard-count small { color: var(--muted); font-size: 0.45em; }
+.aboard { display: flex; flex-wrap: wrap; justify-content: center; max-width: 9rem; }
+.aboard li { margin: 0 -4px 4px; animation: board 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
+.aboard .avatar { box-shadow: 0 0 0 2px color-mix(in srgb, var(--select) 55%, var(--card)); }
+@keyframes board { from { opacity: 0; transform: translateY(-0.75rem); } }
+@media (prefers-reduced-motion: reduce) { .aboard li { animation: none; } }
+.waiting > .columns { margin-top: var(--s5); }
+@media (max-width: 40rem) {
+  .lobby-sky { --u: 0.6px; }
+  .lobby-sky .globe { width: 14rem; top: -3rem; right: -5rem; }
+  .lobby-sky .globe svg { width: 100%; height: auto; }
+  .boarding { rotate: none; }
+  .boarding-card { --stub: 6.5rem; }
+  .boarding-main { padding: var(--s4); }
+  .boarding-stub { padding: var(--s4) var(--s2); }
+  .aboard-count { font-size: 2.5rem; }
+}
+/* The reactions sit in the head of the chat, next to its title. */
+.chat-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+.chat-top .reaction-bar { margin: 0; gap: var(--s1); }
+.chat-top .reaction-bar button { width: 44px; min-height: 40px; font-size: 1.375rem; }
+
+/*
+ * The countdown before a game with friends: the number on a big stamp in the sky, a road far away,
+ * a plane that reaches the end when the game starts, and what is played on a luggage tag.
+ */
+.countdown { display: grid; font-size: 1.0625rem; }
+.count-sky { --u: 1px; position: relative; isolation: isolate; display: grid; justify-items: center; padding: var(--s2) 0 calc(108 * var(--u) + var(--s4)); text-align: center; }
+.count-sky::before { content: ''; position: absolute; z-index: -4; inset: -12rem -100vmax 0; background: var(--sky); }
+.count-sky .globe { position: absolute; z-index: -3; top: -5rem; right: -8rem; color: var(--sky-pattern); pointer-events: none; }
+.road { position: absolute; z-index: -2; left: 50%; bottom: calc(60 * var(--u)); width: 100vw; height: 18rem; translate: -50% 0; pointer-events: none; }
+.road path { fill: none; stroke-linecap: round; }
+.road-edge { stroke: var(--sky-pattern); stroke-width: 30; }
+.road-top { stroke: color-mix(in srgb, var(--sky-pattern) 45%, var(--sky)); stroke-width: 22; }
+.road-line { stroke: var(--card); stroke-width: 3; stroke-dasharray: 14 16; animation: road 1.2s linear infinite; }
+@keyframes road { to { stroke-dashoffset: -30; } }
+.count-hills.hills { inset: auto -100vmax 0; }
+.count-label { color: var(--sky-ink); font: 800 1.75rem/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
+.count-stamp { --hole: 6px; --step: 20px; position: relative; display: grid; place-items: center; width: 13rem; height: 15rem; margin-top: var(--s4); padding: 14px; background: var(--card); rotate: -3deg; filter: drop-shadow(0 8px 10px rgb(26 18 77 / 0.2)); }
+.count-stamp { mask: linear-gradient(#000 0 0) center / calc(100% - 28px) calc(100% - 28px) no-repeat, radial-gradient(circle, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) calc(var(--step) / -2) calc(var(--step) / -2) / var(--step) var(--step) round; }
+.count-stamp::before { content: ''; position: absolute; inset: 14px; background: var(--action); }
+.count-stamp b { position: relative; color: var(--on-action); font: 800 10rem/1 var(--display); animation: count-pop 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+@keyframes count-pop { from { scale: 1.5; opacity: 0; } }
+.countdown .flight-path { width: min(26rem, 100%); height: 28px; margin-top: var(--s5); overflow: visible; }
+.countdown .flight-done, .countdown .flight-plane { transition-duration: 0.1s; transition-timing-function: linear; }
+.count-tag { position: relative; margin-top: var(--s4); padding: var(--s2) var(--s4) var(--s2) var(--s6); background: var(--select); color: var(--on-select); font-weight: 700; box-shadow: 4px 4px 0 var(--hard); clip-path: polygon(1rem 0, 100% 0, 100% 100%, 1rem 100%, 0 50%); }
+.count-tag::before { content: ''; position: absolute; top: 50%; left: 1.125rem; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--ground); }
+.count-how { width: 100%; margin-top: var(--s5); padding: var(--s5); background: var(--card); color: var(--ink); box-shadow: 4px 4px 0 var(--hard), var(--soft); }
+.count-how h2 { margin: 0; }
+.count-how .how-to { margin-top: var(--s4); }
+.count-how .how-to li { align-items: center; }
+/* Every rule has its own little stamp. */
+.count-how .how-to .lucide {
+  --hole: 2px; --step: 7px;
+  flex: none; width: 2.5rem; height: 2.5rem; margin: 0; padding: 8px; background: var(--sky); color: var(--ink);
+  mask: linear-gradient(#000 0 0) center / calc(100% - 6px) calc(100% - 6px) no-repeat, radial-gradient(circle, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) calc(var(--step) / -2) calc(var(--step) / -2) / var(--step) var(--step) round;
+}
+.count-how .how-to li:nth-child(5n + 2) .lucide { background: var(--hill-back); }
+.count-how .how-to li:nth-child(5n + 3) .lucide { background: var(--hill-front); }
+.count-how .how-to li:nth-child(5n + 4) .lucide { background: var(--select); color: var(--on-select); }
+.count-how .how-to li:nth-child(5n) .lucide { background: var(--action); color: var(--on-action); }
+@media (prefers-reduced-motion: reduce) { .road-line, .count-stamp b { animation: none; } }
+@media (max-width: 40rem) {
+  .count-sky { --u: 0.6px; }
+  .count-sky .globe { display: none; }
+  .count-stamp { width: 9rem; height: 10.5rem; }
+  .count-stamp b { font-size: 6.5rem; }
+  .count-label { font-size: 1.375rem; }
+  .count-tag { max-width: 100%; font-size: 0.9375rem; }
+  .count-how { padding: var(--s4); }
+}

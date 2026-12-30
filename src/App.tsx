@@ -541,7 +541,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           )}
           {screen()}
         </main>
-        {versus.active && versus.room && <ReactionBubbles t={t} players={versus.room.players} />}
+        {versus.active && versus.room && <ReactionBubbles t={t} players={versus.room.players} you={versus.room.you} chat={playing} />}
         {/* After the game, so nothing covers a question. */}
         <NewBadges t={t} badges={playing ? [] : fresh} onSeen={seen} />
       </div>

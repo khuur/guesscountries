@@ -4,7 +4,7 @@ import type { Lang } from '../data/countries'
 import { describeSetup, formatNumber, type Strings } from '../i18n'
 import { celebrate } from '../lib/celebrate'
 import type { Game } from '../lib/game'
-import type { Champion, Room } from '../lib/lobby'
+import { MAX_PLAYERS, type Champion, type Player, type Room } from '../lib/lobby'
 import { questionOf } from '../lib/question'
 import { isKnockout, limitsOf } from '../lib/setup'
 import { feel, play } from '../lib/sound'
@@ -13,11 +13,12 @@ import type { Outcome } from '../lib/stats'
 import type { Versus } from '../lib/useVersus'
 import { Avatar } from './Avatar'
 import { Bunting } from './Bunting'
+import { FlightPath, Globe, Hills, Road } from './Pixel'
 import { useAsk } from './Dialogs'
 import { HowTo } from './HowTo'
 import { MissedList } from './MissedList'
 import { Players, Series } from './Players'
-import { ReactionBar } from './Reactions'
+import { Chat } from './Reactions'
 import { Review } from './Review'
 import { RoomFields } from './RoomFields'
 import { SetupFields } from './SetupFields'
@@ -38,10 +39,14 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
   const gameOn = room.round > 0 && !isDecided(standings)
   const me = room.players.find(({ id }) => id === room.you)
   return (
-    <section className="panel lobby">
+    <section className="panel lobby waiting">
+      <div className="lobby-sky">
+        <Globe />
+        <Invite t={t} code={room.code} players={room.players} />
+        <Hills className="lobby-hills" />
+      </div>
       <div className="columns">
         <div className="stack">
-          <Invite t={t} code={room.code} large />
           <Series t={t} room={room} />
           <div>
             <h2>{t.versus.players(room.players.length)}</h2>
@@ -61,6 +66,7 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
               <Ranking t={t} lang={lang} standings={standings} length={room.deck.length} />
             </div>
           )}
+          <Chat t={t} room={room} onSay={versus.say} onReact={versus.react} />
           <NextGame t={t} versus={versus} room={room} open />
           <ScreenInvite t={t} room={room} />
           <div>
@@ -71,7 +77,6 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
           </div>
         </div>
       </div>
-      <ReactionBar t={t} onReact={versus.react} />
       <div className="go">
         <ReadyCount t={t} room={room} />
         {leading ? (
@@ -95,7 +100,8 @@ function LeaveButton({ t, onLeave }: { t: Strings; onLeave: () => void }) {
 }
 
 /** The code and the link, to let more friends in at any time. */
-function Invite({ t, code, large = false }: { t: Strings; code: string; large?: boolean }) {
+/** With the players it is the boarding pass at the top of the waiting room. */
+function Invite({ t, code, players }: { t: Strings; code: string; players?: Player[] }) {
   const [copied, setCopied] = useState(false)
   const link = `${location.origin}/?join=${code}`
 
@@ -119,7 +125,7 @@ function Invite({ t, code, large = false }: { t: Strings; code: string; large?: 
       {copied ? t.versus.copied : t.versus.copy}
     </button>
   )
-  if (!large) {
+  if (!players) {
     return (
       <p className="invite">
         <span>
@@ -130,12 +136,30 @@ function Invite({ t, code, large = false }: { t: Strings; code: string; large?: 
     )
   }
   return (
-    <div className="ticket">
-      <h1>{t.versus.inviteMore}</h1>
-      <p className="big-code">{code}</p>
-      <p>{t.versus.share}</p>
-      <p className="link">{link}</p>
-      {button}
+    <div className="boarding">
+      <div className="boarding-card">
+        <div className="boarding-main">
+          <h1>{t.versus.inviteMore}</h1>
+          <p className="big-code">{code}</p>
+          <p>{t.versus.share}</p>
+          <p className="link">{link}</p>
+          {button}
+        </div>
+        <div className="boarding-stub">
+          <h2>{t.versus.aboard}</h2>
+          <p className="aboard-count">
+            {players.length}
+            <small>/{MAX_PLAYERS}</small>
+          </p>
+          <ul className="aboard" aria-label={players.map(({ name }) => name).join(', ')}>
+            {players.map(({ id, name }) => (
+              <li key={id} title={name}>
+                <Avatar id={id} name={name} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   )
 }
@@ -270,6 +294,8 @@ interface CountdownProps {
 
 export function Countdown({ t, at, room, onDone }: CountdownProps) {
   const [left, setLeft] = useState(() => at - performance.now())
+  /** For the plane, which reaches the end when the game starts. */
+  const [total] = useState(() => Math.max(1, at - performance.now()))
   useEffect(() => {
     const id = setInterval(() => setLeft(at - performance.now()), 100)
     return () => clearInterval(id)
@@ -288,10 +314,18 @@ export function Countdown({ t, at, room, onDone }: CountdownProps) {
   const seconds = Math.max(1, Math.ceil(left / 1000))
   return (
     <div className="countdown">
-      <p>{t.versus.ready}</p>
-      <b key={seconds}>{seconds}</b>
-      <p>{describeSetup(t, room.setup)}</p>
-      <section className="panel narrow">
+      <div className="count-sky">
+        <Globe />
+        <Road />
+        <p className="count-label">{t.versus.ready}</p>
+        <div className="count-stamp">
+          <b key={seconds}>{seconds}</b>
+        </div>
+        <FlightPath part={1 - Math.max(0, left) / total} label={t.versus.ready} />
+        <p className="count-tag">{describeSetup(t, room.setup)}</p>
+        <Hills className="count-hills" />
+      </div>
+      <section className="panel narrow count-how">
         <h2>{t.howTo.title}</h2>
         <HowTo
           t={t}
@@ -319,8 +353,9 @@ export function Ranking({ t, lang, standings, length, now }: RankingProps & { no
       <ol className="ranking">
         {standings.map((standing) => {
           const { id, me, name, place, score, results, left, away, finished, side, out } = standing
+          const still = !left && !finished && out === null
           return (
-            <li key={id} className={[me && 'me', side !== null && `side side-${side}`].filter(Boolean).join(' ')}>
+            <li key={id} className={[me && 'me', still && 'still', side !== null && `side side-${side}`].filter(Boolean).join(' ')}>
               <span className="place">{place}</span>
               <Avatar id={id} name={name} />
               <div>
@@ -330,8 +365,15 @@ export function Ranking({ t, lang, standings, length, now }: RankingProps & { no
                     <small>{t.versus.leftMark}</small>
                   ) : out !== null ? (
                     <small>{t.versus.outMark}</small>
+                  ) : away && !finished ? (
+                    <small>{t.versus.awayMark}</small>
                   ) : (
-                    away && !finished && <small>{t.versus.awayMark}</small>
+                    still && (
+                      <small className="still-mark">
+                        <i aria-hidden="true" />
+                        {t.versus.playingMark(Math.min(results.length + 1, length), length)}
+                      </small>
+                    )
                   )}
                 </p>
                 <Bunting length={length} results={results} current={!left && !finished} />
@@ -426,7 +468,7 @@ export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave 
         </p>
       )}
       <Ranking t={t} lang={lang} standings={standings} length={game.deck.length} />
-      <ReactionBar t={t} onReact={versus.react} />
+      <Chat t={t} room={room} onSay={versus.say} onReact={versus.react} />
       <Series t={t} room={room} />
       <NextGame t={t} versus={versus} room={room} />
       <ScreenInvite t={t} room={room} />

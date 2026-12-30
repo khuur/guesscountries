@@ -142,6 +142,8 @@ const en = {
     direction: (degrees: number) =>
       ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(degrees / 45) % 8]!,
     placeholder: 'Any country',
+    borders: 'Neighbour',
+    bordersLong: 'It borders the hidden country!',
   },
   route: {
     from: 'From',
@@ -165,6 +167,13 @@ const en = {
   land: (number: string) => `${number} km²`,
 
   oneTry: 'Only one try!',
+  /** The game as a trip, on a big screen. */
+  trip: {
+    which: 'Which country?',
+    notThis: (name: string) => `Not ${name}.`,
+    triesOf: (left: number, all: number) => `${left} of ${all} ${all === 1 ? 'try' : 'tries'} left`,
+    pointsWord: (points: number): string => (Math.abs(points) === 1 ? 'point' : 'points'),
+  },
   hints: 'Hints',
   hint: {
     fact: 'Fun fact',
@@ -451,6 +460,7 @@ const en = {
     copy: 'Copy the link',
     copied: 'Link copied',
     players: (count: number) => `Players: ${count}`,
+    aboard: 'On board',
     waiting: 'Waiting for the first friend…',
     waitingHost: (name: string) => `${name} chooses the game and starts it. Stay here.`,
     imReady: 'I’m ready',
@@ -470,6 +480,7 @@ const en = {
     ready: 'Get ready',
     you: 'You',
     stillPlaying: (names: string) => `Still playing: ${names}`,
+    playingMark: (question: number, length: number) => `playing · ${question}/${length}`,
     alone: 'Everybody else has left',
     win: 'You won!',
     loss: (names: string) => `${names} won`,
@@ -602,6 +613,7 @@ const en = {
   },
   version: 'Version',
   react: 'Send a reaction',
+  chat: { title: 'Chat', empty: 'No messages yet. Say hello!', placeholder: 'Write a message', send: 'Send' },
   reactions: { clap: 'Bravo', laugh: 'Funny', wow: 'Wow' } satisfies Record<Reaction['kind'], string>,
 
   roomOptions: {
@@ -790,6 +802,8 @@ const sl: Strings = {
     direction: (degrees) =>
       ['sever', 'severovzhod', 'vzhod', 'jugovzhod', 'jug', 'jugozahod', 'zahod', 'severozahod'][Math.round(degrees / 45) % 8]!,
     placeholder: 'Katerakoli država',
+    borders: 'Soseda',
+    bordersLong: 'Meji na skrito državo!',
   },
   route: {
     from: 'Od',
@@ -813,6 +827,15 @@ const sl: Strings = {
   land: (number) => `${number} km²`,
 
   oneTry: 'Samo en poskus!',
+  trip: {
+    which: 'Katera država?',
+    notThis: (name) => `Ni ${name}.`,
+    triesOf: (left, all) => `${left} od ${all} ${all === 1 ? 'poskusa' : 'poskusov'}`,
+    pointsWord: (points) => {
+      const last = Math.abs(points) % 100
+      return last === 1 ? 'točka' : last === 2 ? 'točki' : last === 3 || last === 4 ? 'točke' : 'točk'
+    },
+  },
   hints: 'Namigi',
   hint: {
     fact: 'Zanimivost',
@@ -1097,6 +1120,7 @@ const sl: Strings = {
     copy: 'Kopiraj povezavo',
     copied: 'Povezava je kopirana',
     players: (count) => `Igralci: ${count}`,
+    aboard: 'Na krovu',
     waiting: 'Čakam na prvega prijatelja …',
     waitingHost: (name) => `Igro izbere in začne ${name}. Ostani tu.`,
     imReady: 'Lahko začnemo',
@@ -1116,6 +1140,7 @@ const sl: Strings = {
     ready: 'Pripravi se',
     you: 'Ti',
     stillPlaying: (names) => `Še v igri: ${names}`,
+    playingMark: (question, length) => `še igra · ${question}/${length}`,
     alone: 'Vsi drugi so odšli',
     win: 'Zmaga je tvoja!',
     loss: (names) => `Zmaga: ${names}`,
@@ -1248,6 +1273,7 @@ const sl: Strings = {
   },
   version: 'Različica',
   react: 'Pošlji odziv',
+  chat: { title: 'Klepet', empty: 'Še ni sporočil. Pozdravi!', placeholder: 'Napiši sporočilo', send: 'Pošlji' },
   reactions: { clap: 'Bravo', laugh: 'Smešno', wow: 'Uau' },
 
   roomOptions: {

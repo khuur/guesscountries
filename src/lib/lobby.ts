@@ -25,6 +25,18 @@ export interface Reaction {
   n: number
 }
 
+/** A message in the chat of a room. Every player keeps their last few, so nobody writes over the others. */
+export interface Said {
+  /** Counts up, so a message sent twice is kept once. */
+  n: number
+  text: string
+  /** When the server got it, by its clock. */
+  at: number
+}
+export const MAX_SAID = 200
+/** How many of their own messages each player keeps in the room. */
+export const KEPT_SAID = 8
+
 export interface Player {
   id: string
   name: string
@@ -49,6 +61,8 @@ export interface Player {
   /** Games won in this room without teams. */
   wins: number
   reaction: Reaction | null
+  /** The newest messages of the player, the oldest first. Missing from older servers. */
+  said?: Said[]
   /** In a knockout: after which cut the player was out. Null while they are in. */
   out: number | null
 }
@@ -112,7 +126,15 @@ export type LobbyRequest =
   | ({ action: 'create'; name: string; setup: Setup } & RoomOptions)
   | { action: 'join'; name: string }
   /** `ready` is the round after which the player is ready for the next one. Left out, it stays as it was. */
-  | { action: 'sync'; token: string; progress: Progress | null; ready?: number | null; reaction?: Reaction | null }
+  | {
+      action: 'sync'
+      token: string
+      progress: Progress | null
+      ready?: number | null
+      reaction?: Reaction | null
+      /** A message for the chat, sent again until the room has it. */
+      say?: { n: number; text: string } | null
+    }
   /** Players choose their own team. The leader can also move the others. */
   | { action: 'team'; token: string; player: string; team: Team }
   /** Only for the leader: */

@@ -1,5 +1,5 @@
 import { ArrowUp, Check, Clock, Flag as Goal, X } from 'lucide-react'
-import { nameOf, type Lang } from '../data/countries'
+import { countryByCode, nameOf, type Lang } from '../data/countries'
 import { describeNumber, formatNumber, type Strings } from '../i18n'
 import { bearing, kilometres, warmth } from '../lib/distance'
 import { BET_MS, BETS, type Bet, type Game } from '../lib/game'
@@ -85,17 +85,24 @@ export function OrderList({ t, lang, game, question, chosen, onChosen }: OrderPr
 export function Guesses({ t, lang, game, question }: Props) {
   const newest = game.wrongGuesses.at(-1)
   const guesses = game.wrongGuesses
-    .map((code) => ({ code, km: kilometres(code, question.right), degrees: bearing(code, question.right) }))
+    .map((code) => ({
+      code,
+      km: kilometres(code, question.right),
+      degrees: bearing(code, question.right),
+      // Close by is not always next door: the border says more.
+      borders: countryByCode(code).neighbours.includes(question.right),
+    }))
     .sort((a, b) => a.km - b.km)
   return (
     <div className="track">
       <h1>{t.ask2.distance}</h1>
       {!guesses.length && <p>{t.distance.start}</p>}
       <ol className="guesses">
-        {guesses.map(({ code, km, degrees }) => (
-          <li key={code} className={code === newest ? 'newest' : undefined}>
+        {guesses.map(({ code, km, degrees, borders }) => (
+          <li key={code} className={[code === newest && 'newest', borders && 'borders'].filter(Boolean).join(' ') || undefined}>
             <Flag code={code} />
             <b>{nameOf(code, lang)}</b>
+            {borders && <em>{t.distance.borders}</em>}
             <span>{t.distance.away(formatNumber(km, lang))}</span>
             <ArrowUp
               style={{ rotate: `${degrees}deg` }}

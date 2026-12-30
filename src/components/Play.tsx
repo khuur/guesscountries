@@ -48,11 +48,12 @@ import { isTogether, limitsOf } from '../lib/setup'
 import { feel, play } from '../lib/sound'
 import type { Standing } from '../lib/standings'
 import { PIECES } from '../lib/veil'
-import { useShortView } from '../lib/viewport'
+import { useShortView, useWideView } from '../lib/viewport'
 import { Bunting } from './Bunting'
 import { Counter } from './Counter'
 import { FlagStage } from './FlagStage'
 import { International } from './Names'
+import { FlightPath, Globe, Hills, Postmark, TicketButton, TryFlags } from './Pixel'
 import { HINT_ICONS } from './Icon'
 import type { Pin } from './PinMap'
 import { BetPanel, Guesses, OrderList, Way } from './PlayParts'
@@ -88,6 +89,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
   const [chosen, setChosen] = useState<string[]>([])
   const [pin, setPin] = useState<Pin | null>(null)
   const short = useShortView()
+  const wide = useWideView()
   const input = useRef<HTMLInputElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const { rules, regions } = game.setup
@@ -107,13 +109,16 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
   const betting = isBetting(game)
   const { screen } = limitsOf(game.setup)
   const lookUp = rules === 'versus' && screen && !revealed && ON_BIG_SCREEN.includes(topic)
+  // On a computer a typed answer is a trip: the flag as a stamp in the sky, and the question below it.
+  const classic =
+    wide && !onMap && !picking && topic !== 'distance' && topic !== 'route' && !lookUp && !betting && !standings
 
   // Also when a mixed game comes back to a question with typing.
   useEffect(() => input.current?.focus({ preventScroll: true }), [index, typing, betting])
   // Without an answer box there is nothing else for the Enter key.
   useEffect(() => {
-    if (revealed && picking) nextButton.current?.focus({ preventScroll: true })
-  }, [revealed, picking])
+    if (revealed && (picking || classic)) nextButton.current?.focus({ preventScroll: true })
+  }, [revealed, picking, classic])
 
   useEffect(() => {
     if (upcoming) new Image().src = flagUrl(upcoming)
@@ -424,6 +429,256 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
     )
   }
 
+  const answerInput = (
+    <input
+      ref={input}
+      type="text"
+      value={text}
+      onChange={(event) => !revealed && setText(event.target.value)}
+      aria-label={inputLabel ?? t.ask.flags.type}
+      placeholder={revealed ? '' : (placeholder ?? t.placeholder.flags)}
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="words"
+      spellCheck={false}
+      enterKeyHint={revealed ? 'next' : 'done'}
+    />
+  )
+
+  /** What the game says about the last answer. The trip says a wrong guess in its title instead. */
+  function notes(withWrong: boolean): ReactNode {
+    const { feedback } = game
+    return (
+      <>
+        {feedback?.kind === 'wrong' && topic === 'distance' && (
+          <p>
+            {t.distance.guess(feedback.country.name[lang], formatNumber(kilometres(feedback.country.code, country.code), lang))}{' '}
+            {t.distance.go(t.distance.direction(bearing(feedback.country.code, country.code)))}
+            {country.neighbours.includes(feedback.country.code) && <b className="borders"> {t.distance.bordersLong}</b>}
+          </p>
+        )}
+        {withWrong && feedback?.kind === 'wrong' && topic !== 'distance' && (
+          <p className="wrong" key={game.wrongGuesses.length}>
+            {wrongText()}
+          </p>
+        )}
+        {feedback?.kind === 'repeat' && (
+          <p>{t.repeat((askedForCapital ? feedback.country.capital : feedback.country.name)[lang])}</p>
+        )}
+        {feedback?.kind === 'twin' && <p>{t.twin(feedback.country.name[lang])}</p>}
+        {feedback?.kind === 'found' && (
+          <p className="found-one">
+            <Check /> {t.foundOne(feedback.country.name[lang], feedback.left)}
+          </p>
+        )}
+        {(feedback?.kind === 'step' || feedback?.kind === 'back') && (
+          <p className="found-one">
+            {feedback.kind === 'step' ? <Check /> : null}{' '}
+            {(feedback.kind === 'step' ? t.route.here : t.route.back)(feedback.country.name[lang])}
+          </p>
+        )}
+        {feedback?.kind === 'unknown' && <p>{t.unknown[named]}</p>}
+      </>
+    )
+  }
+
+  function worthAndHints(): ReactNode {
+    return (
+      <>
+        {/* Outside the live region: with a clock it changes all the time. */}
+        {!revealed && !game.feedback && (
+          <p className="worth">
+            {tries === 1 && <b>{t.oneTry} </b>}
+            {game.bet ? <b>{t.bet.risk(game.bet)}. </b> : null}
+            {t.worth(worth(game, question), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game, question))}
+          </p>
+        )}
+        {!revealed && shownHints.length > 0 && (
+          <dl className="hint-list" aria-live="polite">
+            {/* The newest first, where there is room for only one. */}
+            {shownHints.map((kind) => (
+              <div key={kind}>
+                <dt>{t.hint[kind]}</dt>
+                <dd className={kind === 'letters' ? 'letters' : undefined}>{hintContent(kind)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </>
+    )
+  }
+
+  if (classic) {
+    // A wrong guess and the answer are said in the title, for the questions that are only a flag or a shape.
+    const titled = !askedForCapital && topic !== 'neighbours'
+    const wrongGuess = game.feedback?.kind === 'wrong' ? game.feedback.country : null
+    const shownName =
+      topic === 'neighbours' ? neighboursOf(country).map((code) => nameOf(code, lang)).join(', ') : solution[lang]
+    const today = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'numeric' }).format(new Date())
+    return (
+      <div className={['play classic', revealed && 'revealed', result?.correct && 'right'].filter(Boolean).join(' ')}>
+        <div className="trip-sky">
+          <Globe />
+          <div className="trip-top">
+            <p className="trip-count" aria-label={`${t.question} ${index + 1}/${deck.length}`}>
+              {index + 1} <small>/</small> {deck.length}
+            </p>
+            <dl className="trip-stats">
+              {rules !== 'versus' && game.streak >= 2 && (
+                <div>
+                  <dt>{t.streak}</dt>
+                  <dd>
+                    <Flame className={game.streak >= 3 ? 'hot' : undefined} />
+                    {game.streak}
+                  </dd>
+                </div>
+              )}
+              {rules === 'time' && (
+                <div className={seconds <= 10 ? 'clock urgent' : 'clock'}>
+                  <dt>{t.time}</dt>
+                  <dd>
+                    <Clock />
+                    {seconds}
+                  </dd>
+                </div>
+              )}
+              {rules === 'survival' && (
+                <div>
+                  <dt>{t.lives}</dt>
+                  <dd aria-label={String(game.lives)}>
+                    <Pips left={game.lives} total={LIVES} />
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <p className="trip-score">
+              <Counter value={game.score} lang={lang} /> {t.trip.pointsWord(game.score)}
+            </p>
+          </div>
+          <FlightPath part={(index + 1) / deck.length} label={`${t.question} ${index + 1}/${deck.length}`} />
+          <div className="trip-stamp">
+            {stage()}
+            {revealed && result?.correct && <Postmark label={solution[lang]} date={today} />}
+          </div>
+          <Hills className="trip-hills" />
+          <div className="trip-quit">
+            {children}
+            <button type="button" className="ghost px" onClick={onQuit}>
+              <X />
+              {game.daily ? t.daily.pause : t.quit}
+            </button>
+          </div>
+        </div>
+
+        <section className="trip-panel">
+          <div className="trip-title" aria-live="polite">
+            {result ? (
+              <>
+                {!result.correct && <p>{topic === 'neighbours' ? t.missedNeighbours : t.missed}</p>}
+                <h1 className={result.correct ? 'hit' : 'miss'} key="result">
+                  {shownName}
+                  {result.correct && '!'}
+                </h1>
+                {solution[other] !== solution[lang] && topic !== 'neighbours' && <p>{solution[other]}</p>}
+              </>
+            ) : titled ? (
+              wrongGuess ? (
+                <h1 className="miss" key={game.wrongGuesses.length}>
+                  {t.trip.notThis(wrongGuess.name[lang])}
+                </h1>
+              ) : (
+                <h1>{topic === 'shapes' ? t.ask2.shapes : t.trip.which}</h1>
+              )
+            ) : (
+              <>
+                <p>{topic === 'neighbours' ? t.ask2.neighbours : t.ask.capitals.type}</p>
+                <h1>
+                  {country.name[lang]} <International name={country.name} lang={lang} />
+                </h1>
+              </>
+            )}
+          </div>
+
+          {result && (
+            <div className="trip-result">
+              {result.points !== 0 && (
+                <p className={result.points > 0 ? 'trip-points' : 'trip-points loss'}>{t.points(result.points)}</p>
+              )}
+              {solutionDetails.length > 1 && <p>{solutionDetails.at(-1)}</p>}
+              {!result.exact && result.correct && <p>{t.correctTypo}</p>}
+            </div>
+          )}
+
+          {topic === 'neighbours' && !revealed && (
+            <p className="found">
+              <b>{t.foundNeighbours(game.found.length, game.found.length + missing)}</b>
+              {game.found.map((code) => (
+                <span key={code}>{nameOf(code, lang)}</span>
+              ))}
+            </p>
+          )}
+
+          <form className="trip-answer" onSubmit={submit}>
+            {!revealed && answerInput}
+            {!revealed && triesLeft !== null && (
+              <p className="trip-tries">
+                <TryFlags left={triesLeft} all={withOptions ? 1 : allTries} />
+                {t.trip.triesOf(triesLeft, withOptions ? 1 : allTries)}
+              </p>
+            )}
+            <TicketButton ref={nextButton} type="submit" onMouseDown={keepFocus}>
+              {revealed ? (isLastQuestion(game) ? t.finish : t.next) : t.check}
+            </TicketButton>
+            {revealed && hold !== null && (
+              <p className="hold" role="status">
+                {hold}
+              </p>
+            )}
+          </form>
+
+          {!revealed && (
+            <div
+              key={withOptions ? 'options' : 'hints'}
+              className={withOptions ? 'trip-hints options' : 'trip-hints'}
+              role="group"
+              aria-label={withOptions ? t.hint.options : t.hints}
+            >
+              {withOptions && optionButtons()}
+              {!withOptions &&
+                kinds.map((kind) => {
+                  const blocked = kind === 'capital' && capitalGivesItAway(country)
+                  const used = game.hints.includes(kind)
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      className={used ? 'px chosen' : 'px'}
+                      disabled={blocked || used}
+                      title={blocked ? t.capitalBlocked : undefined}
+                      onMouseDown={keepFocus}
+                      onClick={() => dispatch({ type: 'hint', kind })}
+                    >
+                      {t.hint[kind]} <small>−{HINT_COST[kind]}</small>
+                    </button>
+                  )
+                })}
+              <button type="button" className="px skip" onMouseDown={keepFocus} onClick={skip}>
+                {t.skip[rules]}
+              </button>
+            </div>
+          )}
+
+          <div className="trip-info">
+            <div className="feedback" aria-live="polite">
+              {notes(!titled)}
+            </div>
+            {worthAndHints()}
+          </div>
+        </section>
+      </div>
+    )
+  }
+
   const layout = [
     'play',
     onMap && 'on-map',
@@ -557,19 +812,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
                 {revealed ? '' : pin ? t.pinPlaced : t.pinEmpty}
               </p>
             ) : (
-              <input
-                ref={input}
-                type="text"
-                value={text}
-                onChange={(event) => !revealed && setText(event.target.value)}
-                aria-label={inputLabel ?? t.ask.flags.type}
-                placeholder={revealed ? '' : (placeholder ?? t.placeholder.flags)}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="words"
-                spellCheck={false}
-                enterKeyHint={revealed ? 'next' : 'done'}
-              />
+              answerInput
             )}
             <button
               ref={nextButton}
@@ -627,56 +870,9 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
             <div className="info">
               <div className="feedback" aria-live="polite">
                 {answerCard()}
-                {game.feedback?.kind === 'wrong' && topic === 'distance' && (
-                  <p>
-                    {t.distance.guess(
-                      game.feedback.country.name[lang],
-                      formatNumber(kilometres(game.feedback.country.code, country.code), lang),
-                    )}{' '}
-                    {t.distance.go(t.distance.direction(bearing(game.feedback.country.code, country.code)))}
-                  </p>
-                )}
-                {game.feedback?.kind === 'wrong' && topic !== 'distance' && (
-                  <p className="wrong" key={game.wrongGuesses.length}>
-                    {wrongText()}
-                  </p>
-                )}
-                {game.feedback?.kind === 'repeat' && (
-                  <p>{t.repeat((askedForCapital ? game.feedback.country.capital : game.feedback.country.name)[lang])}</p>
-                )}
-                {game.feedback?.kind === 'twin' && <p>{t.twin(game.feedback.country.name[lang])}</p>}
-                {game.feedback?.kind === 'found' && (
-                  <p className="found-one">
-                    <Check /> {t.foundOne(game.feedback.country.name[lang], game.feedback.left)}
-                  </p>
-                )}
-                {(game.feedback?.kind === 'step' || game.feedback?.kind === 'back') && (
-                  <p className="found-one">
-                    {game.feedback.kind === 'step' ? <Check /> : null}{' '}
-                    {(game.feedback.kind === 'step' ? t.route.here : t.route.back)(game.feedback.country.name[lang])}
-                  </p>
-                )}
-                {game.feedback?.kind === 'unknown' && <p>{t.unknown[named]}</p>}
+                {notes(true)}
               </div>
-              {/* Outside the live region: with a clock it changes all the time. */}
-              {!revealed && !game.feedback && (
-                <p className="worth">
-                  {tries === 1 && <b>{t.oneTry} </b>}
-                  {game.bet ? <b>{t.bet.risk(game.bet)}. </b> : null}
-                  {t.worth(worth(game, question), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game, question))}
-                </p>
-              )}
-              {!revealed && shownHints.length > 0 && (
-                <dl className="hint-list" aria-live="polite">
-                  {/* The newest first, where there is room for only one. */}
-                  {shownHints.map((kind) => (
-                    <div key={kind}>
-                      <dt>{t.hint[kind]}</dt>
-                      <dd className={kind === 'letters' ? 'letters' : undefined}>{hintContent(kind)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
+              {worthAndHints()}
             </div>
           </div>
         </section>
