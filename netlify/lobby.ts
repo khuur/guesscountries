@@ -115,16 +115,22 @@ export const ABANDONED_MS = 60 * 60_000
 const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, slot) => slot)
 const lobbyKey = (code: string) => `${code}/lobby`
 const seatKey = (code: string, slot: number) => `${code}/p${slot}`
+/** When each page that only watches the room was last here. */
+const watchersKey = (code: string) => `${code}/watchers`
+type Watchers = Record<string, number>
+const MAX_WATCHERS = 100
 const idOf = ({ slot, seat }: Taken) => `${slot}-${seat.joinedAt}`
 
 async function load(store: Store, code: string) {
-  const [lobby, ...seats] = await Promise.all([
+  const [watchers, lobby, ...seats] = await Promise.all([
+    store.get(watchersKey(code)),
     store.get(lobbyKey(code)),
     ...SLOTS.map((slot) => store.get(seatKey(code, slot))),
   ])
   return {
     lobby: (lobby?.data as Lobby | undefined) ?? null,
     etag: lobby?.etag,
+    watchers: (watchers?.data as Watchers | undefined) ?? {},
     taken: SLOTS.flatMap((slot): Taken[] => {
       const found = seats[slot]
       return found ? [{ slot, seat: found.data as Seat, etag: found.etag }] : []
@@ -140,7 +146,7 @@ function isAbandoned({ lobby, taken }: Loaded, now: number): boolean {
 
 /** Deletes the lobby last, so nobody can open a new one while old seats are still there. */
 async function remove(store: Store, code: string): Promise<void> {
-  await Promise.all(SLOTS.map((slot) => store.delete(seatKey(code, slot))))
+  await Promise.all([...SLOTS.map((slot) => store.delete(seatKey(code, slot))), store.delete(watchersKey(code))])
   await store.delete(lobbyKey(code))
 }
 
@@ -262,7 +268,7 @@ const optionsOf = ({ listed, spectators }: { listed?: unknown; spectators?: unkn
 })
 
 /** The room as one of its players sees it, or somebody who only watches. */
-function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], now: number): Room {
+function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], now: number, watchers: Watchers = {}): Room {
   const mine: Taken | null = me && { ...me, seat: { ...me.seat, seen: now } }
   const everybody = mine ? [...taken.filter(({ slot }) => slot !== mine.slot), mine] : taken
   const players = present(everybody, now)
@@ -312,6 +318,7 @@ function roomFor(code: string, me: Taken | null, lobby: Lobby, taken: Taken[], n
         }
       : null,
     cup: cupOf(lobby, totals),
+    watching: Object.values(watchers).filter((seen) => now - seen <= AWAY_MS).length,
     ...optionsOf(lobby),
   }
 }
@@ -421,7 +428,7 @@ export async function handleLobby(
   }
 
   const loaded = await load(store, code)
-  const { lobby, taken } = loaded
+  const { lobby, taken, watchers } = loaded
 
   if (request.action === 'join') {
     const name = cleanName(request.name)
@@ -443,7 +450,7 @@ export async function handleLobby(
       // Only one of two people joining at the same moment gets a seat. The other tries the next one.
       const condition = gone?.etag ? { onlyIfMatch: gone.etag } : ({ onlyIfNew: true } as const)
       if (await store.set(seatKey(code, slot), seat, condition)) {
-        return { token: seat.token, room: roomFor(code, { slot, seat }, lobby, taken, now) }
+        return { token: seat.token, room: roomFor(code, { slot, seat }, lobby, taken, now, watchers) }
       }
     }
     return fail('full')
@@ -452,7 +459,15 @@ export async function handleLobby(
   if (request.action === 'watch') {
     if (!lobby || !present(taken, now).length) return fail('missing')
     if (!optionsOf(lobby).spectators) return fail('unwatched')
-    return { token: '', room: roomFor(code, null, lobby, taken, now) }
+    const viewer = typeof request.viewer === 'string' ? request.viewer.slice(0, 40) : ''
+    let seen = watchers
+    // Only now and then, and it does not matter if two pages write at once and one is lost for a moment.
+    if (viewer && !(now - (watchers[viewer] ?? 0) <= HEARTBEAT_MS)) {
+      const fresh = Object.entries(watchers).filter(([, at]) => now - at <= AWAY_MS)
+      seen = Object.fromEntries([...fresh.slice(-(MAX_WATCHERS - 1)), [viewer, now]])
+      await store.set(watchersKey(code), seen)
+    }
+    return { token: '', room: roomFor(code, null, lobby, taken, now, seen) }
   }
 
   if (typeof request.token !== 'string' || !request.token) return fail('invalid')
@@ -464,7 +479,7 @@ export async function handleLobby(
 
   const others = present(taken, now).filter((player) => player !== me)
   const isLeader = () => roomFor(code, me, lobby, taken, now).leader === idOf(me)
-  const reply = (current: Lobby, mine = me): LobbyReply => ({ token, room: roomFor(code, mine, current, taken, now) })
+  const reply = (current: Lobby, mine = me): LobbyReply => ({ token, room: roomFor(code, mine, current, taken, now, watchers) })
   /** Made on top of what somebody else, or the same player a moment ago, has changed. Null when it no longer makes sense. */
   async function adjust(update: (current: Lobby) => Lobby | null): Promise<LobbyReply> {
     for (let tries = 0; tries < 6; tries++) {

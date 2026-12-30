@@ -1,4 +1,4 @@
-import { Check, CircleCheckBig, Flag, Hand, Link, LogOut, Play, RotateCcw, Settings2, Trophy, Tv } from 'lucide-react'
+import { Check, CircleCheckBig, Eye, Flag, Hand, Link, LogOut, Play, RotateCcw, Settings2, Trophy, Tv } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
 import { describeSetup, formatNumber, type Strings } from '../i18n'
@@ -15,6 +15,7 @@ import { Avatar } from './Avatar'
 import { Bunting } from './Bunting'
 import { FlightPath, Globe, Hills, Road } from './Pixel'
 import { useAsk } from './Dialogs'
+import { Fold } from './Fold'
 import { HowTo } from './HowTo'
 import { MissedList } from './MissedList'
 import { Players, Series } from './Players'
@@ -49,12 +50,20 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
         <div className="stack">
           <Series t={t} room={room} />
           <div>
-            <h2>{t.versus.players(room.players.length)}</h2>
+            <PlayersTitle t={t} room={room} />
             <Players t={t} versus={versus} room={room} />
           </div>
-          <div className="last">
-            <h2>{t.howTo.title}</h2>
-            <HowTo t={t} setup={room.next} boost={me?.boost} players={room.players.length} />
+          <div>
+            <h2>{t.roomOptions.title}</h2>
+            <div className="fields">
+              <RoomFields t={t} options={room} onOptions={leading ? versus.setOptions : undefined} />
+            </div>
+          </div>
+          {/* Opens only for those who want to read it. */}
+          <div className="last how-fold">
+            <Fold label={t.howTo.title} value={describeSetup(t, room.next)}>
+              <HowTo t={t} setup={room.next} boost={me?.boost} players={room.players.length} />
+            </Fold>
           </div>
         </div>
         <div className="stack">
@@ -69,12 +78,6 @@ export function WaitingRoom({ t, lang, versus, room, onLeave }: Props) {
           <Chat t={t} room={room} onSay={versus.say} onReact={versus.react} />
           <NextGame t={t} versus={versus} room={room} open />
           <ScreenInvite t={t} room={room} />
-          <div>
-            <h2>{t.roomOptions.title}</h2>
-            <div className="fields">
-              <RoomFields t={t} options={room} onOptions={leading ? versus.setOptions : undefined} />
-            </div>
-          </div>
         </div>
       </div>
       <div className="go">
@@ -470,7 +473,7 @@ export function VersusResults({ t, lang, game, versus, room, onOutcome, onLeave 
       <Ranking t={t} lang={lang} standings={standings} length={game.deck.length} />
       <div className="room-pair">
         <div className="room-players">
-          <h2>{t.versus.players(room.players.length)}</h2>
+          <PlayersTitle t={t} room={room} />
           <Players t={t} versus={versus} room={room} />
         </div>
         <div className="room-talk">
@@ -551,6 +554,22 @@ function Steps({ length, results }: { length: number; results: boolean[] }) {
       {Array.from({ length }, (_, i) => (
         <i key={i} className={results[i] === undefined ? undefined : results[i] ? 'hit' : 'miss'} />
       ))}
+    </div>
+  )
+}
+
+/** How many play, and how many only watch when watching is allowed. */
+function PlayersTitle({ t, room }: { t: Strings; room: Room }) {
+  const watching = room.watching
+  return (
+    <div className="players-title">
+      <h2>{t.versus.players(room.players.length)}</h2>
+      {room.spectators && watching !== undefined && (
+        <span className="watching" title={t.versus.watchingHint}>
+          <Eye aria-hidden size={16} strokeWidth={2.5} />
+          {t.versus.watching(watching)}
+        </span>
+      )}
     </div>
   )
 }

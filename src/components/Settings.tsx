@@ -5,7 +5,7 @@ import type { Lang } from '../data/countries'
 import type { Strings } from '../i18n'
 import { useInstall } from '../lib/install'
 import { celebrate } from '../lib/celebrate'
-import { setOptions, useOptions } from '../lib/options'
+import { setOptions, useOptions, type TextSize } from '../lib/options'
 import { canVibrate, feel, play } from '../lib/sound'
 import type { ThemeChoice, ThemeState } from '../lib/theme'
 import { bringHere, takeAway, type TransferError } from '../lib/transfer'
@@ -23,7 +23,7 @@ interface Props {
 
 /** The button in the header with everything that is about this device. */
 export function Settings({ t, lang, appearance, inRoom }: Props) {
-  const { sound, vibration, animations, confetti } = useOptions()
+  const { sound, vibration, animations, confetti, text } = useOptions()
   const { way, install } = useInstall()
   const s = t.settings
   return (
@@ -45,6 +45,16 @@ export function Settings({ t, lang, appearance, inRoom }: Props) {
                 { value: 'dark', label: s.looks.dark, icon: <Moon /> },
               ]}
               onChange={appearance.choose}
+            />
+            <Choice<TextSize>
+              label={s.text}
+              value={text}
+              options={[
+                { value: 'normal', label: s.texts.normal },
+                { value: 'small', label: s.texts.small },
+                { value: 'smaller', label: s.texts.smaller },
+              ]}
+              onChange={(next) => setOptions({ text: next })}
             />
             {/* What is turned on shows itself at once. */}
             <div className="switches">

@@ -120,6 +120,8 @@ export interface Room extends RoomOptions {
   startsIn: number
   live: Live | null
   cup: Tournament | null
+  /** Pages that only watch the room right now. Missing from older servers. */
+  watching?: number
 }
 
 export type LobbyRequest =
@@ -146,7 +148,8 @@ export type LobbyRequest =
   | { action: 'start'; token: string; round: number; setup: Setup; deck: string[] }
   | { action: 'leave'; token: string }
   /** Looks on without taking a seat. The answer has no token and nobody in it is "you". */
-  | { action: 'watch' }
+  /** `viewer` is the same for one page all the time it watches, so it is counted once. */
+  | { action: 'watch'; viewer?: string }
 
 /** A room in the list of open rooms. */
 export interface OpenRoom {

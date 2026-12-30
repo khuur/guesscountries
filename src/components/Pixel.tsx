@@ -93,7 +93,12 @@ export function Passport() {
 /** A round green postmark that lands on what is done, with the day under the word. */
 /** The lines of a globe, faint in the sky of the game. */
 export function Globe() {
-  return <div className="globe" aria-hidden="true" dangerouslySetInnerHTML={{ __html: globe }} />
+  // The layer ends where the sky ends, so the globe never reaches the ground.
+  return (
+    <div className="globe-layer" aria-hidden="true">
+      <div className="globe" dangerouslySetInnerHTML={{ __html: globe }} />
+    </div>
+  )
 }
 
 const PLANE =

@@ -461,6 +461,8 @@ const en = {
     copy: 'Copy the link',
     copied: 'Link copied',
     players: (count: number) => `Players: ${count}`,
+    watching: (count: number) => `Watching: ${count}`,
+    watchingHint: 'People who only watch the room, without playing',
     aboard: 'On board',
     waiting: 'Waiting for the first friend…',
     waitingHost: (name: string) => `${name} chooses the game and starts it. Stay here.`,
@@ -590,6 +592,8 @@ const en = {
     confetti: 'Confetti',
     look: 'Appearance',
     looks: { system: 'System', light: 'Light', dark: 'Dark' },
+    text: 'Text size',
+    texts: { normal: 'Normal', small: 'Small', smaller: 'Smaller' },
     install: 'Put the game on your home screen',
     installText: 'It opens like an app, over the whole screen.',
     installButton: 'Install',
@@ -644,6 +648,10 @@ const en = {
     startsIn: (seconds: number) => `Starts in ${seconds} s`,
     finished: 'Finished',
     joinNext: 'Join the next game',
+    mine: 'Your rooms',
+    mineEmpty: 'Rooms you open or join show up here.',
+    codePlaceholder: 'Room code…',
+    people: (count: number) => `${count} ${count === 1 ? 'player' : 'players'}`,
   },
 
   stats: {
@@ -1122,6 +1130,8 @@ const sl: Strings = {
     copy: 'Kopiraj povezavo',
     copied: 'Povezava je kopirana',
     players: (count) => `Igralci: ${count}`,
+    watching: (count) => `Gledalci: ${count}`,
+    watchingHint: 'Ljudje, ki sobo samo gledajo in ne igrajo',
     aboard: 'Na krovu',
     waiting: 'Čakam na prvega prijatelja …',
     waitingHost: (name) => `Igro izbere in začne ${name}. Ostani tu.`,
@@ -1251,6 +1261,8 @@ const sl: Strings = {
     confetti: 'Konfeti',
     look: 'Videz',
     looks: { system: 'Sistem', light: 'Svetlo', dark: 'Temno' },
+    text: 'Velikost črk',
+    texts: { normal: 'Običajna', small: 'Manjša', smaller: 'Najmanjša' },
     install: 'Dodaj igro na začetni zaslon',
     installText: 'Odpre se kot aplikacija, čez cel zaslon.',
     installButton: 'Namesti',
@@ -1291,6 +1303,13 @@ const sl: Strings = {
   rooms: {
     title: 'Sobe',
     text: 'Igraj s prijatelji ali glej igro, ki že teče.',
+    mine: 'Tvoje sobe',
+    mineEmpty: 'Tu se pokažejo sobe, ki jih odpreš ali v katere vstopiš.',
+    codePlaceholder: 'Koda sobe …',
+    people: (count) => {
+      const last = count % 100
+      return `${count} ${last === 1 ? 'igralec' : last === 2 ? 'igralca' : last === 3 || last === 4 ? 'igralci' : 'igralcev'}`
+    },
     open: 'Odpri sobo',
     online: 'Odprte ta trenutek',
     loading: 'Iščem sobe …',

@@ -3,6 +3,10 @@ import { DEFAULT_SETUP, isSetup, QUIZZES, setupOf, tidy, type Setup } from './se
 import { BADGES, type Badge } from './badges'
 import { checkArchive, checkDaily, type Archive, type Daily } from './daily'
 import type { Options } from './options'
+
+/** How big the letters can be, see Settings. */
+export const TEXT_SIZES = ['normal', 'small', 'smaller'] as const
+export type TextSize = (typeof TEXT_SIZES)[number]
 import { NO_STATS, type Stats } from './stats'
 import type { ThemeChoice } from './theme'
 
@@ -89,6 +93,28 @@ export function loadName(): string {
 }
 export const saveName = (name: string) => write(local, 'name', name)
 
+/** A room the player opened or joined, to find it again on the page of rooms. */
+export interface MyRoom {
+  code: string
+  /** How many were in it the last time. */
+  players: number
+  at: number
+}
+const KEPT_ROOMS = 6
+
+export function loadMyRooms(): MyRoom[] {
+  const saved = read(local, 'rooms')
+  if (!Array.isArray(saved)) return []
+  return saved
+    .filter((room): room is MyRoom => typeof room?.code === 'string' && typeof room.players === 'number' && typeof room.at === 'number')
+    .slice(0, KEPT_ROOMS)
+}
+
+export function rememberRoom(code: string, players: number): void {
+  const others = loadMyRooms().filter((room) => room.code !== code)
+  write(local, 'rooms', [{ code, players, at: Date.now() }, ...others].slice(0, KEPT_ROOMS))
+}
+
 /** A game with friends survives a reload of the tab. Phones often reload tabs after switching apps. */
 export const loadVersus = <T>(): T | null => read(session, 'versus') as T | null
 export const saveVersus = (value: unknown) => write(session, 'versus', value)
@@ -121,6 +147,7 @@ export function loadOptions(): Partial<Options> {
   const saved = read(local, 'options')
   if (!isObject(saved)) return {}
   const names = ['sound', 'vibration', 'animations', 'confetti'] as const
-  return Object.fromEntries(names.filter((name) => typeof saved[name] === 'boolean').map((name) => [name, saved[name]]))
+  const switches = Object.fromEntries(names.filter((name) => typeof saved[name] === 'boolean').map((name) => [name, saved[name]]))
+  return TEXT_SIZES.includes(saved.text as TextSize) ? { ...switches, text: saved.text as TextSize } : switches
 }
 export const saveOptions = (options: Partial<Options>) => write(local, 'options', options)

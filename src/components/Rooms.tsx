@@ -1,13 +1,16 @@
-import { Eye, KeyRound, LogIn, Plus, Users } from 'lucide-react'
+import { Eye, LogIn, Users } from 'lucide-react'
+import { useState } from 'react'
 import type { Lang } from '../data/countries'
 import { describeSetup, type Strings } from '../i18n'
 import { useRooms, useWatch } from '../lib/api'
-import { MAX_PLAYERS } from '../lib/lobby'
+import { MAX_PLAYERS, normalizeCode } from '../lib/lobby'
+import { loadMyRooms } from '../lib/storage'
 import { questionOf } from '../lib/question'
 import { isDecided, standingsOf, type Standing } from '../lib/standings'
 import type { VersusError } from '../lib/useVersus'
 import { Avatar } from './Avatar'
 import { Flag } from './Flag'
+import { Globe, Hills, PixelArrow, TicketButton } from './Pixel'
 import { Names } from './Names'
 import { Series } from './Players'
 import { Review } from './Review'
@@ -15,6 +18,7 @@ import { Ranking } from './VersusScreens'
 
 interface Props {
   t: Strings
+  lang: Lang
   error: VersusError | null
   busy: boolean
   onOpen: () => void
@@ -23,28 +27,74 @@ interface Props {
   onWatch: (code: string) => void
 }
 
-export function Rooms({ t, error, busy, onOpen, onCode, onJoin, onWatch }: Props) {
+export function Rooms({ t, lang, error, busy, onOpen, onCode, onJoin, onWatch }: Props) {
   const { rooms, offline } = useRooms()
+  const [code, setCode] = useState('')
+  const [mine] = useState(loadMyRooms)
+  const day = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'numeric' })
   return (
-    <section className="panel narrow rooms">
-      <h1>{t.rooms.title}</h1>
-      <p className="intro">{t.rooms.text}</p>
-      <div className="actions">
-        <button type="button" className="primary large" onClick={onOpen}>
-          <Plus />
-          {t.rooms.open}
-        </button>
-        <button type="button" className="secondary large" onClick={onCode}>
-          <KeyRound />
-          {t.haveCode}
-        </button>
+    <section className="panel rooms">
+      <div className="rooms-sky">
+        <Globe />
+        <h1>{t.rooms.title}</h1>
+        <p className="intro">{t.rooms.text}</p>
+        <Hills className="rooms-hills" />
       </div>
-      {(error || offline) && (
-        <p className="notice" role="alert">
-          {error ? t.versus.errors[error] : t.versus.offline}
-        </p>
-      )}
-      <h2>{t.rooms.online}</h2>
+      <div className="rooms-grid">
+        <div className="rooms-start">
+          <TicketButton onClick={onOpen}>{t.rooms.open}</TicketButton>
+          <form
+            className="code-join"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const clean = normalizeCode(code)
+              if (clean) onJoin(clean)
+              else onCode()
+            }}
+          >
+            <input
+              type="text"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder={t.rooms.codePlaceholder}
+              aria-label={t.versus.code}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="go"
+            />
+            <button type="submit" className="px chosen" disabled={busy}>
+              {t.versus.join}
+            </button>
+          </form>
+          {(error || offline) && (
+            <p className="notice" role="alert">
+              {error ? t.versus.errors[error] : t.versus.offline}
+            </p>
+          )}
+        </div>
+        <div className="rooms-mine">
+          <h2>{t.rooms.mine}</h2>
+          {mine.length === 0 ? (
+            <p className="empty-line">{t.rooms.mineEmpty}</p>
+          ) : (
+            <ul className="my-rooms">
+              {mine.map((room) => (
+                <li key={room.code}>
+                  <button type="button" className="px" disabled={busy} onClick={() => onJoin(room.code)}>
+                    <b>{room.code}</b>
+                    <small>
+                      {t.rooms.people(room.players)} · {day.format(room.at)}
+                    </small>
+                    <PixelArrow />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <h2 className="rooms-online">{t.rooms.online}</h2>
       {rooms === null ? (
         <p className="empty">{t.rooms.loading}</p>
       ) : rooms.length === 0 ? (

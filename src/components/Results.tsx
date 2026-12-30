@@ -1,4 +1,4 @@
-import { CalendarDays, Check, Dumbbell, LayoutGrid, RotateCcw, Share2, Trophy } from 'lucide-react'
+import { CalendarDays, Check, Dumbbell, LayoutGrid, Share2, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Lang } from '../data/countries'
 import { dateText, formatNumber, type Strings } from '../i18n'
@@ -11,7 +11,8 @@ import { Duel, SendChallenge } from './Challenge'
 import { Counter } from './Counter'
 import { MissedList } from './MissedList'
 import { DaySquares } from './Archive'
-import { Postmark } from './Pixel'
+import { Globe, Hills, Postmark, TicketButton } from './Pixel'
+import { WavingFlag } from './WavingFlag'
 
 interface Props {
   t: Strings
@@ -48,20 +49,33 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome, onA
   // Counts up from zero.
   const [score, setScore] = useState(0)
   useEffect(() => setScore(game.score), [game.score])
+  /** The flag planted at the end of the trip: the last country the player knew, or else the last one. */
+  const planted = game.results.findLast((r) => r.correct)?.code ?? game.results.at(-1)?.code
+  const hints = game.results.reduce((sum, r) => sum + (r.hints?.length ?? 0), 0)
 
   return (
     <section className="panel narrow results">
-      <h1>{title}</h1>
-      <p className="final">
-        <Counter value={score} lang={lang} />
-        <span>{t.score}</span>
-        {isRecord && (
-          <mark>
-            <Trophy />
-            {t.newBest}
-          </mark>
+      <div className="finish-sky">
+        <Globe />
+        <h1>{title}</h1>
+        <p className="final">
+          <Counter value={score} lang={lang} />
+          <span>{t.trip.pointsWord(game.score)}</span>
+          {isRecord && (
+            <mark>
+              <Trophy />
+              {t.newBest}
+            </mark>
+          )}
+        </p>
+        {planted && (
+          <div className="finish-flag" aria-hidden="true">
+            <i className="pole" />
+            <WavingFlag code={planted} moving />
+          </div>
         )}
-      </p>
+        <Hills className="finish-hills" />
+      </div>
       <Duel t={t} lang={lang} game={game} />
       {game.learning && (
         <p className="intro center">
@@ -80,6 +94,12 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome, onA
           <dt>{t.longestStreak}</dt>
           <dd>{game.bestStreak}</dd>
         </div>
+        {game.setup.hints !== false && (
+          <div>
+            <dt>{t.hints}</dt>
+            <dd>{hints}</dd>
+          </div>
+        )}
         {game.timeBonus > 0 && (
           <div>
             <dt>{t.timeBonus}</dt>
@@ -97,10 +117,9 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome, onA
 
       <div className="actions">
         {!game.daily && (
-          <button type="button" className="primary large" autoFocus onClick={onAgain}>
-            <RotateCcw />
+          <TicketButton className="again" autoFocus onClick={onAgain}>
             {game.learning ? t.learn.again : t.again}
-          </button>
+          </TicketButton>
         )}
         {game.daily && (
           <button type="button" className="secondary large" onClick={onArchive}>
@@ -174,7 +193,7 @@ function DailyResult({ t, lang, game, date, run }: DailyProps) {
           {right}
           <small>/{game.deck.length}</small>
         </b>
-        <span>{formatNumber(game.score, lang)} {t.score.toLowerCase()}</span>
+        <span>{formatNumber(game.score, lang)} {t.trip.pointsWord(game.score)}</span>
       </p>
       <DaySquares results={game.results} length={game.deck.length} />
       <p className="help">{t.daily.legend}</p>

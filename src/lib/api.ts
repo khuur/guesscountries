@@ -87,13 +87,16 @@ export function useRooms(): { rooms: OpenRoom[] | null; offline: boolean } {
 }
 
 /** A room as somebody sees it who only watches. */
+/** Tells this page apart from other pages watching the same room. */
+const viewer = Math.random().toString(36).slice(2, 12)
+
 export function useWatch(code: string): { room: Room | null; error: LobbyError | 'network' | null } {
   const [room, setRoom] = useState<Room | null>(null)
   const [error, setError] = useState<LobbyError | 'network' | null>(null)
   const last = useRef('')
   usePolling(
     async () => {
-      const reply = await send(code, { action: 'watch' })
+      const reply = await send(code, { action: 'watch', viewer })
       if ('room' in reply) setRoom(reply.room)
       else if (reply.error !== 'network') setRoom(null)
       setError('error' in reply ? reply.error : null)

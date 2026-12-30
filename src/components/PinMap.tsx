@@ -164,7 +164,8 @@ export default function PinMap({ t, lang, regions, pin, onPin, wrong, answer, mi
     behaviour.transform(select(element), home)
     const observer = new ResizeObserver(() => {
       const box = element.getBoundingClientRect()
-      if (box.width) setPixels(Math.min(box.width / width, box.height / height))
+      // With no height for a moment every circle would become endless.
+      if (box.width && box.height) setPixels(Math.min(box.width / width, box.height / height))
     })
     observer.observe(element)
     return () => {

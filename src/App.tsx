@@ -34,6 +34,7 @@ import {
   loadDaily,
   loadLang,
   loadName,
+  rememberRoom,
   loadSetup,
   saveArchive,
   saveBests,
@@ -118,6 +119,12 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     saveLang(lang)
   }, [lang, t])
   useEffect(() => saveSetup(setup), [setup])
+  // For the list of the player's own rooms.
+  const roomCode = versus.room?.code
+  const roomSize = versus.room?.players.length ?? 0
+  useEffect(() => {
+    if (roomCode) rememberRoom(roomCode, roomSize)
+  }, [roomCode, roomSize])
   useEffect(() => saveBests(bests), [bests])
   useEffect(() => saveDaily(daily), [daily])
   // After every step, so the one attempt goes on where it stopped.
@@ -379,6 +386,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
       return (
         <Rooms
           t={t}
+          lang={lang}
           error={versus.error}
           busy={versus.busy}
           onOpen={() => openForm('host')}

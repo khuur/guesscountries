@@ -229,6 +229,20 @@ describe('lobby', () => {
     expect(await send({ action: 'watch' })).toEqual({ error: 'missing' })
   })
 
+  it('counts the pages that watch', async () => {
+    const host = await ok(create)
+    expect((await ok(sync(host.token))).room.watching).toBe(0)
+    await ok({ action: 'watch', viewer: 'tv' })
+    await ok({ action: 'watch', viewer: 'tv' })
+    expect((await ok({ action: 'watch', viewer: 'phone' })).room.watching).toBe(2)
+    expect((await ok(sync(host.token))).room.watching).toBe(2)
+    now += 30_000
+    await ok(sync(host.token))
+    expect((await ok({ action: 'watch', viewer: 'tv' })).room.watching).toBe(1)
+    await send({ action: 'leave', token: host.token })
+    expect(await store.list()).toEqual([])
+  })
+
   it('shows open rooms, but not private or empty ones', async () => {
     const host = await ok(create)
     await send({ ...create, listed: false }, 'secret')
