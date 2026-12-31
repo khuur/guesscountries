@@ -7,6 +7,7 @@ import type { Setup } from '../lib/setup'
 import { loadName, saveName } from '../lib/storage'
 import type { Versus } from '../lib/useVersus'
 import { randomCode } from '../lib/words'
+import { Globe, Hills, TicketButton } from './Pixel'
 import { RoomFields } from './RoomFields'
 
 interface Props {
@@ -26,7 +27,7 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEnter
   const [name, setName] = useState(loadName)
   const [code, setCode] = useState(() => invited || (mode === 'host' ? randomCode(lang) : ''))
   /** Whether the player wrote the code. If not, another word will do as well. */
-  const [chosen, setChosen] = useState(false)
+  const [chosen, setChosen] = useState(Boolean(invited))
   const [options, setOptions] = useState<RoomOptions>({ listed: true, spectators: true })
   const hosting = mode === 'host'
 
@@ -42,6 +43,11 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEnter
     for (let tries = 0; tries < 5; tries++) {
       const error = await versus.create(word, player, setup, options)
       if (error === null) return onEntered()
+      // A saved room that friends have already opened.
+      if (error === 'taken' && invited && word === invited) {
+        if ((await versus.join(word, player)) === null) onEntered()
+        return
+      }
       if (error !== 'taken' || chosen) return
       word = randomCode(lang, word)
       setCode(word)
@@ -49,10 +55,17 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEnter
   }
 
   return (
-    <section className="panel narrow lobby">
-      <h1>{hosting ? t.versus.hostTitle : t.versus.joinTitle}</h1>
-      <p>{hosting ? t.versus.hostText : t.versus.joinText}</p>
+    <section className={hosting ? 'panel narrow lobby hosting' : 'panel narrow lobby'}>
+      <div className="form-sky">
+        <Globe />
+        <h1>{hosting ? t.versus.hostTitle : t.versus.joinTitle}</h1>
+        <p className="intro">{hosting ? t.versus.hostText : t.versus.joinText}</p>
+        <Hills className="form-hills" />
+      </div>
       <form onSubmit={submit}>
+        {/* On a big screen the room options stand beside the name and the code, so nothing needs scrolling. */}
+        <div className="lobby-columns">
+          <div className="lobby-who">
         <label>
           {t.versus.name}
           <input
@@ -99,24 +112,24 @@ export function LobbyForm({ t, lang, mode, code: invited, setup, versus, onEnter
               <Shuffle />
               {t.versus.newCode}
             </button>
+          </>
+        )}
+          </div>
+          {hosting && (
             <div className="fields">
               <RoomFields t={t} options={options} onOptions={setOptions} />
             </div>
-          </>
-        )}
+          )}
+        </div>
         {versus.error && (
           <p className="notice" role="alert">
             {t.versus.errors[versus.error]}
           </p>
         )}
         <div className="actions">
-          <button
-            type="submit"
-            className="primary large"
-            disabled={versus.busy || normalizeCode(code).length < MIN_CODE}
-          >
+          <TicketButton type="submit" disabled={versus.busy || normalizeCode(code).length < MIN_CODE}>
             {hosting ? t.versus.create : t.versus.join}
-          </button>
+          </TicketButton>
           {!hosting && (
             <button
               type="button"

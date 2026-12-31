@@ -5,19 +5,20 @@ import type { Strings } from '../i18n'
 import type { Setup } from '../lib/setup'
 import { HowTo } from './HowTo'
 
-type Ask = (question: string, yes: string) => Promise<boolean>
+/** `detail` says what happens, when the question alone does not. */
+type Ask = (question: string, yes: string, detail?: string) => Promise<boolean>
 const AskContext = createContext<Ask>(async () => false)
 
 /** Asks before something that can't be undone. Resolves to false when the player changes their mind. */
 export const useAsk = () => useContext(AskContext)
 
 export function AskProvider({ t, children }: { t: Strings; children: ReactNode }) {
-  const [asked, setAsked] = useState<{ question: string; yes: string } | null>(null)
+  const [asked, setAsked] = useState<{ question: string; yes: string; detail?: string } | null>(null)
   const [open, setOpen] = useState(false)
   const resolve = useRef<(answer: boolean) => void>(() => {})
 
-  const ask = useCallback<Ask>((question, yes) => {
-    setAsked({ question, yes })
+  const ask = useCallback<Ask>((question, yes, detail) => {
+    setAsked({ question, yes, detail })
     setOpen(true)
     return new Promise((done) => {
       resolve.current = done
@@ -37,6 +38,7 @@ export function AskProvider({ t, children }: { t: Strings; children: ReactNode }
           <Dialog.Overlay className="overlay" />
           <Dialog.Content className="dialog" role="alertdialog" aria-describedby={undefined}>
             <Dialog.Title>{asked?.question}</Dialog.Title>
+            {asked?.detail && <Dialog.Description className="ask-detail">{asked.detail}</Dialog.Description>}
             <div className="actions">
               <button type="button" className="primary" onClick={() => answer(true)}>
                 {asked?.yes}

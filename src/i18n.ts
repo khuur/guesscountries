@@ -94,6 +94,11 @@ const en = {
   tries: 'Tries',
   question: 'Question',
   quit: 'End game',
+  quitAsk: {
+    title: 'End the game now?',
+    solo: 'The points of this game are not kept and do not count for your record. The game does not count as played, and you will not see the review of your answers. Answers you already gave stay in your stats.',
+    room: 'The game ends for you and you leave the room. Your friends play on without you. You can come back with the room code.',
+  },
   flagAlt: 'The flag you have to guess',
 
   ask: {
@@ -480,6 +485,8 @@ const en = {
     startNow: 'Some players are still playing. Start a new game anyway?',
     leave: 'Leave',
     confirmLeave: 'Leave the room and your friends?',
+    saveRoom: 'Save to my rooms',
+    savedRoom: 'In my rooms',
     ready: 'Get ready',
     you: 'You',
     stillPlaying: (names: string) => `Still playing: ${names}`,
@@ -649,7 +656,9 @@ const en = {
     finished: 'Finished',
     joinNext: 'Join the next game',
     mine: 'Your rooms',
-    mineEmpty: 'Rooms you open or join show up here.',
+    mineEmpty: 'Save a room while you are in it, and you get back in here without typing the code.',
+    closed: 'Empty right now, opens again with a click',
+    forget: (code: string) => `Remove ${code} from your rooms`,
     codePlaceholder: 'Room code…',
     people: (count: number) => `${count} ${count === 1 ? 'player' : 'players'}`,
   },
@@ -766,6 +775,11 @@ const sl: Strings = {
   tries: 'Poskusi',
   question: 'Vprašanje',
   quit: 'Končaj igro',
+  quitAsk: {
+    title: 'Res končaš igro?',
+    solo: 'Točke te igre se ne shranijo in ne štejejo za rekord. Igra ne šteje med odigrane in ne vidiš pregleda odgovorov. Odgovori, ki si jih že dal, ostanejo v statistiki.',
+    room: 'Igra se zate konča in zapustiš sobo. Prijatelji igrajo naprej brez tebe. Vrneš se lahko s kodo sobe.',
+  },
   flagAlt: 'Zastava, ki jo moraš uganiti',
 
   ask: {
@@ -1149,6 +1163,8 @@ const sl: Strings = {
     startNow: 'Nekateri še igrajo. Vseeno začnem novo igro?',
     leave: 'Zapusti',
     confirmLeave: 'Zapustiš sobo in prijatelje?',
+    saveRoom: 'Shrani med moje sobe',
+    savedRoom: 'Med mojimi sobami',
     ready: 'Pripravi se',
     you: 'Ti',
     stillPlaying: (names) => `Še v igri: ${names}`,
@@ -1304,7 +1320,9 @@ const sl: Strings = {
     title: 'Sobe',
     text: 'Igraj s prijatelji ali glej igro, ki že teče.',
     mine: 'Tvoje sobe',
-    mineEmpty: 'Tu se pokažejo sobe, ki jih odpreš ali v katere vstopiš.',
+    mineEmpty: 'Ko si v sobi, jo shrani, in tu boš vanjo vstopil brez vpisovanja kode.',
+    closed: 'Trenutno prazna, s klikom jo znova odpreš',
+    forget: (code) => `Odstrani ${code} iz tvojih sob`,
     codePlaceholder: 'Koda sobe …',
     people: (count) => {
       const last = count % 100

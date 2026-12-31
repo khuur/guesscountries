@@ -57,7 +57,7 @@ export function Home({ t, lang, setup, best, notice, children, version, onSetup,
         <QuizStamps t={t} setup={setup} onSetup={onSetup} />
         <GameOptions t={t} lang={lang} setup={setup} best={best} onSetup={onSetup} onStart={onStart} />
         <div className="banners">
-          <Banner codes={['jp', 'br']} onClick={onProfile}>
+          <Banner className="profile" art={<AlbumArt />} onClick={onProfile}>
             {t.tabs.me}
           </Banner>
           <Banner
@@ -157,5 +157,41 @@ function Masts({ codes }: { codes: string[] }) {
         </div>
       ))}
     </>
+  )
+}
+
+/** A medal of pixels on its ribbon. */
+function Medal({ kind }: { kind: 'gold' | 'silver' | 'bronze' }) {
+  return (
+    <svg className={`album-medal ${kind}`} viewBox="0 0 20 28" shapeRendering="crispEdges">
+      <path className="ribbon-a" d="M4 0h5v10H4z" />
+      <path className="ribbon-b" d="M11 0h5v10h-5z" />
+      <path className="medal" d="M7 10h6v2h2v2h2v6h-2v2h-2v2H7v-2H5v-2H3v-6h2v-2h2z" />
+      <path className="shine" d="M8 14h2v2H8zM7 16h2v2H7z" />
+    </svg>
+  )
+}
+
+/** The profile: how the games went, as bars that grow, and what was won, as a cup and medals. */
+function AlbumArt() {
+  return (
+    <span className="album-art" aria-hidden="true">
+      <svg className="profile-chart" viewBox="0 0 120 42" shapeRendering="crispEdges">
+        <rect className="card" width="120" height="42" />
+        <path className="axis" d="M10 36h100" />
+        {[8, 12, 10, 16, 14, 20, 26].map((height, i) => (
+          <rect key={i} className={i === 6 ? 'bar best' : 'bar'} x={14 + i * 13} y={35 - height} width="9" height={height} />
+        ))}
+      </svg>
+      <span className="profile-prizes">
+        <Medal kind="silver" />
+        <svg className="profile-cup" viewBox="0 0 24 26" shapeRendering="crispEdges">
+          <path className="medal" d="M4 0h16v2h4v6h-2v2h-2v2h-2v2h-2v4h3v2h3v4H2v-4h3v-2h3v-4H6v-2H4v-2H2V8H0V2h4zM2 4v3h2V4zm18 0v3h2V4z" />
+          <path className="shine" d="M7 3h2v5H7z" />
+        </svg>
+        <Medal kind="gold" />
+        <Medal kind="bronze" />
+      </span>
+    </span>
   )
 }

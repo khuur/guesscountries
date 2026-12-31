@@ -482,17 +482,32 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
     )
   }
 
+  function worthLine(): ReactNode {
+    // Outside the live region: with a clock it changes all the time.
+    return (
+      !revealed &&
+      !game.feedback && (
+        <p className="worth">
+          {tries === 1 && <b>{t.oneTry} </b>}
+          {game.bet ? <b>{t.bet.risk(game.bet)}. </b> : null}
+          {t.worth(worth(game, question), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game, question))}
+        </p>
+      )
+    )
+  }
+
   function worthAndHints(): ReactNode {
     return (
       <>
-        {/* Outside the live region: with a clock it changes all the time. */}
-        {!revealed && !game.feedback && (
-          <p className="worth">
-            {tries === 1 && <b>{t.oneTry} </b>}
-            {game.bet ? <b>{t.bet.risk(game.bet)}. </b> : null}
-            {t.worth(worth(game, question), factor > 1 ? formatNumber(factor, lang) : null, speedBonus(game, question))}
-          </p>
-        )}
+        {worthLine()}
+        {hintList()}
+      </>
+    )
+  }
+
+  function hintList(): ReactNode {
+    return (
+      <>
         {!revealed && shownHints.length > 0 && (
           <dl className="hint-list" aria-live="polite">
             {/* The newest first, where there is room for only one. */}
@@ -598,6 +613,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
               </>
             )}
           </div>
+          {worthLine()}
 
           {result && (
             <div className="trip-result">
@@ -672,7 +688,7 @@ export function Play({ t, lang, game, dispatch, onQuit, standings, hold = null, 
             <div className="feedback" aria-live="polite">
               {notes(!titled)}
             </div>
-            {worthAndHints()}
+            {hintList()}
           </div>
         </section>
       </div>

@@ -1,10 +1,10 @@
-import { Eye, LogIn, Users } from 'lucide-react'
-import { useState } from 'react'
+import { Eye, LogIn, Users, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Lang } from '../data/countries'
 import { describeSetup, type Strings } from '../i18n'
-import { useRooms, useWatch } from '../lib/api'
+import { send, useRooms, useWatch } from '../lib/api'
 import { MAX_PLAYERS, normalizeCode } from '../lib/lobby'
-import { loadMyRooms } from '../lib/storage'
+import { forgetRoom, loadMyRooms } from '../lib/storage'
 import { questionOf } from '../lib/question'
 import { isDecided, standingsOf, type Standing } from '../lib/standings'
 import type { VersusError } from '../lib/useVersus'
@@ -24,13 +24,28 @@ interface Props {
   onOpen: () => void
   onCode: () => void
   onJoin: (code: string) => void
+  /** One of the player's saved rooms, opened again when it is empty. */
+  onMine: (code: string) => void
   onWatch: (code: string) => void
 }
 
-export function Rooms({ t, lang, error, busy, onOpen, onCode, onJoin, onWatch }: Props) {
+export function Rooms({ t, lang, error, busy, onOpen, onCode, onJoin, onMine, onWatch }: Props) {
   const { rooms, offline } = useRooms()
   const [code, setCode] = useState('')
-  const [mine] = useState(loadMyRooms)
+  const [mine, setMine] = useState(loadMyRooms)
+  /** Rooms close when the last player leaves, so the list asks which of them are still there. */
+  const [closed, setClosed] = useState<string[]>([])
+  useEffect(() => {
+    let current = true
+    for (const { code } of loadMyRooms()) {
+      void send(code, { action: 'watch' }).then((reply) => {
+        if (current && 'error' in reply && reply.error === 'missing') setClosed((old) => [...old, code])
+      })
+    }
+    return () => {
+      current = false
+    }
+  }, [])
   const day = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'numeric' })
   return (
     <section className="panel rooms">
@@ -79,17 +94,27 @@ export function Rooms({ t, lang, error, busy, onOpen, onCode, onJoin, onWatch }:
             <p className="empty-line">{t.rooms.mineEmpty}</p>
           ) : (
             <ul className="my-rooms">
-              {mine.map((room) => (
-                <li key={room.code}>
-                  <button type="button" className="px" disabled={busy} onClick={() => onJoin(room.code)}>
-                    <b>{room.code}</b>
-                    <small>
-                      {t.rooms.people(room.players)} · {day.format(room.at)}
-                    </small>
-                    <PixelArrow />
-                  </button>
-                </li>
-              ))}
+              {mine.map((room) => {
+                const gone = closed.includes(room.code)
+                return (
+                  <li key={room.code} className={gone ? 'closed' : undefined}>
+                    <button type="button" className="px" disabled={busy} onClick={() => onMine(room.code)}>
+                      <b>{room.code}</b>
+                      <small>{gone ? t.rooms.closed : `${t.rooms.people(room.players)} · ${day.format(room.at)}`}</small>
+                      <PixelArrow />
+                    </button>
+                    <button
+                      type="button"
+                      className="px forget"
+                      aria-label={t.rooms.forget(room.code)}
+                      title={t.rooms.forget(room.code)}
+                      onClick={() => setMine(forgetRoom(room.code))}
+                    >
+                      <X aria-hidden />
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>

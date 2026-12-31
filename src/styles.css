@@ -1168,7 +1168,7 @@ body:has(.lobby .go) .toast-place { bottom: 8rem; }
 .international { font: 400 0.8em/1.2 var(--body); color: var(--ink-soft); }
 h1 > .international { display: inline-block; font-size: 0.5em; }
 .setup-line { margin-top: var(--s1); font-weight: 600; color: var(--ink); }
-.lobby form > label:not(.check) { display: block; margin-top: var(--s5); font-weight: 600; }
+.lobby :is(form, .lobby-who) > label:not(.check) { display: block; margin-top: var(--s5); font-weight: 600; }
 .lobby input:not([type='checkbox']) { display: block; width: 100%; margin-top: var(--s2); }
 .lobby .fields { margin-top: var(--s4); }
 .ready-count { display: flex; align-items: center; justify-content: center; gap: var(--s2); flex: 1; order: 1; min-height: 52px; padding: var(--s2) var(--s4); border-radius: var(--round); background: var(--tint); color: var(--ink); font-weight: 600; }
@@ -1177,7 +1177,7 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
 /* The buttons stay in reach however long the page is. */
 .lobby .go { position: sticky; z-index: 2; bottom: var(--bar); margin-top: var(--s6); background: var(--ground); padding-block: var(--s4); }
 .lobby .help { margin-top: var(--s2); color: var(--ink-soft); }
-.lobby form > .ghost { margin-left: calc(-1 * var(--s4)); }
+.lobby :is(form, .lobby-who) > .ghost { margin-left: calc(-1 * var(--s4)); }
 .lobby form > .notice { margin-top: var(--s4); }
 .lobby form p:first-of-type { margin-top: var(--s2); }
 .check { display: flex; align-items: center; gap: var(--s3); min-height: 44px; margin-top: var(--s3); cursor: pointer; }
@@ -2043,3 +2043,166 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
   letter-spacing: 0.01em;
 }
 .next-game > h2 + .fields { margin-top: var(--s4); }
+
+/* Your rooms: a closed one is greyed out, and any of them can be taken off the list. */
+.my-rooms li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
+.my-rooms .forget { display: grid; place-items: center; width: 48px; min-height: 72px; padding: 0; color: var(--muted); }
+.my-rooms .forget svg { width: 20px; height: 20px; }
+@media (hover: hover) { .my-rooms .forget:hover { color: var(--miss); } }
+.my-rooms .closed b { color: var(--muted); }
+
+/* The game on a computer: the stamp on the left and everything to answer on the right, so nothing needs scrolling. */
+.play.classic {
+  --panel: 23rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel);
+  align-items: start;
+  column-gap: var(--s5);
+}
+.play.classic .trip-sky { grid-column: 1; grid-row: 1; padding-top: var(--s6); }
+.play.classic .trip-sky .globe { left: auto; right: calc(100% - 9rem); }
+.play.classic .trip-panel {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  grid-row: 1;
+  width: auto;
+  margin: var(--s2) 0 0;
+  padding: var(--s4) var(--s5) var(--s5);
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--hard), var(--soft);
+}
+.play.classic .trip-title h1 { font-size: 2.125rem; }
+.play.classic .trip-answer { margin-top: var(--s4); }
+.play.classic .trip-answer .ticket-button { margin-top: var(--s4); }
+.play.classic .trip-hints { margin-top: var(--s4); }
+.play.classic .trip-panel > .worth {
+  margin: var(--s2) 0 0;
+  padding: var(--s1) var(--s3);
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.play.classic .trip-info { margin-top: var(--s3); }
+.play.classic .trip-info:not(:has(*:not(.feedback))) .feedback:empty { display: none; }
+
+.dialog .ask-detail { margin: var(--s2) 0 0; color: var(--ink-soft); line-height: 1.5; }
+
+/* Copy the link and keep the room among your rooms. */
+.boarding-actions { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-top: var(--s4); }
+.boarding .boarding-actions .secondary { margin-top: 0; }
+.save-room.saved { --fill: var(--select); color: var(--on-select); }
+
+/* Opening a room on a big screen: name and code on the left, who may come in on the right, all without scrolling. */
+@media (min-width: 60rem) {
+  .lobby.hosting { max-width: 64rem; }
+  .lobby.hosting h1 + p { margin-top: var(--s1); }
+  .lobby.hosting .lobby-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
+  .lobby.hosting .lobby-columns > .fields { margin-top: var(--s5); }
+  .lobby.hosting .lobby-columns > .fields > :first-child { margin-top: 0; }
+  .lobby.hosting .actions { margin-top: var(--s5); }
+}
+
+/* Opening or joining a room: the sky above, and the form as a boarding pass, the room options on its stub. */
+.form-sky { --u: 1px; position: relative; isolation: isolate; padding: var(--s3) 0 calc(108 * var(--u) + var(--s2)); }
+.form-sky::before { content: ''; position: absolute; z-index: -4; inset: -12rem -100vmax 0; background: var(--sky); }
+.form-sky .globe { position: absolute; z-index: -3; top: var(--s2); right: -4rem; width: 16rem; color: var(--sky-pattern); pointer-events: none; }
+.form-hills.hills { inset: auto -100vmax 0; }
+.form-sky h1 { color: var(--sky-ink); font-size: clamp(2.75rem, 6vw, 4rem); }
+.lobby .form-sky .intro { margin-top: var(--s1); color: var(--sky-ink); opacity: 0.8; }
+.lobby .lobby-who { padding: var(--s1) var(--s5) var(--s4); }
+.lobby .lobby-who > label:not(.check) { margin-top: var(--s4); color: var(--muted); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.lobby .lobby-who input { color: var(--ink); font-size: 1.125rem; letter-spacing: 0; text-transform: none; }
+.lobby .lobby-who input.code { min-height: 64px; font: 800 2.25rem/1 var(--display); }
+.lobby .lobby-columns > .fields :is(button:not([aria-pressed='true'])) { --fill: var(--card); }
+.lobby .actions { align-items: center; }
+.lobby .actions .ticket-button { min-width: 16rem; font-size: 1.75rem; }
+@media (min-width: 60rem) {
+  .lobby.hosting .lobby-columns { gap: 0; }
+}
+@media (max-width: 47.99rem) {
+  .form-sky { --u: 0.6px; }
+  .form-sky .globe { width: 10rem; right: -3rem; }
+  .lobby .lobby-who, .lobby .lobby-columns > .fields { padding-inline: var(--s4); }
+}
+@media (min-width: 48rem) {
+  .form-sky { --u: 0.7px; padding-top: 0; }
+  .form-sky h1 { font-size: 3.25rem; }
+  .lobby .lobby-columns { margin-top: var(--s4); }
+  .lobby .lobby-who > label:not(.check) { margin-top: var(--s3); }
+  .lobby .lobby-who .help { font-size: 0.9375rem; }
+  .lobby .actions { margin-top: var(--s4); }
+}
+
+/* A smaller sky over the form, so it fits on a laptop without scrolling. */
+@media (min-width: 48rem) {
+  .form-sky { --u: 0.5px; padding-bottom: calc(108 * var(--u) + var(--s1)); }
+  .form-sky h1 { font-size: 2.75rem; }
+  .form-sky .globe { width: 12rem; top: 0; }
+  .lobby .form-sky .intro { margin-top: 0; }
+}
+.lobby .lobby-columns > .fields { position: relative; }
+
+
+
+/* The end of the flight on the map of the first page: a yellow pin with a dark edge, still made of pixels. */
+.pixel-map .pin { fill: var(--ochre); stroke: var(--ink); stroke-width: 1.25; paint-order: stroke; transform-box: view-box; transform-origin: 795px 110px; scale: 1.5; }
+.pixel-map .route { stroke: var(--sky-ink); stroke-width: 3; opacity: 0.45; }
+.pixel-map .pin-hole { fill: var(--card); stroke: var(--ink); stroke-width: 1.25; transform-box: view-box; transform-origin: 795px 110px; scale: 1.5; }
+.pixel-map :is(.pin, .pin-hole) { shape-rendering: geometricPrecision; }
+
+/* Opening a room: a boarding pass. Name and code on the white part, the room options on the yellow stub behind a torn line. */
+.lobby .lobby-columns { margin-top: var(--s4); background: var(--card); box-shadow: 4px 4px 0 var(--hard), var(--soft); }
+.lobby .lobby-columns > .fields { margin: 0; padding: var(--s4) var(--s5) var(--s5); background: color-mix(in srgb, var(--select) 25%, var(--card)); border-top: 3px dashed var(--line); }
+[data-theme='dark'] .lobby .lobby-columns > .fields { background: color-mix(in srgb, var(--card) 80%, #fff 7%); }
+@media (min-width: 60rem) {
+  .lobby.hosting .lobby-columns { gap: 0; }
+  .lobby.hosting .lobby-columns > .fields { align-self: stretch; margin: 0; border-top: 0; border-left: 3px dashed var(--line); }
+}
+@media (max-width: 47.99rem) { .lobby .lobby-columns > .fields { padding-inline: var(--s4); } }
+
+/* The profile banner: a page of the sticker album and a medal made of pixels. */
+.more-banner.profile { background: color-mix(in srgb, var(--sky) 70%, var(--card)); }
+.album-art { position: absolute; inset: 0; pointer-events: none; }
+
+.profile-chart { position: absolute; top: 10px; left: 8%; width: 9.5rem; rotate: -2deg; filter: drop-shadow(0 4px 6px rgb(26 18 77 / 0.18)); transition: translate 0.25s, rotate 0.25s; }
+.profile-chart .card { fill: var(--card); }
+.profile-chart .axis { stroke: var(--line); stroke-width: 2; }
+.profile-chart .bar { fill: var(--hill-back); }
+.profile-chart .bar.best { fill: var(--action); }
+.profile-prizes { position: absolute; top: 4px; right: 8%; display: flex; align-items: flex-start; gap: 10px; transition: translate 0.25s; }
+.album-medal { width: 1.75rem; filter: drop-shadow(0 3px 4px rgb(26 18 77 / 0.2)); }
+.album-medal.silver { rotate: -10deg; margin-top: 4px; }
+.album-medal.gold { rotate: 6deg; }
+.album-medal.bronze { rotate: 14deg; margin-top: 6px; }
+.album-medal .ribbon-a { fill: var(--action); }
+.album-medal .ribbon-b { fill: var(--hill-back); }
+.album-medal :is(.medal), .profile-cup .medal { fill: var(--ochre); }
+.album-medal.silver .medal { fill: #c9cfdc; }
+.album-medal.bronze .medal { fill: #d99a6c; }
+.album-medal .shine, .profile-cup .shine { fill: #fff; opacity: 0.7; }
+.profile-cup { width: 2.5rem; margin-top: 8px; filter: drop-shadow(0 3px 4px rgb(26 18 77 / 0.2)); }
+@media (hover: hover) { .more-banner:hover .profile-chart { translate: 0 -3px; rotate: -3deg; } .more-banner:hover .profile-prizes { translate: 0 -3px; } }
+@media (max-width: 40rem) { .profile-chart { width: 7rem; left: 4%; } .profile-prizes { gap: 4px; right: 4%; } .profile-prizes .bronze { display: none; } }
+
+/* The way to the profile and the rooms is apart from choosing the game: more room, and a torn line with a small plane across. */
+.banners { position: relative; margin-top: calc(var(--s6) + var(--s5)); }
+.banners::before {
+  content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * (var(--s6) + var(--s5)) / 2 - 1.5px); height: 3px;
+  background: linear-gradient(90deg, var(--line) 60%, #0000 0) 0 0 / 14px 3px repeat-x;
+  mask: linear-gradient(90deg, #000 calc(50% - 1.75rem), #0000 0 calc(50% + 1.75rem), #000 0);
+}
+.banners::after {
+  content: ''; position: absolute; left: calc(50% - 0.75rem); top: calc(-1 * (var(--s6) + var(--s5)) / 2 - 0.75rem); width: 1.5rem; height: 1.5rem;
+  background: var(--muted); rotate: 90deg;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 18c3 0 4 4 4 8v14l22 12v6l-22-6v13l7 6v5l-11-3-11 3v-5l7-6V52l-22 6v-6l22-12V26c0-4 1-8 4-8z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Start under how to answer, on the left where the eye ends after the choices. */
+@media (min-width: 60.01rem) {
+  .last-row { grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr); align-items: start; }
+  .last-row .go { grid-column: 1; }
+  .last-row .best { text-align: left; }
+}

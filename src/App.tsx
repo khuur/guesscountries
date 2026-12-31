@@ -34,7 +34,6 @@ import {
   loadDaily,
   loadLang,
   loadName,
-  rememberRoom,
   loadSetup,
   saveArchive,
   saveBests,
@@ -119,12 +118,6 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     saveLang(lang)
   }, [lang, t])
   useEffect(() => saveSetup(setup), [setup])
-  // For the list of the player's own rooms.
-  const roomCode = versus.room?.code
-  const roomSize = versus.room?.players.length ?? 0
-  useEffect(() => {
-    if (roomCode) rememberRoom(roomCode, roomSize)
-  }, [roomCode, roomSize])
   useEffect(() => saveBests(bests), [bests])
   useEffect(() => saveDaily(daily), [daily])
   // After every step, so the one attempt goes on where it stopped.
@@ -240,13 +233,20 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
   }
 
   /** Returns false when the player decides to stay in the lobby. */
-  async function leaveVersus(): Promise<boolean> {
+  /** `detail` says what is lost, when the player leaves in the middle of a game. */
+  async function leaveVersus(detail?: string): Promise<boolean> {
     if (versus.active) {
       const others = (versus.room?.players.length ?? 0) > 1
-      if (others && !(await ask(t.versus.confirmLeave, t.versus.leave))) return false
+      if (others && !(await ask(t.versus.confirmLeave, t.versus.leave, detail))) return false
       versus.leave()
     }
     return true
+  }
+
+  /** The daily game only pauses, any other game is lost, so the player says so first. */
+  async function quitGame() {
+    if (!game?.daily && !(await ask(t.quitAsk.title, t.quit, t.quitAsk.solo))) return
+    dispatch({ type: 'quit' })
   }
 
   async function goHome() {
@@ -267,6 +267,16 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
     if (!name) return setForm({ mode: 'join', code })
     // If it didn't work, the list of rooms says why.
     await versus.join(code, name)
+    setWatching(null)
+  }
+
+  /** A saved room: in, if friends are already there, or opened again with the same code. */
+  async function openMine(code: string) {
+    const name = loadName()
+    if (!name) return setForm({ mode: 'host', code })
+    if ((await versus.join(code, name)) === 'missing') {
+      await versus.create(code, name, tidy({ ...setup, rules: 'versus' }), { listed: false, spectators: true })
+    }
     setWatching(null)
   }
 
@@ -303,7 +313,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
         lang={lang}
         game={game}
         dispatch={dispatch}
-        onQuit={leaveVersus}
+        onQuit={() => leaveVersus(t.quitAsk.room)}
         standings={versus.standings}
         hold={holdText(t, versus)}
       >
@@ -392,6 +402,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
           onOpen={() => openForm('host')}
           onCode={() => openForm('join')}
           onJoin={(code) => void joinRoom(code)}
+          onMine={(code) => void openMine(code)}
           onWatch={watch}
         />
       )
@@ -499,7 +510,7 @@ function Game({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) 
         />
       )
     }
-    return <Play t={t} lang={lang} game={visibleGame} dispatch={dispatch} onQuit={() => dispatch({ type: 'quit' })} />
+    return <Play t={t} lang={lang} game={visibleGame} dispatch={dispatch} onQuit={quitGame} />
   }
 
   // On phones the game takes the whole space above the keyboard, see "The game on phones" in styles.css.

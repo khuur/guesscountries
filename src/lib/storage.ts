@@ -115,6 +115,12 @@ export function rememberRoom(code: string, players: number): void {
   write(local, 'rooms', [{ code, players, at: Date.now() }, ...others].slice(0, KEPT_ROOMS))
 }
 
+export function forgetRoom(code: string): MyRoom[] {
+  const left = loadMyRooms().filter((room) => room.code !== code)
+  write(local, 'rooms', left)
+  return left
+}
+
 /** A game with friends survives a reload of the tab. Phones often reload tabs after switching apps. */
 export const loadVersus = <T>(): T | null => read(session, 'versus') as T | null
 export const saveVersus = (value: unknown) => write(session, 'versus', value)

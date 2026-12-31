@@ -1,4 +1,4 @@
-import { Check, CircleCheckBig, Eye, Flag, Hand, Link, LogOut, Play, RotateCcw, Settings2, Trophy, Tv } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Check, CircleCheckBig, Eye, Flag, Hand, Link, LogOut, Play, RotateCcw, Settings2, Trophy, Tv } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Lang } from '../data/countries'
 import { describeSetup, formatNumber, type Strings } from '../i18n'
@@ -16,6 +16,7 @@ import { Bunting } from './Bunting'
 import { FlightPath, Globe, Hills, Road } from './Pixel'
 import { useAsk } from './Dialogs'
 import { Fold } from './Fold'
+import { forgetRoom, loadMyRooms, rememberRoom } from '../lib/storage'
 import { HowTo } from './HowTo'
 import { MissedList } from './MissedList'
 import { Players, Series } from './Players'
@@ -146,7 +147,10 @@ function Invite({ t, code, players }: { t: Strings; code: string; players?: Play
           <p className="big-code">{code}</p>
           <p>{t.versus.share}</p>
           <p className="link">{link}</p>
-          {button}
+          <div className="boarding-actions">
+            {button}
+            <SaveRoom t={t} code={code} players={players.length} />
+          </div>
         </div>
         <div className="boarding-stub">
           <h2>{t.versus.aboard}</h2>
@@ -571,5 +575,21 @@ function PlayersTitle({ t, room }: { t: Strings; room: Room }) {
         </span>
       )}
     </div>
+  )
+}
+
+/** Kept only when the player wants it, so friends can meet in the same room again without typing the code. */
+function SaveRoom({ t, code, players }: { t: Strings; code: string; players: number }) {
+  const [saved, setSaved] = useState(() => loadMyRooms().some((room) => room.code === code))
+  function toggle() {
+    if (saved) forgetRoom(code)
+    else rememberRoom(code, players)
+    setSaved(!saved)
+  }
+  return (
+    <button type="button" className={saved ? 'secondary save-room saved' : 'secondary save-room'} aria-pressed={saved} onClick={toggle}>
+      {saved ? <BookmarkCheck /> : <Bookmark />}
+      {saved ? t.versus.savedRoom : t.versus.saveRoom}
+    </button>
   )
 }
