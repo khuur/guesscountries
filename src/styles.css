@@ -2228,3 +2228,17 @@ h1 > .international { display: inline-block; font-size: 0.5em; }
 .board-score { font: 800 1.25rem/1 var(--display); text-align: right; font-variant-numeric: tabular-nums; }
 .board-me { margin: var(--s3) 0 0; font-weight: 700; }
 .daily-board .empty-line, .daily-board .notice { margin-top: var(--s3); }
+
+/* The flag stamp: holes only along the four edges, half cut out of each one, and nothing inside. */
+.trip-stamp .stage {
+  --hole: 5px; --step: 16px;
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--hole)) calc(100% - 2 * var(--hole)) no-repeat,
+    radial-gradient(circle at 50% 0, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) top / var(--step) var(--hole) round no-repeat,
+    radial-gradient(circle at 50% 100%, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) bottom / var(--step) var(--hole) round no-repeat,
+    radial-gradient(circle at 0 50%, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) left / var(--hole) var(--step) no-repeat round,
+    radial-gradient(circle at 100% 50%, #0000 var(--hole), #000 calc(var(--hole) + 0.5px)) right / var(--hole) var(--step) no-repeat round;
+}
+/* The flight above the stamp, not on its edge, with dots that show on the sky. */
+.trip-sky .flight-path { margin: var(--s2) 0 var(--s3); }
+.flight-way { stroke: var(--sky-ink); opacity: 0.45; }
