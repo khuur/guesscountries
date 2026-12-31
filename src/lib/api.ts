@@ -8,6 +8,32 @@ const WATCH_MS = 1_500
 /** Nobody looks at a page this long without touching it. */
 const IDLE_MS = 15 * 60_000
 
+export interface BoardRow {
+  name: string
+  score: number
+  right: number
+  you: boolean
+}
+export type BoardReply = { rows: BoardRow[]; rank: number | null; total: number }
+
+/** The daily board: read it, or write a name and the day's result on it. Null when it can't be reached. */
+export async function dailyBoard(
+  request: { action: 'list'; day: string; id: string } | { action: 'submit'; day: string; id: string; name: string; score: number; right: number },
+): Promise<BoardReply | null> {
+  try {
+    const response = await fetch('/api/daily', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const reply = (await response.json()) as BoardReply | { error: string }
+    return 'rows' in reply && Array.isArray(reply.rows) ? reply : null
+  } catch {
+    return null
+  }
+}
+
 export async function send(code: string, request: LobbyRequest): Promise<LobbyReply | { error: 'network' }> {
   try {
     const response = await fetch(`/api/lobby/${encodeURIComponent(code)}`, {

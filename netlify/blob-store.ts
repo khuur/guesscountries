@@ -1,7 +1,7 @@
 import { getStore } from '@netlify/blobs'
 import type { Store } from './lobby'
 
-export function blobStore(name: 'lobbies' | 'transfers' = 'lobbies'): Store {
+export function blobStore(name: 'lobbies' | 'transfers' | 'daily' = 'lobbies'): Store {
   // Strong consistency: players have to see each other's last move right away.
   const blobs = getStore({ name, consistency: 'strong' })
   return {

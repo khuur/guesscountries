@@ -1,10 +1,13 @@
 import { CalendarDays, Check, Dumbbell, LayoutGrid, Share2, Trophy } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Lang } from '../data/countries'
 import { dateText, formatNumber, type Strings } from '../i18n'
 import { celebrate } from '../lib/celebrate'
 import { feel, play } from '../lib/sound'
+import { dailyBoard, type BoardReply } from '../lib/api'
 import { isLate, squares, type Daily } from '../lib/daily'
+import { MAX_NAME } from '../lib/lobby'
+import { loadBoardDay, loadName, playerId, saveBoardDay, saveName } from '../lib/storage'
 import type { Game } from '../lib/game'
 import { questionOf } from '../lib/question'
 import { Duel, SendChallenge } from './Challenge'
@@ -114,6 +117,7 @@ export function Results({ t, lang, game, daily, onAgain, onPractise, onHome, onA
         )}
       </dl>
       {game.daily && <DailyResult t={t} lang={lang} game={game} date={game.daily} run={isLate(game.id) ? null : (daily?.run ?? 1)} />}
+      {game.daily && !isLate(game.id) && <DailyBoard t={t} lang={lang} game={game} day={game.daily} />}
 
       <div className="actions">
         {!game.daily && (
@@ -211,5 +215,84 @@ function DailyResult({ t, lang, game, date, run }: DailyProps) {
         {copied ? t.daily.copied : t.daily.share}
       </button>
     </div>
+  )
+}
+
+/** Everybody who played today's flags and wrote a name, the best first. */
+function DailyBoard({ t, lang, game, day }: { t: Strings; lang: Lang; game: Game; day: string }) {
+  const [board, setBoard] = useState<BoardReply | null | 'loading'>('loading')
+  const [name, setName] = useState(loadName)
+  const [written, setWritten] = useState(() => loadBoardDay() === day)
+  const [busy, setBusy] = useState(false)
+  const id = useMemo(playerId, [])
+
+  useEffect(() => {
+    let current = true
+    void dailyBoard({ action: 'list', day, id }).then((reply) => current && setBoard(reply))
+    return () => {
+      current = false
+    }
+  }, [day, id])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const clean = name.trim()
+    if (!clean) return
+    setBusy(true)
+    saveName(clean)
+    const right = game.results.filter(({ correct }) => correct).length
+    const reply = await dailyBoard({ action: 'submit', day, id, name: clean, score: game.score, right })
+    setBusy(false)
+    if (!reply) return setBoard(null)
+    setBoard(reply)
+    saveBoardDay(day)
+    setWritten(true)
+  }
+
+  const rows = board && board !== 'loading' ? board.rows : []
+  return (
+    <section className="daily-board" aria-labelledby="board-title">
+      <h2 id="board-title">
+        <Trophy /> {t.daily.board}
+      </h2>
+      {!written && (
+        <form className="board-join" onSubmit={submit}>
+          <p>{t.daily.boardText}</p>
+          <div>
+            <input
+              type="text"
+              value={name}
+              maxLength={MAX_NAME}
+              autoComplete="nickname"
+              placeholder={t.daily.boardName}
+              aria-label={t.daily.boardName}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <button type="submit" className="px chosen" disabled={busy || !name.trim()}>
+              {t.daily.boardSend}
+            </button>
+          </div>
+        </form>
+      )}
+      {board === null && <p className="notice">{t.daily.boardOffline}</p>}
+      {board !== null && board !== 'loading' && rows.length === 0 && <p className="empty-line">{t.daily.boardEmpty}</p>}
+      {rows.length > 0 && (
+        <ol className="board-rows">
+          {rows.map((row, i) => (
+            <li key={i} className={row.you ? 'you' : undefined}>
+              <span className="board-place">{i + 1}</span>
+              <b>{row.name}</b>
+              <span className="board-right">
+                {row.right}/{game.deck.length}
+              </span>
+              <span className="board-score">{formatNumber(row.score, lang)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {board && board !== 'loading' && board.rank !== null && board.rank > rows.length && (
+        <p className="board-me">{t.daily.boardRank(board.rank, board.total)}</p>
+      )}
+    </section>
   )
 }

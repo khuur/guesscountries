@@ -87,6 +87,22 @@ export function loadKnown(): string[] {
 }
 export const saveKnown = (known: string[]) => write(local, 'known', known)
 
+/** Tells this device apart on the daily board, without saying who it is. */
+export function playerId(): string {
+  const saved = read(local, 'player')
+  if (typeof saved === 'string' && /^[a-z0-9]{8,40}$/.test(saved)) return saved
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => (n % 36).toString(36)).join('')
+  write(local, 'player', fresh)
+  return fresh
+}
+
+/** The last day this device wrote a name on the daily board. */
+export const loadBoardDay = (): string | null => {
+  const saved = read(local, 'board')
+  return typeof saved === 'string' ? saved : null
+}
+export const saveBoardDay = (day: string) => write(local, 'board', day)
+
 export function loadName(): string {
   const saved = read(local, 'name')
   return typeof saved === 'string' ? saved : ''
