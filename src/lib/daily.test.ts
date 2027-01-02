@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { countryByCode } from '../data/countries'
 import { BADGES, earned, nearest, progressOf } from './badges'
-import { ARCHIVE_DAYS, archiveDays, checkArchive, checkDaily, DAILY_SETUP, dailyDeck, dailyId, dayAfter, dayBefore, isLate, saveDay, squares } from './daily'
+import { ARCHIVE_DAYS, archiveDays, checkArchive, checkDaily, DAILY_SETUP, dailyDeck, dailyId, dayAfter, dayBefore, isLate, ROUNDS_FROM, saveDay, squares } from './daily'
 import { reducer, type Action, type Game } from './game'
 import { DEFAULT_SETUP } from './setup'
 import { addGame, NO_STATS } from './stats'
@@ -19,6 +19,18 @@ it('gives everybody the same ten flags, and others the next day', () => {
   expect(dailyDeck(day)).toEqual(dailyDeck(day))
   expect(dailyDeck(day)).not.toEqual(dailyDeck('2027-01-02'))
   expect(dayBefore(day)).toBe('2026-12-31')
+})
+
+it('shows every country once before any comes again, and none twice in a week', () => {
+  const days = Array.from({ length: 400 }, (_, i) => dailyDeck(dayAfter(ROUNDS_FROM, i)))
+  // 197 countries: the first 19 days of a round have 190 different flags.
+  expect(new Set(days.slice(0, 19).flat()).size).toBe(190)
+  // Any week, also across two rounds and from the old days on, has 70 different flags.
+  const withOld = [dailyDeck(dayAfter(ROUNDS_FROM, -1)), ...days]
+  for (let first = 0; first + 7 <= withOld.length; first++) {
+    expect(new Set(withOld.slice(first, first + 7).flat()).size).toBe(70)
+  }
+  expect(dailyDeck(dayAfter(ROUNDS_FROM, -1))).toEqual(dailyDeck(dayAfter(ROUNDS_FROM, -1)))
 })
 
 it('counts the days in a row', () => {

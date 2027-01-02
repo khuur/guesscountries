@@ -53,10 +53,42 @@ export function checkArchive(saved: unknown, today = dayOf(new Date())): Archive
   return Object.fromEntries(games)
 }
 
+const dailyCodes = () => COUNTRIES.filter((c) => c.continent !== 'territories').map((c) => c.code).sort()
+
+/** From this day on, the flags go round: every country once before any comes again. The days before keep their flags. */
+export const ROUNDS_FROM = '2027-01-03'
+/** No flag comes again within a week, not even where one round ends and the next begins. */
+const GAP_DAYS = 7
+const GAP = GAP_DAYS * DAILY_LENGTH
+const rounds: string[][] = []
+const oldDeck = (day: string) => shuffle(dailyCodes(), seeded(`daily ${day}`)).slice(0, DAILY_LENGTH)
+
+/** All the countries in the order of one round, the same for everybody. */
+function round(n: number): string[] {
+  while (rounds.length <= n) {
+    const k = rounds.length
+    const order = shuffle(dailyCodes(), seeded(`daily round ${k}`))
+    // Before the first round, the last week of the old random days.
+    const before = Array.from({ length: GAP_DAYS }, (_, i) => oldDeck(dayAfter(ROUNDS_FROM, -1 - i))).flat()
+    const recent = new Set(k === 0 ? before : rounds[k - 1]!.slice(-GAP))
+    const fresh = order.filter((code) => !recent.has(code))
+    rounds.push([...fresh.slice(0, GAP), ...order.filter((code) => recent.has(code)), ...fresh.slice(GAP)])
+  }
+  return rounds[n]!
+}
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+
 /** The same flags for everybody on the same day. */
 export function dailyDeck(day: string): string[] {
-  const codes = COUNTRIES.filter((c) => c.continent !== 'territories').map((c) => c.code)
-  return shuffle(codes.sort(), seeded(`daily ${day}`)).slice(0, DAILY_LENGTH)
+  const index = daysBetween(ROUNDS_FROM, day)
+  if (index < 0) return oldDeck(day)
+  // The rounds one after another, ten flags a day. A day may end one round and begin the next.
+  const size = dailyCodes().length
+  return Array.from({ length: DAILY_LENGTH }, (_, i) => {
+    const place = index * DAILY_LENGTH + i
+    return round(Math.floor(place / size))[place % size]!
+  })
 }
 
 /** What was saved, if it can still be used. */
